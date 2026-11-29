@@ -801,7 +801,18 @@ void LoadGameExternalOptions()
 
 	//Kaiden: Setting Ja2_Options.ini file to be read
 	CIniReader iniReader(GAME_EXTERNAL_OPTIONS_FILE);
-	
+
+	// travnik: глобальные настройки ContainerLoot
+	gGameExternalOptions.iContainerLootMaxSpawns = iniReader.ReadInteger("Tactical container loot", "MAX_SPAWNS_PER_SECTOR", 400, 1, 4096);
+	gGameExternalOptions.fContainerLootProgressWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_PROGRESS_WEIGHT", 1.0f, 0.0f, 10.0f);
+	gGameExternalOptions.fContainerLootSectorCoolnessWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_SECTOR_COOLNESS_WEIGHT", 1.0f, 0.0f, 10.0f);
+	gGameExternalOptions.fContainerLootMilitaryTypeBonus = iniReader.ReadFloat("Tactical container loot", "LOOT_MILITARY_TYPE_BONUS", 1.0f, 0.0f, 10.0f);
+	gGameExternalOptions.fContainerLootDifficultyBonus = iniReader.ReadFloat("Tactical container loot", "LOOT_DIFFICULTY_BONUS", 0.5f, 0.0f, 10.0f);
+	gGameExternalOptions.fContainerLootProgressTierCapBonus = iniReader.ReadFloat("Tactical container loot", "LOOT_PROGRESS_TIER_CAP_BONUS", 3.0f, 0.0f, 10.0f);
+	gGameExternalOptions.fContainerLootMaxItemCoolnessBonus = iniReader.ReadFloat("Tactical container loot", "LOOT_MAX_ITEM_COOLNESS_BONUS", 2.0f, 0.0f, 10.0f);
+	gGameExternalOptions.fContainerLootMoneyProgressScale = iniReader.ReadFloat("Tactical container loot", "LOOT_MONEY_PROGRESS_SCALE", 0.5f, 0.0f, 10.0f);
+	gGameExternalOptions.fContainerLootEmptyChanceScale = iniReader.ReadFloat("Tactical container loot", "LOOT_EMPTY_CHANCE_SCALE", 1.0f, 0.0f, 10.0f);
+
 	//################# System Limit Settings #################
 
 	// WDS - make number of mercenaries, etc. be configurable. Note: Changing one of these can render savegames unloadable.
@@ -1144,6 +1155,9 @@ void LoadGameExternalOptions()
 
 	// HEADROCK HAM 3.6: Maximum number of messages displayed in Tactical view
 	gGameExternalOptions.ubMaxMessagesTactical				= iniReader.ReadInteger("Tactical Interface Settings","MAXIMUM_MESSAGES_IN_TACTICAL", 6, 1, 36);
+
+	// travnik: optional TacticalConsole.txt mirror of the in-game console; disabled by default.
+	gGameExternalOptions.fTacticalConsoleLog				= iniReader.ReadBoolean("Tactical Interface Settings","TACTICAL_CONSOLE_LOG", FALSE);
 	// Apply a resolution-based limit.
 	
 	if (iResolution >= _640x480 && iResolution < _800x600)
@@ -1883,6 +1897,18 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.ubPrisonerInterrogationPoints[PRISONER_REGULAR]	= iniReader.ReadInteger("Strategic Gameplay Settings","PRISONER_INTERROGATION_POINTS_REGULAR", 100, gGameExternalOptions.ubPrisonerInterrogationPoints[PRISONER_ADMIN], 1000);
 	gGameExternalOptions.ubPrisonerInterrogationPoints[PRISONER_ELITE]		= iniReader.ReadInteger("Strategic Gameplay Settings","PRISONER_INTERROGATION_POINTS_ELITE",   100, gGameExternalOptions.ubPrisonerInterrogationPoints[PRISONER_REGULAR], 1000);
 	gGameExternalOptions.ubPrisonerInterrogationPoints[PRISONER_OFFICER]    = iniReader.ReadInteger("Strategic Gameplay Settings","PRISONER_INTERROGATION_POINTS_OFFICER", 100, gGameExternalOptions.ubPrisonerInterrogationPoints[PRISONER_ELITE], 1000 );
+
+	// travnik: базовые суммы выкупа за военнопленных разных типов
+	gGameExternalOptions.usPrisonerRansomMoney[PRISONER_ADMIN]		= iniReader.ReadInteger("Strategic Gameplay Settings","PRISONER_RANSOM_MONEY_ADMIN",	100, 0, 1000000);
+	gGameExternalOptions.usPrisonerRansomMoney[PRISONER_REGULAR]	= iniReader.ReadInteger("Strategic Gameplay Settings","PRISONER_RANSOM_MONEY_REGULAR",	200, 0, 1000000);
+	gGameExternalOptions.usPrisonerRansomMoney[PRISONER_ELITE]		= iniReader.ReadInteger("Strategic Gameplay Settings","PRISONER_RANSOM_MONEY_ELITE",	300, 0, 1000000);
+	gGameExternalOptions.usPrisonerRansomMoney[PRISONER_OFFICER]	= iniReader.ReadInteger("Strategic Gameplay Settings","PRISONER_RANSOM_MONEY_OFFICER",	500, 0, 1000000);
+
+	// travnik: коэффициент увеличения выкупа в зависимости от прогресса игры
+	gGameExternalOptions.fPrisonerRansomProgressCoefficient			= iniReader.ReadFloat("Strategic Gameplay Settings","PRISONER_RANSOM_PROGRESS_COEFFICIENT", 1.0f, 0.0f, 10.0f);
+
+	// travnik: защита результата допроса от повторного броска после Save/Load
+	gGameExternalOptions.fPrisonerInterrogationSaveLoadProtection = iniReader.ReadBoolean("Strategic Gameplay Settings","PRISONER_INTERROGATION_SAVELOAD_PROTECTION", TRUE);
 		
 	// CHRISL: Determine how Skyrider should handle landing in enemy occupied sectors
 	gGameExternalOptions.ubSkyriderHotLZ					= iniReader.ReadInteger("Strategic Gameplay Settings", "ALLOW_SKYRIDER_HOT_LZ", 0, 0, 3);
@@ -3735,6 +3761,8 @@ void LoadTauntsSettings()
 	gTauntsSettings.fTauntAlwaysShowInLog			= iniReader.ReadBoolean("Taunts Settings","TAUNT_ALWAYS_SHOW_IN_LOG", FALSE );
 	gTauntsSettings.fTauntVoice						= iniReader.ReadBoolean("Taunts Settings", "TAUNT_VOICE", FALSE, false);
 	gTauntsSettings.fTauntVoiceShowInfo				= iniReader.ReadBoolean("Taunts Settings", "TAUNT_VOICE_SHOW_INFO", FALSE, false);
+	gTauntsSettings.fTauntRadio						= iniReader.ReadBoolean("Taunts Settings", "TAUNT_RADIO", TRUE, false);
+	gTauntsSettings.fTauntRadioListen				= iniReader.ReadBoolean("Taunts Settings", "TAUNT_RADIO_LISTEN", FALSE, false);
 	gTauntsSettings.sVolume							= iniReader.ReadInteger("Taunts Settings","TAUNT_VOLUME",30, 0, 65535 );
 	gTauntsSettings.sModDelay						= iniReader.ReadInteger("Taunts Settings","TAUNT_MOD_DELAY",100, -32767, 32767 );
 	gTauntsSettings.sMinDelay						= iniReader.ReadInteger("Taunts Settings","TAUNT_MIN_DELAY",500, 0, 65535 );
