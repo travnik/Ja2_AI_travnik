@@ -12,6 +12,9 @@
     <ClInclude Include="aim.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="IMP Shop Assortment.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="AimArchives.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -237,21 +240,30 @@
     <ClInclude Include="BriefingRoom_Data.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="CampaignHistory_Summary.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="CampaignHistoryData.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="CampaignHistoryMain.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="CampaignHistory_Summary.h">
+    <ClInclude Include="CampaignStats.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="CampaignStats.h">
+    <ClInclude Include="IMP Gear.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="IMP Gear Entrance.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="aim.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="IMP Shop Assortment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="AimArchives.cpp">
@@ -497,10 +509,10 @@
     <ClCompile Include="XML_BriefingRoom.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="CampaignHistoryMain.cpp">
+    <ClCompile Include="CampaignHistory_Summary.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="CampaignHistory_Summary.cpp">
+    <ClCompile Include="CampaignHistoryMain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="CampaignStats.cpp">
@@ -510,6 +522,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_History.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="IMP Gear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="IMP Gear Entrance.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

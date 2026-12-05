@@ -159,6 +159,12 @@
     <ClInclude Include="MapScreen Quotes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="GearTemplate.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="StrategicMilitiaCall\StrategicMilitiaCall.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AI Viewer.cpp">
@@ -351,6 +357,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_Creatures.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="GearTemplate.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="StrategicMilitiaCall\StrategicMilitiaCall.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

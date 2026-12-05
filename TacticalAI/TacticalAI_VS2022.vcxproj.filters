@@ -9,10 +9,10 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="AI All.h">
+    <ClInclude Include="QuestDebug.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ai.h">
+    <ClInclude Include="AI All.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="AIInternals.h">
@@ -24,12 +24,12 @@
     <ClInclude Include="NPC.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="QuestDebug.h">
+    <ClInclude Include="ai.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="AIList.cpp">
+    <ClCompile Include="ZombieDecideAction.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="AIMain.cpp">
@@ -45,6 +45,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="DecideAction.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="DecideActionUtils.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="FindLocations.cpp">
@@ -71,7 +74,10 @@
     <ClCompile Include="Realtime.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ZombieDecideAction.cpp">
+    <ClCompile Include="TankDecideAction.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="AIList.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
