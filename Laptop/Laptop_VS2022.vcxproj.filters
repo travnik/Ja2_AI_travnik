@@ -252,6 +252,12 @@
     <ClInclude Include="CampaignStats.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="IMP Gear.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="IMP Gear Entrance.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="aim.cpp">
@@ -515,7 +521,7 @@
     <ClCompile Include="XML_CampaignStatsEvents.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-	<ClCompile Include="XML_History.cpp">
+    <ClCompile Include="XML_History.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="IMP Gear.cpp">
