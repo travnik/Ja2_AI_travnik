@@ -5,19 +5,19 @@
 	#include "Cheats.h"
 	#include "INIReader.h"
 #else
-	#include	"Types.h"
-	#include	"GameSettings.h"
-	#include	"FileMan.h"
-	#include	"String.h"
-	#include	"Sound Control.h"
-	#include	"SaveLoadScreen.h"
-	#include	"Music Control.h"
-	#include	"Options Screen.h"
-	#include	"Overhead.h"
-	#include	"GameVersion.h"
-	#include	"LibraryDataBase.h"
-	#include	"Debug.h"
-	#include	"Language Defines.h"
+	#include "Types.h"
+	#include "GameSettings.h"
+	#include "FileMan.h"
+	#include "String.h"
+	#include "Sound Control.h"
+	#include "SaveLoadScreen.h"
+	#include "Music Control.h"
+	#include "Options Screen.h"
+	#include "Overhead.h"
+	#include "GameVersion.h"
+	#include "LibraryDataBase.h"
+	#include "Debug.h"
+	#include "Language Defines.h"
 	#include "HelpScreen.h"
 	#include "INIReader.h"
 	#include "Shade Table Util.h"
@@ -1735,6 +1735,8 @@ void LoadGameExternalOptions()
 
 	//################# Tactical Fortification Settings ##################
 	gGameExternalOptions.fFortificationAllowInHostileSector				= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ALLOW_IN_HOSTILE_SECTOR", FALSE);
+	// travnik: разрешить установку мешков с песком и колючей проволоки в любом секторе
+	gGameExternalOptions.fFortificationAnywhere								= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ANYWHERE", FALSE, false);
 
 	//################# Tactical Food Settings ##################
 	gGameExternalOptions.usFoodDigestionHourlyBaseFood					= iniReader.ReadInteger("Tactical Food Settings", "FOOD_DIGESTION_HOURLY_BASE_FOOD",  20, 0, 250);

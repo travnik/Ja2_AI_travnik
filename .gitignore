@@ -62,6 +62,14 @@ bin/
 .user
 .user.props
 
+# Ignore per-user Visual Studio overrides, keep shared .props tracked
+.user
+.user.props
+
+# Ignore per-user Visual Studio overrides, keep shared .props tracked
+.user
+.user.props
+
 # ==========================================
 # Сторонние библиотеки (Опционально)
 # ==========================================
