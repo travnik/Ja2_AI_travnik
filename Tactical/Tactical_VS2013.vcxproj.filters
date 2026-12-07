@@ -349,6 +349,7 @@
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
       <Filter>ContainerLoot</Filter>
     </ClInclude>
+    <ClInclude Include="SquadBivouacManager.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp">
