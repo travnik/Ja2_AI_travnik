@@ -7,6 +7,9 @@
     <Filter Include="Source Files">
       <UniqueIdentifier>{7fc727d5-3708-404e-8267-410283203b63}</UniqueIdentifier>
     </Filter>
+    <Filter Include="EnemyReinforcementPolicy">
+      <UniqueIdentifier>{A1B2C3D4-1111-2222-3333-444455556666}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Assignments.h">
@@ -262,6 +265,9 @@
     </ClCompile>
     <ClCompile Include="Reinforcement.cpp">
       <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\EnemyReinforcementPolicy\EnemyReinforcementPolicy.cpp">
+      <Filter>EnemyReinforcementPolicy</Filter>
     </ClCompile>
     <ClCompile Include="Scheduling.cpp">
       <Filter>Source Files</Filter>

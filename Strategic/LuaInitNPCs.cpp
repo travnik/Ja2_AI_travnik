@@ -13767,7 +13767,7 @@ static int l_SendGroupToSectorNow(lua_State* L)
 			AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY );
 			// travnik: AddWaypointToGroup() already initiates movement and posts the arrival event
 			// for the first waypoint, so there is no need to call InitiateGroupMovementToNextSector()
-			// again here (that would post a duplicate EVENT_GROUP_ARRIVAL for the same group).
+			// again here (th#92 at would post a duplicate EVENT_GROUP_ARRIVAL for the same group).
 
 			// shorten the trip: clamp the arrival event to (now + delayMinutes)
 			UINT32 uiArrivalTime = GetWorldTotalMin() + uiDelayMinutes;
