@@ -1239,11 +1239,8 @@ BOOLEAN SaveSquadInfoToSavedGameFile( HWFILE hFile )
 		return(FALSE);
 	}
 
-	// travnik: save all squad bivouac inventories
-	if( !SQBM().Save( hFile ) )
-	{
-		return( FALSE );
-	}
+	// travnik: squad bivouac inventories are now written by SaveSections (section tail),
+	// not inline here. See SaveLoadGame.cpp / Feature/SaveSections.
 
 	return( TRUE );
 }
@@ -1307,12 +1304,12 @@ BOOLEAN LoadSquadInfoFromSavedGameFile( HWFILE hFile )
 		return(FALSE);
 	}
 
-	// travnik: load all squad bivouac inventories.
-	// Savegames older than SQUAD_BIVOUAC_SAVEGAME (152) have no bivouac block here:
-	// skip it and keep the (empty) bivouacs instead of desyncing the file read.
-	if( guiCurrentSaveGameVersion >= SQUAD_BIVOUAC_SAVEGAME )
+	// travnik: load bivouac inventories ONLY from historical inline savegames
+	// (version SQUAD_BIVOUAC_SAVEGAME). Newer saves carry them in the SaveSections
+	// tail, which is read at the end of LoadSavedGame(); reading here would desync.
+	if( guiCurrentSaveGameVersion == SQUAD_BIVOUAC_SAVEGAME )
 	{
-		if( !SQBM().Load( hFile ) )
+		if( !SQBM().LoadLegacyInline( hFile ) )
 		{
 			return( FALSE );
 		}

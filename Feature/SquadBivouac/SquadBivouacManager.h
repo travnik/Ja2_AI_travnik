@@ -304,10 +304,14 @@ public:
 	void				SetSlotConfig( UINT32 uiSlot, const BivouacSlotConfig& config );
 
 
-	// Writes all squad bivouac data as a fixed-size block. Returns FALSE on file error.
-	BOOLEAN	Save( HWFILE hFile );
-	// Reads all squad bivouac data. Returns FALSE on file error or corrupted size fields.
-	BOOLEAN	Load( HWFILE hFile );
+	// travnik: serialization split (see SaveSections).
+	//   SaveBody / LoadBody  - payload of the section tail (numSquads + slots); the
+	//                          section frame (id/version/size) is written by SaveSections.
+	//   LoadLegacyInline     - old inline block (marker + blockSize + ...) read ONLY
+	//                          for historical savegames (version SQUAD_BIVOUAC_SAVEGAME).
+	BOOLEAN	SaveBody( HWFILE hFile );
+	BOOLEAN	LoadBody( HWFILE hFile, UINT32 uiSectionVersion );
+	BOOLEAN	LoadLegacyInline( HWFILE hFile );
 
 	////////////////////////////////////////////////////////////////////////////////////////////
 	// Map screen UI state

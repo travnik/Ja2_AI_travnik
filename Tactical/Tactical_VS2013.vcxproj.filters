@@ -16,6 +16,9 @@
     <Filter Include="SquadBivouac">
       <UniqueIdentifier>{2B9C1F75-6D3A-4C21-9E88-B5A0F1C2D7E1}</UniqueIdentifier>
     </Filter>
+    <Filter Include="SaveSections">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -832,6 +835,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacXml.cpp">
       <Filter>SquadBivouac</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
+      <Filter>SaveSections</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

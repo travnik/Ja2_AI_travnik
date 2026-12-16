@@ -1315,49 +1315,34 @@ UINT8 SquadBivouacManager::GetSlotItemLimit( UINT8 ubSlotIndex, OBJECTTYPE* pObj
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Save / Load
 //
-// Layout (fixed-size, forward compatible):
-//   UINT32  uiVersionMarker	- format marker (BIVOUAC_SAVE_FORMAT_VERSION)
-//   format v2+:
-//     UINT32  uiBlockSize	- total byte size of the block AFTER this field; unknown
-//                               future formats FileSeek over it instead of failing
-//   UINT32  uiNumSquads		- NUMBER_OF_SQUADS, sanity checked on load
+// travnik: serialization is split (see SaveSections):
+//   SaveBody / LoadBody    - payload of the section tail: numSquads + per-squad slots.
+//                            The section frame (id/version/size) is written/read by
+//                            SaveSections (Feature/SaveSections/), so no marker or
+//                            block-size field is written here anymore.
+//   LoadLegacyInline       - old inline block (marker + blockSize + ...), read ONLY for
+//                            historical savegames (guiCurrentSaveGameVersion ==
+//                            SQUAD_BIVOUAC_SAVEGAME). New saves never write it.
+//
+// Body layout:
+//   UINT32 uiNumSquads		- NUMBER_OF_SQUADS, sanity checked on load
 //   for each squad:
 //     UINT32 uiSlotCount		- BIVOUAC_NUM_SLOTS
 //     BIVOUAC_NUM_SLOTS x OBJECTTYPE::Save() (self-describing size per stack)
 //
-// v1 (savegame 152) has NO size field - those blocks cannot be seeked over; a mismatched
-// v1 marker still fails the load (v1 was only ever written by this dev branch).
+// Legacy inline layout (read-only):
+//   UINT32 uiVersionMarker	- 1 = no size field; 2 = with size field
+//   v2+: UINT32 uiBlockSize	- byte size after this field (seek-over)
+//   then the same body as above.
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define BIVOUAC_SAVE_FORMAT_VERSION		2
 
-BOOLEAN SquadBivouacManager::Save( HWFILE hFile )
+BOOLEAN SquadBivouacManager::SaveBody( HWFILE hFile )
 {
 	UINT32	uiNumBytesWritten = 0;
-	UINT32	uiVersionMarker = BIVOUAC_SAVE_FORMAT_VERSION;
 	UINT32	uiNumSquads = (UINT32)NUMBER_OF_SQUADS;
 	UINT32	uiSlotCount = (UINT32)BIVOUAC_NUM_SLOTS;
-	INT32	sBlockSizePos = -1;
-
-	// format marker
-	FileWrite( hFile, &uiVersionMarker, sizeof( UINT32 ), &uiNumBytesWritten );
-	if ( uiNumBytesWritten != sizeof( UINT32 ) )
-	{
-		return( FALSE );
-	}
-
-	// travnik: reserve the block-size field so an UNKNOWN future format can be
-	// skipped safely (FileSeek) instead of desyncing the rest of the savegame.
-	// We write the real size afterwards (seek back, write, seek to end).
-	sBlockSizePos = FileGetPos( hFile );
-	uiNumBytesWritten = 0;
-	FileWrite( hFile, &uiNumBytesWritten, sizeof( UINT32 ), &uiNumBytesWritten );	// placeholder
-	if ( uiNumBytesWritten != sizeof( UINT32 ) )
-	{
-		return( FALSE );
-	}
-
-	INT32 sBlockStartPos = FileGetPos( hFile );
 
 	// squad count (sanity check on load)
 	FileWrite( hFile, &uiNumSquads, sizeof( UINT32 ), &uiNumBytesWritten );
@@ -1385,87 +1370,27 @@ BOOLEAN SquadBivouacManager::Save( HWFILE hFile )
 		}
 	}
 
-	// patch the real block size (everything after the size field)
-	INT32 sBlockEndPos = FileGetPos( hFile );
-	UINT32 uiBlockSize = (UINT32)( sBlockEndPos - sBlockStartPos );
-
-	if ( !FileSeek( hFile, sBlockSizePos, FILE_SEEK_FROM_START ) )
-	{
-		return( FALSE );
-	}
-
-	FileWrite( hFile, &uiBlockSize, sizeof( UINT32 ), &uiNumBytesWritten );
-	if ( uiNumBytesWritten != sizeof( UINT32 ) )
-	{
-		return( FALSE );
-	}
-
-	// return to the end of the block so the caller's stream position stays correct
-	if ( !FileSeek( hFile, sBlockEndPos, FILE_SEEK_FROM_START ) )
-	{
-		return( FALSE );
-	}
-
 	return( TRUE );
 }
 
-BOOLEAN SquadBivouacManager::Load( HWFILE hFile )
+BOOLEAN SquadBivouacManager::LoadBody( HWFILE hFile, UINT32 uiSectionVersion )
 {
 	UINT32	uiNumBytesRead = 0;
-	UINT32	uiVersionMarker = 0;
-	UINT32	uiBlockSize = 0;
 	UINT32	uiNumSquads = 0;
 	UINT32	uiSlotCount = 0;
+
+	// travnik: a newer section version cannot be parsed by this build; the savegame
+	// travnik: itself must still load. Skip the whole payload (SaveSections already
+	// travnik: validated uiSize against the file bounds).
+	if ( uiSectionVersion > BIVOUAC_SAVE_FORMAT_VERSION )
+	{
+		return( TRUE );
+	}
 
 	// wipe first, so a partially failed load cannot leave stale items behind
 	for ( INT32 i = 0; i < NUMBER_OF_SQUADS; ++i )
 	{
 		m_Bivouac[i].initialize();
-	}
-
-	// format marker
-	FileRead( hFile, &uiVersionMarker, sizeof( UINT32 ), &uiNumBytesRead );
-	if ( uiNumBytesRead != sizeof( UINT32 ) )
-	{
-		return( FALSE );
-	}
-
-	// travnik: a future format (higher marker) MUST NOT desync the savegame read -
-	// the caller reads more blocks after this one. v2+ blocks carry their total size, so
-	// an unknown future format is skipped with FileSeek (bivouacs stay empty).
-	// v1 (savegame 152) is a KNOWN format without the size field - read it fully.
-	if ( uiVersionMarker != 1 && uiVersionMarker != BIVOUAC_SAVE_FORMAT_VERSION )
-	{
-		// future format: read the size field and seek over the whole block
-		FileRead( hFile, &uiBlockSize, sizeof( UINT32 ), &uiNumBytesRead );
-		if ( uiNumBytesRead != sizeof( UINT32 ) )
-		{
-			return( FALSE );
-		}
-
-		// sanity: reject absurd sizes (corrupted file) instead of seeking into nowhere
-		if ( uiBlockSize == 0 || uiBlockSize > BIVOUAC_MAX_SAVE_BLOCK_SIZE )
-		{
-			return( FALSE );
-		}
-
-		if ( !FileSeek( hFile, uiBlockSize, FILE_SEEK_FROM_CURRENT ) )
-		{
-			return( FALSE );
-		}
-
-		// bivouacs stay empty (already wiped) - but the savegame itself loads fine
-		return( TRUE );
-	}
-
-	// v1 has no size field; v2 carries it (read for layout uniformity)
-	if ( uiVersionMarker >= 2 )
-	{
-		FileRead( hFile, &uiBlockSize, sizeof( UINT32 ), &uiNumBytesRead );
-		if ( uiNumBytesRead != sizeof( UINT32 ) )
-		{
-			return( FALSE );
-		}
 	}
 
 	// squad count
@@ -1506,4 +1431,65 @@ BOOLEAN SquadBivouacManager::Load( HWFILE hFile )
 	}
 
 	return( TRUE );
+}
+
+BOOLEAN SquadBivouacManager::LoadLegacyInline( HWFILE hFile )
+{
+	UINT32	uiNumBytesRead = 0;
+	UINT32	uiVersionMarker = 0;
+	UINT32	uiBlockSize = 0;
+
+	// wipe first, so a partially failed load cannot leave stale items behind
+	for ( INT32 i = 0; i < NUMBER_OF_SQUADS; ++i )
+	{
+		m_Bivouac[i].initialize();
+	}
+
+	// format marker
+	FileRead( hFile, &uiVersionMarker, sizeof( UINT32 ), &uiNumBytesRead );
+	if ( uiNumBytesRead != sizeof( UINT32 ) )
+	{
+		return( FALSE );
+	}
+
+	// travnik: a future inline format MUST NOT desync the savegame read - the caller
+	// travnik: reads more blocks after this one. v2+ blocks carry their total size, so
+	// travnik: an unknown future format is skipped with FileSeek (bivouacs stay empty).
+	// travnik: v1 is a KNOWN format without the size field - read it fully.
+	if ( uiVersionMarker != 1 && uiVersionMarker != BIVOUAC_SAVE_FORMAT_VERSION )
+	{
+		// future format: read the size field and seek over the whole block
+		FileRead( hFile, &uiBlockSize, sizeof( UINT32 ), &uiNumBytesRead );
+		if ( uiNumBytesRead != sizeof( UINT32 ) )
+		{
+			return( FALSE );
+		}
+
+		// sanity: reject absurd sizes (corrupted file) instead of seeking into nowhere
+		if ( uiBlockSize == 0 || uiBlockSize > BIVOUAC_MAX_SAVE_BLOCK_SIZE )
+		{
+			return( FALSE );
+		}
+
+		if ( !FileSeek( hFile, uiBlockSize, FILE_SEEK_FROM_CURRENT ) )
+		{
+			return( FALSE );
+		}
+
+		// bivouacs stay empty (already wiped) - but the savegame itself loads fine
+		return( TRUE );
+	}
+
+	// v1 has no size field; v2 carries it (read for layout uniformity)
+	if ( uiVersionMarker >= 2 )
+	{
+		FileRead( hFile, &uiBlockSize, sizeof( UINT32 ), &uiNumBytesRead );
+		if ( uiNumBytesRead != sizeof( UINT32 ) )
+		{
+			return( FALSE );
+		}
+	}
+
+	// body is identical to the section payload
+	return( LoadBody( hFile, 1 ) );
 }

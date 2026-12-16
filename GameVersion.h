@@ -25,9 +25,10 @@ extern	CHAR16		zTrackingNumber[16];
 //#define		MILITIA_MOVEMENT								152 // Flugente: allow control of strategic militia movement
 #define			SNITCH_TRAIT_EXTENDED							151 // anv: more soldier flags, remembering exposition of snitch
 
+// travnik: legacy inline savegame version that wrote the squad bivouac block in the
+// travnik: middle of the stream. Kept only as a read marker; new saves are version 151.
 #define			SQUAD_BIVOUAC_SAVEGAME							152 // travnik: squad bivouac inventories stored in squad save block
 
-#define			SAVE_GAME_VERSION								SQUAD_BIVOUAC_SAVEGAME
 #define			CAMPAIGNSTATS									150	// Flugente: store campaign statistics
 #define			WALDO_CAN_REPAIR_HELICOPTER						149 // anv: have to refresh Waldo records
 #define			ENCYCLOPEDIA_ITEM_VISIBILITY					148 // Moa: Items discovered during compain have to be saved.
@@ -76,7 +77,7 @@ extern	CHAR16		zTrackingNumber[16];
 #define			AP100_SAVEGAME_DATATYPE_CHANGE					105	// Before this, we didn't have the 100AP structure changes
 #define			NIV_SAVEGAME_DATATYPE_CHANGE					102	// Before this, we used the old structure system
 
-#define			SAVE_GAME_VERSION								SQUAD_BIVOUAC_SAVEGAME
+#define			SAVE_GAME_VERSION								SNITCH_TRAIT_EXTENDED
 
 
 //#define RUSSIANGOLD
