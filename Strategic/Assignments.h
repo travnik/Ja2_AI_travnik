@@ -170,7 +170,8 @@ BOOLEAN CanCharacterFacility( SOLDIERTYPE *pSoldier, UINT8 ubFacilityType, UINT8
 BOOLEAN CanCharacterOnDuty( SOLDIERTYPE *pCharacter );
 
 // put character to sleep?
-BOOLEAN CanCharacterSleep( SOLDIERTYPE *pCharacter, BOOLEAN fExplainWhyNot );
+// sevenfm_AI: allow checking sleep eligibility without breath threshold for idle rest checks
+BOOLEAN CanCharacterSleep( SOLDIERTYPE *pCharacter, BOOLEAN fExplainWhyNot, BOOLEAN fIgnoreBreathMax = FALSE );
 
 BOOLEAN CanCharacterBeAwakened( SOLDIERTYPE *pSoldier, BOOLEAN fExplainWhyNot );
 
@@ -194,12 +195,6 @@ INT8 CanCharacterSquad( SOLDIERTYPE *pCharacter, INT8 bSquadValue );
 
 // can character snitch
 BOOLEAN CanCharacterSnitch( SOLDIERTYPE *pCharacter );
-
-// can character use the radio submenu (call militia)
-BOOLEAN CanCharacterCallMilitia( SOLDIERTYPE *pCharacter );
-
-// strategic version of the radio operator's 'call militia' skill: pulls militia from usSector into the operator's sector
-BOOLEAN ExecuteStrategicMilitiaCall( SOLDIERTYPE *pSoldier, UINT32 usSector, UINT16 usNumber );
 
 // if merc could train militia here, do they have sufficient loyalty?
 BOOLEAN DoesSectorMercIsInHaveSufficientLoyaltyToTrainMilitia( SOLDIERTYPE *pSoldier );

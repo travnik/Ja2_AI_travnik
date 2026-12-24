@@ -3937,6 +3937,8 @@ STR16 pMapScreenInvenButtonHelpText[] =
 	// 16 - 20
 	L"|鼠|标|左|击: 切换显示杂项物品 \n|鼠|标|右|击: 只显示杂项物品 ", // HEADROCK HAM 5: Filter Button
 	L"切换物品移动显示\n开启：按住|T|A|B + |鼠|标|左|击 - 禁止移动\n关闭：按住|T|A|B + |鼠|标|左|击 - 禁止民兵使用", //L"Toggle Move Item Display\nON: |T|A|B+|C|l|i|c|k on item to set move restriction\nOFF: |T|A|B+|C|l|i|c|k on item to set militia restriction", // Flugente: move item display
+	L"Save gear template", // sevenfm_AI: gear template save button
+	L"Load gear template", // sevenfm_AI: gear template load button
 };
 
 STR16 pMapScreenBottomFastHelp[] =
@@ -8354,6 +8356,8 @@ STR16	szBackgroundText_Value[]=
 	L" %s%d%％ 发现狙击手的成功率 \n",
 
 	L" refuses to take off certain item\n",	//TODO.Translate
+	// travnik: interactive actions - Flugente port (r8278)
+	L" hacking skill: %s%d\n",	//TODO.Translate
 };
 
 STR16		szBackgroundTitleText[] =
@@ -9080,6 +9084,23 @@ STR16 szGearTemplateText[] =
 	L"%s is not in that sector.",
 	L"%s could not equip %s.",
 	L"We cannot attach %s (item %d) as that might damage items.",
+};
+
+// travnik: interactive actions - Flugente port (r8278)
+STR16	szInteractiveActionText[] =
+{
+	L"%s starts hacking.",
+	L"%s accesses the computer, but finds nothing of interest.",
+	L"%s is not skilled enough to hack the computer.",
+	L"%s reads the file, but learns nothing new.",
+
+	L"%s can't make sense out of this.",
+	L"%s couldn't use the watertap.",
+	L"%s has bought a %s.",
+	L"%s doesn't have enough money. That's just embarassing.",
+
+	L"%s drank from water tap",
+	L"The object is no longer available.",
 };
 
 #endif //CHINESE

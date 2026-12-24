@@ -89,6 +89,15 @@ BOOLEAN gfDelayAutoResolveStart = FALSE;
 
 BOOLEAN gfRandomizingPatrolGroup = FALSE;
 
+// sevenfm_AI: update assignment timestamp on strategic movement transitions without breaking sleep duration
+static void UpdateMercMovementAssignmentTime( SOLDIERTYPE *pSoldier )
+{
+	if ( pSoldier != NULL && !pSoldier->flags.fMercAsleep )
+	{
+		pSoldier->uiLastAssignmentChangeMin = GetWorldTotalMin();
+	}
+}
+
 UINT8 gubNumGroupsArrivedSimultaneously = 0;
 
 //Doesn't require text localization.	This is for debug strings only.
@@ -1274,7 +1283,7 @@ BOOLEAN CheckConditionsForBattle( GROUP *pGroup )
 
 		if( pPlayerDialogGroup )
 		{
-			if( !pGroup->ubSectorZ )MilitiaHelpFromAdjacentSectors( pGroup->ubSectorX, pGroup->ubSectorY );
+			// sevenfm_AI: moved MilitiaHelpFromAdjacentSectors into InitPreBattleInterface after encounter/ambush type is resolved
 			PrepareForPreBattleInterface( pPlayerDialogGroup, pGroup );
 		}
 		return TRUE;
@@ -1810,6 +1819,8 @@ void GroupArrivedAtSector( UINT8 ubGroupID, BOOLEAN fCheckForBattle, BOOLEAN fNe
 				curr->pSoldier->bSectorZ = pGroup->ubSectorZ;
 				curr->pSoldier->ubPrevSectorID = (UINT8)SECTOR( pGroup->ubPrevX, pGroup->ubPrevY );
 				curr->pSoldier->ubInsertionDirection = ubInsertionDirection;
+				// sevenfm_AI: update assignment timestamp on sector arrival
+				UpdateMercMovementAssignmentTime( curr->pSoldier );
 
 				// don't override if a tactical traversal
 				if( curr->pSoldier->ubStrategicInsertionCode != INSERTION_CODE_PRIMARY_EDGEINDEX &&
@@ -1887,6 +1898,8 @@ void GroupArrivedAtSector( UINT8 ubGroupID, BOOLEAN fCheckForBattle, BOOLEAN fNe
 				pSoldier->sSectorY = pGroup->ubSectorY;
 				pSoldier->bSectorZ = pGroup->ubSectorZ;
 				pSoldier->ubInsertionDirection = ubInsertionDirection;
+				// sevenfm_AI: update assignment timestamp on sector arrival
+				UpdateMercMovementAssignmentTime( pSoldier );
 
 				// ATE: Removed, may 21 - sufficient to use insertion direction...
 				//pSoldier->pathing.bDesiredDirection = ubInsertionDirection;
@@ -1911,6 +1924,8 @@ void GroupArrivedAtSector( UINT8 ubGroupID, BOOLEAN fCheckForBattle, BOOLEAN fNe
 					curr->pSoldier->sSectorY = pGroup->ubSectorY;
 					curr->pSoldier->bSectorZ = pGroup->ubSectorZ;
 					curr->pSoldier->ubInsertionDirection = ubInsertionDirection;
+					// sevenfm_AI: update assignment timestamp on sector arrival
+					UpdateMercMovementAssignmentTime( curr->pSoldier );
 
 					// ATE: Removed, may 21 - sufficient to use insertion direction...
 					// curr->pSoldier->pathing.bDesiredDirection = ubInsertionDirection;
@@ -2206,6 +2221,8 @@ void PrepareGroupsForSimultaneousArrival()
 			if( pSoldier )
 			{
 				pSoldier->flags.fBetweenSectors = TRUE;
+				// sevenfm_AI: update assignment timestamp on departure
+				UpdateMercMovementAssignmentTime( pSoldier );
 			}
 		}
 	}
@@ -2550,6 +2567,8 @@ void InitiateGroupMovementToNextSector( GROUP *pGroup )
 			if( pSoldier )
 			{
 				pSoldier->flags.fBetweenSectors = TRUE;
+				// sevenfm_AI: update assignment timestamp on departure
+				UpdateMercMovementAssignmentTime( pSoldier );
 
 				// OK, Remove the guy from tactical engine!
 				RemoveSoldierFromTacticalSector( pSoldier, TRUE );
@@ -2575,6 +2594,8 @@ void InitiateGroupMovementToNextSector( GROUP *pGroup )
 		while( curr )
 		{
 			curr->pSoldier->flags.fBetweenSectors = TRUE;
+			// sevenfm_AI: update assignment timestamp on departure
+			UpdateMercMovementAssignmentTime( curr->pSoldier );
 
 			// OK, Remove the guy from tactical engine!
 			RemoveSoldierFromTacticalSector( curr->pSoldier, TRUE );
@@ -2780,6 +2801,8 @@ void SetGroupSectorValue( INT16 sSectorX, INT16 sSectorY, INT16 sSectorZ, UINT8 
 		pPlayer->pSoldier->bSectorZ = (UINT8)sSectorZ;
 		pPlayer->pSoldier->flags.fBetweenSectors = FALSE;
 		pPlayer->pSoldier->flags.uiStatusFlags &= ~SOLDIER_SHOULD_BE_TACTICALLY_VALID;
+		// sevenfm_AI: update assignment timestamp on arrival when awake
+		UpdateMercMovementAssignmentTime( pPlayer->pSoldier );
 		pPlayer = pPlayer->next;
 	}
 
@@ -3588,6 +3611,8 @@ void MoveAllGroupsInCurrentSectorToSector( UINT8 ubSectorX, UINT8 ubSectorY, UIN
 				pPlayer->pSoldier->sSectorY = ubSectorY;
 				pPlayer->pSoldier->bSectorZ = ubSectorZ;
 				pPlayer->pSoldier->flags.fBetweenSectors = FALSE;
+				// sevenfm_AI: update assignment timestamp on arrival when awake
+				UpdateMercMovementAssignmentTime( pPlayer->pSoldier );
 				pPlayer = pPlayer->next;
 			}
 		}
@@ -3666,6 +3691,8 @@ void SetGroupPosition( UINT8 ubNextX, UINT8 ubNextY, UINT8 ubPrevX, UINT8 ubPrev
 		while( pPlayer )
 		{
 			pPlayer->pSoldier->flags.fBetweenSectors = TRUE;
+			// sevenfm_AI: update assignment timestamp on departure
+			UpdateMercMovementAssignmentTime( pPlayer->pSoldier );
 			pPlayer = pPlayer->next;
 		}
 	}
@@ -4353,6 +4380,8 @@ void RetreatGroupToPreviousSector( GROUP *pGroup )
 		while( curr )
 		{
 			curr->pSoldier->flags.fBetweenSectors = TRUE;
+			// sevenfm_AI: update assignment timestamp on departure
+			UpdateMercMovementAssignmentTime( curr->pSoldier );
 
 			// OK, Remove the guy from tactical engine!
 			RemoveSoldierFromTacticalSector( curr->pSoldier, TRUE );

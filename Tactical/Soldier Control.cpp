@@ -97,6 +97,9 @@
 #include "Ambient Control.h"
 #include "TacticalActionHandlers.h"
 
+// travnik: interactive actions - Flugente port (r8278)
+#include "Feature/InteractiveActions/InteractiveActions.h"
+
 #include "ub_config.h"
 #include "../ModularizedTacticalAI/include/Plan.h" // for plan destructor call
 
@@ -1704,7 +1707,7 @@ void CheckForFreeupFromHit( SOLDIERTYPE *pSoldier, UINT32 uiOldAnimFlags, UINT32
 }
 
 
-// Gemini: extracted grenade pin/throw init sound playback from EVENT_InitNewSoldierAnim
+// sevenfm_AI: extracted grenade pin/throw init sound playback from EVENT_InitNewSoldierAnim
 static void PlayGrenadeThrowInitSounds( SOLDIERTYPE *pSoldier, UINT16 usNewState )
 {
 	if (usNewState == THROW_GRENADE_STANCE || usNewState == LOB_GRENADE_STANCE || usNewState == THROW_ITEM || usNewState == THROW_ITEM_CROUCHED)
@@ -1854,7 +1857,7 @@ static void PlayGrenadeThrowInitSounds( SOLDIERTYPE *pSoldier, UINT16 usNewState
 	}
 }
 
-// Gemini: extracted pending-direction redirect checks from EVENT_InitNewSoldierAnim
+// sevenfm_AI: extracted pending-direction redirect checks from EVENT_InitNewSoldierAnim
 static BOOLEAN HandlePendingDirectionAnimRedirect( SOLDIERTYPE *pSoldier, UINT16 usNewState )
 {
 	if ( usNewState == ADJACENT_GET_ITEM )
@@ -1954,7 +1957,7 @@ static BOOLEAN HandlePendingDirectionAnimRedirect( SOLDIERTYPE *pSoldier, UINT16
 	return( FALSE );
 }
 
-// Gemini: extracted weapon-raise/cower/swat/hurt-walk state remapping from EVENT_InitNewSoldierAnim
+// sevenfm_AI: extracted weapon-raise/cower/swat/hurt-walk state remapping from EVENT_InitNewSoldierAnim
 static void RemapPreBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UINT16 *pusNewState )
 {
 	UINT16 usNewState = *pusNewState;
@@ -2071,7 +2074,7 @@ static void RemapPreBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UIN
 	*pusNewState = usNewState;
 }
 
-// Gemini: extracted big-merc/reverse/breath-collapse/water/raised-walk remapping from EVENT_InitNewSoldierAnim
+// sevenfm_AI: extracted big-merc/reverse/breath-collapse/water/raised-walk remapping from EVENT_InitNewSoldierAnim
 static BOOLEAN RemapPostBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UINT16 *pusNewState )
 {
 	UINT16 usNewState = *pusNewState;
@@ -2261,7 +2264,7 @@ static BOOLEAN RemapPostBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem,
 	return( TRUE );
 }
 
-// Gemini: extracted movement-start grid/service/vehicle-sound handling from EVENT_InitNewSoldierAnim
+// sevenfm_AI: extracted movement-start grid/service/vehicle-sound handling from EVENT_InitNewSoldierAnim
 static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BOOLEAN fForce )
 {
 	if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING ) || ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && fForce ) )
@@ -2362,7 +2365,7 @@ static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BO
 	return( TRUE );
 }
 
-// Gemini: extracted state-specific AP/BP deduction and setup switch from EVENT_InitNewSoldierAnim
+// sevenfm_AI: extracted state-specific AP/BP deduction and setup switch from EVENT_InitNewSoldierAnim
 static void ApplyNewSoldierAnimStateEffects( SOLDIERTYPE *pSoldier, UINT16 usNewState )
 {
 	INT16		sAPCost = 0;
@@ -5242,10 +5245,8 @@ void SOLDIERTYPE::EVENT_BeginMercTurn( BOOLEAN fFromRealTime, INT32 iRealTimeCou
 		this->ubClosestReachableFriendID = NOBODY;
 	}
 
-	// sevenfm: clear global cover cache
-	gCoverCache.clear();
-	gSpotDangerCache.clear();
-	gPathCoverCache.clear();
+	// sevenfm_AI: clear all AI cover/danger/value caches
+	AICoverCache::ClearAll();
 	// clear vision cache
 	this->ResetVisionRangeCache();
 
@@ -11872,9 +11873,10 @@ INT32 SOLDIERTYPE::GetDamageResistance(BOOLEAN fAutoResolve, BOOLEAN fCalcBreath
 	{
 		resistance += GetDrunkLevel(this) * 10;
 	}
-	else
+	else if ( IsBoxingSector() )
 	{
 		// sevenfm: AI boxer damage resistance
+		// sevenfm_AI: gate on IsBoxingSector() so stale gubBoxerID cannot grant damage resistance in other sectors
 		for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
 		{
 			if (gubBoxerID[ubLoop] == this->ubID)
@@ -14411,6 +14413,8 @@ void	SOLDIERTYPE::SwitchWeapons( BOOLEAN fKnife, BOOLEAN fSideArm )
 					SwapObjs(&this->inv[retrieveslot], &this->inv[handobjstorageslot]);
 
 				HandleTacticalEffectsOfEquipmentChange(this, HANDPOS, this->inv[retrieveslot].usItem, this->inv[HANDPOS].usItem);
+				// sevenfm_AI: refresh worn equipment/camo bonuses after weapon swap (1dot13 04831577a)
+				ApplyEquipmentBonuses(this);
 			}
 			else
 			{
@@ -14428,6 +14432,8 @@ void	SOLDIERTYPE::SwitchWeapons( BOOLEAN fKnife, BOOLEAN fSideArm )
 				SwapObjs(&this->inv[retrieveslot], &this->inv[handobjstorageslot]);
 
 			HandleTacticalEffectsOfEquipmentChange(this, HANDPOS, this->inv[retrieveslot].usItem, this->inv[HANDPOS].usItem);
+			// sevenfm_AI: refresh worn equipment/camo bonuses after weapon swap (1dot13 04831577a)
+			ApplyEquipmentBonuses(this);
 		}
 	}
 	fCharacterInfoPanelDirty = TRUE;
@@ -16827,6 +16833,12 @@ void SOLDIERTYPE::EVENT_SoldierApplyItemToPerson( INT32 sGridNo, UINT8 ubDirecti
 			}
 		}
 	}
+}
+
+// travnik: interactive actions - Flugente port (r8278)
+void SOLDIERTYPE::EVENT_SoldierInteractiveAction( INT32 sGridNo, UINT16 usActionType )
+{
+	InteractiveActions::DoAction( sGridNo, this );
 }
 
 void SOLDIERTYPE::EVENT_SoldierBeginReloadRobot( INT32 sGridNo, UINT8 ubDirection, UINT8 ubMercSlot )

@@ -2,6 +2,8 @@
 
 #include "Feature/SaveSections/SaveSections.h"
 #include "Feature/SquadBivouac/SquadBivouacManager.h"
+#include "Feature/Reinforcements/ReinforcementState.h"
+#include "Feature/InteractiveActions/InteractiveActions.h"
 #include "FileMan.h"
 
 using namespace SaveSectionsData;
@@ -57,10 +59,16 @@ namespace
 
 	// travnik: терминированный записью с uiId == SAVE_SECTION_INVALID.
 	// travnik: Порядок записей не важен; id никогда не переиспользуется.
+	// travnik: реестр секций фичи, терминированный записью с uiId == SAVE_SECTION_INVALID.
+	// travnik: Порядок записей не важен; id никогда не переиспользуется. При merge с
+	// travnik: ветками, добавляющими свои секции, обе записи сохраняются (id уникальны).
 	const SectionEntry gRegistry[] =
 	{
 		// travnik: { uiId, pWrite, pRead, pReset },
 		{ SAVE_SECTION_SQUAD_BIVOUAC, WriteSquadBivouacSection, ReadSquadBivouacSection, ResetSquadBivouacSection },
+		// sevenfm_AI: persist reinforcement wave timers, militia return origins, and arrival AP flags
+		{ SAVE_SECTION_REINFORCEMENTS, Reinforcements::State::WriteSaveSection, Reinforcements::State::ReadSaveSection, Reinforcements::State::ResetSaveSection },
+		{ SAVE_SECTION_INTERACTIVE_ACTIONS, InteractiveActions::SaveSection, InteractiveActions::LoadSection, InteractiveActions::ResetSection },
 		{ SAVE_SECTION_INVALID, NULL, NULL, NULL },	// travnik: терминатор реестра
 	};
 

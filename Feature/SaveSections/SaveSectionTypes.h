@@ -21,13 +21,24 @@ namespace SaveSectionsData
 	const UINT16 SAVE_SECTIONS_FORMAT_VERSION = 1;
 
 	// travnik: идентификаторы служебных секций. 0 зарезервирован как невалидный.
-	const UINT32 SAVE_SECTION_INVALID = 0x00000000;
-	const UINT32 SAVE_SECTION_END     = 0xFFFFFFF0;
+	const UINT32 SAVE_SECTION_INVALID        = 0x00000000;
+	// sevenfm_AI: per-battle reinforcement wave timers, militia origin tracking, and arrival AP flags
+	const UINT32 SAVE_SECTION_REINFORCEMENTS = 0x00000001;
+	const UINT32 SAVE_SECTION_END            = 0xFFFFFFF0;
+
+	// travnik: центральный реестр id секций конкретных фич. Уникальны и НИКОГДА не
+	// travnik: переиспользуются (удалённая фича оставляет id "выжженным").
+	// travnik: занятые id: 0x1 — SAVE_SECTION_REINFORCEMENTS (sevenfm_AI, origin/main),
+	// travnik: 0x2 — SAVE_SECTION_INTERACTIVE_ACTIONS. Новые фичи берут следующие
+	// travnik: свободные id, чтобы merge не конфликтовал.
+	// travnik: фича бивауков (SAVE_SECTION_SQUAD_BIVOUAC) зарезервировала id 1000 (0x3E8),
+	// travnik: чтобы не сталкиваться с диапазоном низких id в этой ветке.
+	const UINT32 SAVE_SECTION_INTERACTIVE_ACTIONS = 0x00000002;	// travnik: счётчики использования интерактивных объектов
 
 	// travnik: центральный реестр id секций конкретных фич.
 	// travnik: Уникальны и НИКОГДА не переиспользуются (удалённая фича оставляет
 	// travnik: id "выжженным", чтобы старые сейвы не читались как чужая секция).
-	const UINT32 SAVE_SECTION_SQUAD_BIVOUAC = 0x00000001;	// travnik: инвентари бивауков отрядов
+	const UINT32 SAVE_SECTION_SQUAD_BIVOUAC = 0x00001000;	// travnik: инвентари бивауков отрядов
 
 	// travnik: предохранители против повреждённого файла.
 	const UINT32 SAVE_SECTION_MAX_SIZE  = 64 * 1024 * 1024;	// travnik: верхняя граница размера одной секции

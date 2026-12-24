@@ -36,7 +36,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 	INT32		sGridNo = NOWHERE;
 	INT8		bLevel, bClosestLevel = 0;
 	BOOLEAN		fClimbingNecessary, fClosestClimbingNecessary = FALSE;
-	INT32		iPathCost;	
+	INT32		iPathCost = 0;
 	INT32		sClosestDisturbance = NOWHERE;
 	INT32		sDisturbance = NOWHERE;
 	UINT32		uiLoop;
@@ -2322,7 +2322,8 @@ void PrepareThreatlist( SOLDIERTYPE *pSoldier )
 	INT32	sThreatLoc;
 	INT8	bThreatLevel;
 	INT32	iThreatCertainty;
-	INT32	iMaxThreatRange = MAX_THREAT_RANGE + AI_PATHCOST_RADIUS;
+	// sevenfm_AI: convert AI_PATHCOST_RADIUS from tiles to cell coords to match MAX_THREAT_RANGE
+	INT32	iMaxThreatRange = MAX_THREAT_RANGE + AI_PATHCOST_RADIUS * CELL_X_SIZE;
 
 	guiThreatCnt = 0;
 

@@ -3937,6 +3937,8 @@ STR16 pMapScreenInvenButtonHelpText[] =
 	// 16 - 20
 	L"|Л|е|в|ы|й| |щ|е|л|ч|о|к|: Скрыть прочие предметы\n|П|р|а|в|ы|й| |щ|е|л|ч|о|к|: Показать прочие предметы",	// HEADROCK HAM 5: Filter Button
 	L"Переключить отображение перемещения предметов\nВКЛ: |T|A|B+|Л|е|в|ы|й| |щ|е|л|ч|о|к| на предмете - запретить перемещение\nВЫКЛ: |T|A|B+|Л|е|в|ы|й| |щ|е|л|ч|о|к| на предмете - запретить для ополчения", // Flugente: move item display
+	L"Сохранить шаблон снаряжения", // sevenfm_AI: gear template save button
+	L"Загрузить шаблон снаряжения", // sevenfm_AI: gear template load button
 };
 
 STR16 pMapScreenBottomFastHelp[] =
@@ -8214,7 +8216,7 @@ STR16	szFoodTextStr[]=
 	L"%s ослабел от жажды!",
 	L"%s потерял здоровье от того, что выпил слишком много воды!",
 	L"%s потерял здоровье от жажды!",
-	// Gemini: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
+	// sevenfm_AI: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
 	L"Наполнение фляжек в секторе невозможно, Система Еды отключена!",
 	L"%s голодает!",
 	L"%s страдает от жажды!",
@@ -8358,6 +8360,8 @@ STR16	szBackgroundText_Value[]=
 	L" %s%d%% эффективность наблюдателя в снайперской паре\n",
 
 	L" отказывается снимать определенный предмет\n",
+	// travnik: interactive actions - Flugente port (r8278)
+	L" навык взлома: %s%d\n",
 };
 
 STR16		szBackgroundTitleText[] =	
@@ -9088,7 +9092,25 @@ STR16 szIMPGearPocketText[] =
 	L"ЛКМ - выбрать предмет / ПКМ - закрыть окно",
 };
 
-// Gemini: compile-time string-table size guards
+// sevenfm_AI: compile-time string-table size guards
+// travnik: interactive actions - Flugente port (r8278). Defined before the size guards below.
+STR16	szInteractiveActionText[] =
+{
+	L"%s начинает взлом.",
+	L"%s получает доступ к компьютеру, но не находит ничего интересного.",
+	L"%s недостаточно квалифицирован, чтобы взломать компьютер.",
+	L"%s читает файл, но не узнаёт ничего нового.",
+
+	L"%s не может в этом разобраться.",
+	L"%s не смог воспользоваться краном.",
+	L"%s купил %s.",
+	L"%s не хватает денег. Как неловко.",
+
+	L"%s попил из-под крана",
+	L"Объект больше не доступен.",
+};
+
+// sevenfm_AI: compile-time string-table size guards
 #include "TextTableAsserts.h"
 
 #endif //RUSSIAN

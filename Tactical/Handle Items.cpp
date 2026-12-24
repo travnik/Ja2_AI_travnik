@@ -84,6 +84,9 @@
 #include "Map Screen Interface.h"		// added by Flugente
 #include "Map Screen Interface Map.h"	// added by Flugente
 
+// travnik: interactive actions - Flugente port (r8278)
+#include "Feature/InteractiveActions/InteractiveActions.h"
+
 extern BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, UINT8& arIndex);
 extern BOOL GetFittingAmmo_InventoryPool(UINT8 usCalibre, UINT8 usAmmoType, UINT32& arLoop);
 
@@ -597,7 +600,11 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 							pSoldier->bDoAutofire = 0;
 
 							if (pSoldier->IsSoldierPC())
+							{
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[26], pSoldier->GetName());
+								// sevenfm_AI: apply unable-to-psycho morale penalty on burst-only guns as well as single-shot guns
+								HandleMoraleEvent(pSoldier, MORALE_PSYCHO_UNABLE_TO_PSYCHO, pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ);
+							}
 						}
 					}
 					else if (pSoldier->IsSoldierPC())
@@ -1879,6 +1886,17 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 
 			return(ITEM_HANDLE_OK);
 		}
+	}
+
+	// travnik: interactive actions - Flugente port (r8278). Thin hook (review 5.4): the
+	// whole handling (eligibility guards, walk-to-target, AP cost, pending action) lives
+	// in InteractiveActions::TryHandleItem so this legacy function keeps only the call.
+	// It is intentionally placed AFTER all other item handlers (bombs, handcuffs,
+	// fortifications, applied items, punching, etc.) so it never steals their actions.
+	INT32 iInteractiveResult = InteractiveActions::TryHandleItem( pSoldier, sGridNo, usHandItem, fFromUI );
+	if ( iInteractiveResult != ITEM_HANDLE_OK )
+	{
+		return iInteractiveResult;
 	}
 
 	return(ITEM_HANDLE_OK);
@@ -6831,6 +6849,15 @@ BOOLEAN CanPlayerUseRocketRifle(SOLDIERTYPE* pSoldier, BOOLEAN fDisplay)
 * of the opponent's slots.
 * if only one item, return in ubIndexRet the item's index
 */
+// sevenfm_AI: keep reusable handcuffs on captured prisoners (1dot13 55b9e5e3e)
+namespace PrisonerRestraint
+{
+	BOOLEAN IsPrisonerRestraint( const SOLDIERTYPE* pSoldier, UINT16 usItem )
+	{
+		return ( (pSoldier->usSoldierFlagMask & SOLDIER_POW) && HasItemFlag( usItem, HANDCUFFS ) && Item[usItem].usItemClass != IC_KIT ) ? TRUE : FALSE;
+	}
+}
+
 UINT8 StealItems(SOLDIERTYPE* pSoldier, SOLDIERTYPE* pOpponent, UINT8* ubIndexRet)
 {
 	UINT8		ubCount = 0;
@@ -6855,8 +6882,8 @@ UINT8 StealItems(SOLDIERTYPE* pSoldier, SOLDIERTYPE* pOpponent, UINT8* ubIndexRe
 			// Is the enemy collapsed
 			if (pOpponent->stats.bLife < OKLIFE || pOpponent->IsUnconscious() || pOpponent->IsPOW())
 			{
-				// We can steal any of his items in the inventory
-				fStealItem = TRUE;
+				// sevenfm_AI: do not allow stealing reusable restraints off POWs (1dot13 55b9e5e3e)
+				fStealItem = !PrisonerRestraint::IsPrisonerRestraint( pOpponent, pObject->usItem );
 			}
 			else
 			{
@@ -7865,4 +7892,3 @@ std::string GetNameToTileSet(UINT8 aIndex)
 
 	return "";
 }
-

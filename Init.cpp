@@ -36,7 +36,6 @@
 	#include "strategicmap.h"
 	#include "Map Information.h"
 	#include "laptop.h"
-	#include "Shade Table Util.h"
 	#include "Exit Grids.h"
 	#include "Summary Info.h"
 	#include "GameSettings.h"
@@ -44,6 +43,7 @@
 	#include "Init.h"
 	#include "jascreens.h"
 	#include "XML.h"
+	#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 	#include "SaveLoadGame.h"
 	#include "weapons.h"
 	#include "Strategic Movement.h"
@@ -371,6 +371,14 @@ BOOLEAN LoadExternalGameplayData(STR directoryName, BOOLEAN isMultiplayer)
 	if (FileExists(fileName))
 	{
 		SGP_THROW_IFFALSE(ReadInStructureMoveStats(fileName), STRUCTUREMOVEFILENAME);
+	}
+
+	// travnik: interactive actions - Flugente port (r8278)
+	strcpy(fileName, directoryName);
+	strcat(fileName, INTERACTIVEACTIONSFILENAME);
+	if (FileExists(fileName))
+	{
+		SGP_THROW_IFFALSE(InteractiveActions::ReadStats(fileName), INTERACTIVEACTIONSFILENAME);
 	}
 
 	strcpy(fileName, directoryName);
@@ -1581,8 +1589,6 @@ UINT32 InitializeJA2(void)
 
 	// Set global volume
 	MusicSetVolume( gGameSettings.ubMusicVolumeSetting );
-
-	DetermineRGBDistributionSettings();
 
 	// Snap: Init save game directory
 	if ( !InitSaveDir() )

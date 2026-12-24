@@ -26,6 +26,7 @@
 #include "Handle Items.h"
 #include "Overhead.h"
 #include "LuaInitNPCs.h"
+#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 #include "ShopKeeper Interface.h"
 #include "Explosion Control.h"
 #include "soldier tile.h"
@@ -877,6 +878,8 @@ static int l_SetModderLUAFact(lua_State *L);
 static int l_GetNumHostilesInSector(lua_State *L);
 static int l_NumNonPlayerTeamInSector(lua_State *L);
 static int l_GiveExp(lua_State *L);
+// travnik: interactive actions - Flugente port (r8278)
+static int l_DoInteractiveActionDefaultResult(lua_State *L);
 static int l_HealBoxers(lua_State *L);
 static int l_PlaySound(lua_State *L);
 static int l_HasItemInInventory(lua_State *L);
@@ -1764,6 +1767,8 @@ void IniFunction(lua_State *L, BOOLEAN bQuests)
 	lua_register(L, "GetNumHostilesInSector", l_GetNumHostilesInSector);
 	lua_register(L, "NumNonPlayerTeamInSector", l_NumNonPlayerTeamInSector);
 	lua_register(L, "GiveExp", l_GiveExp);
+	// travnik: interactive actions - Flugente port (r8278)
+	lua_register(L, "DoInteractiveActionDefaultResult", l_DoInteractiveActionDefaultResult);
 	lua_register(L, "HealBoxers", l_HealBoxers);
 	lua_register(L, "PlaySound", l_PlaySound);
 	lua_register(L, "HasItemInInventory", l_HasItemInInventory);
@@ -2411,7 +2416,7 @@ static int l_SetMercProfiles(lua_State *L)
 		if (z <= 3)
 			pProfile->bSectorZ = z;
 
-		// Gemini: compare unsigned locals against (UINT16)-1 / (UINT8)-1 so omitted Lua keys do not overwrite profile data
+		// sevenfm_AI: compare unsigned locals against (UINT16)-1 / (UINT8)-1 so omitted Lua keys do not overwrite profile data
 		if (usEyesX != (UINT16)-1)
 			pProfile->usEyesX = usEyesX;
 
@@ -2532,6 +2537,9 @@ void LuaHandleSectorLiberation( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, B
 
 	lua_settop(_LS(), 0);
 }
+
+// travnik: interactive actions - Flugente port (r8278): the lua bridge moved to
+// Feature/InteractiveActions/InteractiveActionsLua.cpp (InteractiveActions::HandleLuaResult).
 
 BOOLEAN LetLuaGameInit(UINT8 Init)
 {
@@ -3361,7 +3369,8 @@ static int l_SetDefaultArrivalSector(lua_State *L)
 		if (i == 2) sSectorY = lua_tointeger(L, i);
 	}
 
-	if ((sSectorX >= 1 || sSectorX <= 16) && (sSectorY >= 1 || sSectorY <= 16))
+	// sevenfm_AI: fix swapped || range check (1dot13 349bb1c92)
+	if ((sSectorX >= 1 && sSectorX <= 16) && (sSectorY >= 1 && sSectorY <= 16))
 	{
 		gsMercArriveSectorX = sSectorX;
 		gsMercArriveSectorY = sSectorY;
@@ -5423,39 +5432,40 @@ static int l_SetMusicID (lua_State *L)
 		INT16 z = lua_tointeger(L,3);
 		UINT8 MusicType = lua_tointeger(L,4);
 
+		// sevenfm_AI: fix swapped || range checks (1dot13 349bb1c92)
 		if ( MusicType == 1 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_NOTHING, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalNothing[z] );
 		}	
 		else if ( MusicType == 2 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_ENEMYPRESENT, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalTensor[z] );
 		}	
 		else if ( MusicType == 3 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_BATTLE, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattle[z] );
 		}	
 		else if ( MusicType == 4 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_VICTORY, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalVictory[z] );
 		}	
 		else if ( MusicType == 5 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_DEATH, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalDeath[z] );
 		}	
 		else if ( MusicType == 6 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_BATTLE, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreature[z] );
 		}	
 		else if ( MusicType == 7 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_BATTLE, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreepy[z] );
 		}	
 	}
@@ -5475,39 +5485,40 @@ static int l_GetMusicID (lua_State *L)
 		INT16 z = lua_tointeger(L,3);
 		UINT8 MusicType = lua_tointeger(L,4);
 
+		// sevenfm_AI: fix swapped || range checks (1dot13 349bb1c92)
 		if ( MusicType == 1 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalNothing[z];
 		}	
 		else if ( MusicType == 2 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalTensor[z];
 		}	
 		else if ( MusicType == 3 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalBattle[z];
 		}	
 		else if ( MusicType == 4 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalVictory[z];
 		}	
 		else if ( MusicType == 5 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalDeath[z];
 		}	
 		else if ( MusicType == 6 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreature[z];
 		}	
 		else if ( MusicType == 7 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreepy[z];
 		}	
 	}
@@ -5534,39 +5545,40 @@ static int l_gAddMusic(lua_State *L)
 		MUSIC_TACTICAL_BATTLE,3
 		MUSIC_TACTICAL_VICTORY,4
 		*/
+		// sevenfm_AI: fix swapped || range checks (1dot13 349bb1c92)
 		if ( MusicType == 1 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalNothing[z] = SoundId;
 		}	
 		else if ( MusicType == 2 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalTensor[z] = SoundId;
 		}	
 		else if ( MusicType == 3 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalBattle[z] = SoundId;
 		}	
 		else if ( MusicType == 4 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalVictory[z] = SoundId;
 		}	
 		else if ( MusicType == 5 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalDeath[z] = SoundId;
 		}	
 		else if ( MusicType == 6 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreature[z] = SoundId;
 		}	
 		else if ( MusicType == 7 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreepy[z] = SoundId;
 		}		
 	}
@@ -5596,7 +5608,8 @@ static int l_MusicPlayId (lua_State *L)
 		UINT32 uiNum = lua_tointeger(L,1);
 		UINT32 uiType = lua_tointeger(L,2);
 
-		if (uiType>=1 || uiType<=5 )
+		// sevenfm_AI: fix swapped || range check
+		if (uiType>=1 && uiType<=5 )
 			MusicPlay( uiNum, uiType, TRUE);
 	}	
 	return 0;
@@ -7278,7 +7291,8 @@ static int l_SetOffBombsByFrequency(lua_State *L)
 		UINT8 ID = lua_tointeger(L, 2);
 
 
-		if (ACTION >= 1 || ACTION <= 4)
+		// sevenfm_AI: fix swapped || range check
+		if (ACTION >= 1 && ACTION <= 4)
 		{
 			//pSoldier = FindSoldierByProfileID( ID, TRUE );
 			//if (pSoldier)
@@ -10652,7 +10666,8 @@ static int l_AddAlternateSectorNew(lua_State *L)
 		if (i == 2) y = lua_tointeger(L, i);
 	}
 
-	if ((x >= 1 || x <= 16) && (y >= 1 || y <= 16))
+	// sevenfm_AI: fix swapped || range check (1dot13 349bb1c92)
+	if ((x >= 1 && x <= 16) && (y >= 1 && y <= 16))
 	{
 		SectorInfo[SECTOR(x, y)].uiFlags |= SF_USE_ALTERNATE_MAP;
 	}
@@ -12913,25 +12928,31 @@ static int l_GiveExp(lua_State* L)
 	return 0;
 }
 
-static int l_HealBoxers(lua_State* L)
+// travnik: interactive actions - Flugente port (r8278)
+static int l_DoInteractiveActionDefaultResult(lua_State* L)
 {
-	for (UINT8 i = 0; i < NUM_BOXERS; ++i)
-	{
-		if (gubBoxerID[i] != NOBODY)
-		{
-			SOLDIERTYPE* pSoldier = MercPtrs[gubBoxerID[i]];
+	BOOLEAN fSuccess = FALSE;
 
-			// Get breath back
-			pSoldier->bBreath = pSoldier->bBreathMax;
-			pSoldier->sBreathRed = 0;
-			// Get life back
-			pSoldier->stats.bLife = pSoldier->stats.bLifeMax;
-			pSoldier->bBleeding = 0;
-			// erase insta-healable injury
-			pSoldier->iHealableInjury = 0;
-		}
+	if (lua_gettop(L) >= 3)
+	{
+		INT32 sGridNo = (INT32)lua_tointeger(L, 1);
+		UINT8 ubID = (UINT8)lua_tointeger(L, 2);
+		BOOLEAN success = (BOOLEAN)lua_tointeger(L, 3);
+
+		// travnik: return the real outcome (e.g. a failed soda purchase / full inventory is
+		// FALSE) so a script that delegates to the built-in result can propagate it and keep
+		// the finite <usUses> charge instead of always consuming it.
+		fSuccess = InteractiveActions::DefaultResult(sGridNo, ubID, success);
 	}
 
+	lua_pushboolean(L, fSuccess ? 1 : 0);
+	return 1;
+}
+
+static int l_HealBoxers(lua_State* L)
+{
+	// sevenfm_AI: delegate to C++ HealBoxers() so sector D5, bActive, and alive (bLife > 0) guards apply consistently
+	HealBoxers();
 	return 0;
 }
 

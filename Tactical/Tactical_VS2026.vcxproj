@@ -116,6 +116,7 @@
     <ClInclude Include="soldier tile.h" />
     <ClInclude Include="Spread burst.h" />
     <ClInclude Include="Squads.h" />
+    <ClInclude Include="..\Feature\SquadBivouac\SquadBivouacManager.h" />
     <ClInclude Include="Strategic Exit GUI.h" />
     <ClInclude Include="Structure Wrap.h" />
     <ClInclude Include="Tactical Save.h" />
@@ -239,8 +240,10 @@
     <ClCompile Include="SoldierTooltips.cpp" />
     <ClCompile Include="Spread Burst.cpp" />
     <ClCompile Include="Squads.cpp" />
+    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacManager.cpp" />
     <ClCompile Include="Strategic Exit GUI.cpp" />
     <ClCompile Include="Structure Wrap.cpp" />
+    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacXml.cpp" />
     <ClCompile Include="Tactical Save.cpp" />
     <ClCompile Include="Tactical Turns.cpp" />
     <ClCompile Include="TeamTurns.cpp" />

@@ -1690,7 +1690,7 @@ void popupCallbackAmmo(UINT16 item, UINT16 pocket, SOLDIERTYPE* pSoldier ){
 			int loopcnt = bLoop;
 			while ( tempStack.ubNumberOfObjects > 0 && loopcnt > 0 )
 			{
-				// Gemini: compare UINT16 pocket against (UINT16)-1 so sentinel check is reachable
+				// sevenfm_AI: compare UINT16 pocket against (UINT16)-1 so sentinel check is reachable
 				if(pocket != (UINT16)-1)
 					pSoldier->inv[pocket].AddObjectsToStack(tempStack, bLoop, pSoldier, pocket);
 				else
@@ -6389,7 +6389,8 @@ void ItemDescAttachmentsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 					}
 
 					// Flugente: if we altered a gun's attachments, re-evaluate the scope mode and sight
-					if ( gGameExternalOptions.fScopeModes && gpItemPointerSoldier && Item[gpItemDescObject->usItem].usItemClass == IC_GUN )
+					// sevenfm_AI: only re-evaluate scope mode when the modified gun is actually equipped in HANDPOS
+					if ( gGameExternalOptions.fScopeModes && gpItemPointerSoldier && gpItemDescObject == &(gpItemPointerSoldier->inv[HANDPOS]) && Item[gpItemDescObject->usItem].usItemClass == IC_GUN )
 					{
 						ChangeScopeMode( gpItemPointerSoldier, NOWHERE );
 
@@ -10906,7 +10907,11 @@ void RemoveItemPickupMenu( )
 		// Turn off Ignore scrolling
 		gfIgnoreScrolling = FALSE;
 		DisableTacticalTeamPanelButtons( FALSE );
-		gubSelectSMPanelToMerc = gpSMCurrentMerc->ubID;
+		// sevenfm_AI: guard NULL gpSMCurrentMerc when pickup menu closes in same frame (1dot13 ed53857be)
+		if ( gpSMCurrentMerc != NULL )
+		{
+			gubSelectSMPanelToMerc = gpSMCurrentMerc->ubID;
+		}
 
 	}
 }

@@ -4,6 +4,7 @@
 	#include "sysutil.h"
 	#include "vobject_blitters.h"
 	#include "MercTextBox.h"
+	#include "MessageBoxScreen.h"
 	#include "cursors.h"
 	#include "font control.h"
 	#include "mainmenuscreen.h"
@@ -96,10 +97,113 @@ MAIN_MENU_VALUES gMainMenulayout[MAX_MAIN_MENU_IMAGE];
 
 extern void InitSightRange(); //lal
 
+// sevenfm_AI: begin - combined startup check for +AI interface assets
+static BOOLEAN sfCheckedStartupInterfaceAssets = FALSE;
+
+static void StartupAssetWarningMsgBoxCallback( UINT8 bExitValue )
+{
+	fInitialRender = TRUE;
+}
+
+static BOOLEAN CheckStartupInterfaceAssets( void )
+{
+	typedef struct
+	{
+		const char *szPath;
+		const CHAR16 *szDisplayName;
+		UINT16 usMinSubImages;
+	} STARTUP_ASSET_CHECK;
+
+	static const STARTUP_ASSET_CHECK aAssets[] =
+	{
+		{ "INTERFACE\\Sector_Inventory_Buttons.sti", L"Sector_Inventory_Buttons.sti", 44 },
+		{ "INTERFACE\\newicons4.sti", L"newicons4.sti", 30 },
+		{ "INTERFACE\\AssignmentIconsX.sti", L"AssignmentIconsX.sti", 1 },
+		{ "INTERFACE\\button_frame4.sti", L"button_frame4.sti", 1 },
+		// travnik: interactive actions cursors (Flugente port) - 3 subimages each
+		{ "CURSORS\\hack.sti", L"hack.sti", 3 },
+		{ "CURSORS\\hack_r.sti", L"hack_r.sti", 3 },
+		{ "CURSORS\\readfile.sti", L"readfile.sti", 3 },
+		{ "CURSORS\\readfile_r.sti", L"readfile_r.sti", 3 },
+		{ "CURSORS\\watertap.sti", L"watertap.sti", 3 },
+		{ "CURSORS\\watertap_r.sti", L"watertap_r.sti", 3 },
+		{ "CURSORS\\sodamachine.sti", L"sodamachine.sti", 3 },
+		{ "CURSORS\\sodamachine_r.sti", L"sodamachine_r.sti", 3 },
+	};
+
+	// travnik: 1024, not 512 - all 12 assets missing/outdated would otherwise overflow
+	// (4 interface + 8 cursor lines, ~527 chars) and truncate the tail of the message.
+	CHAR16 wzWarning[1024];
+	CHAR16 wzLine[128];
+	BOOLEAN fHasIssues = FALSE;
+	const UINT32 uiWarningCap = sizeof(wzWarning) / sizeof(wzWarning[0]);
+	const UINT32 uiLineCap = sizeof(wzLine) / sizeof(wzLine[0]);
+	const UINT32 uiCount = sizeof(aAssets) / sizeof(aAssets[0]);
+
+	wcsncpy( wzWarning, L"Missing or outdated +AI asset files:\n", uiWarningCap - 1 );	// travnik: "asset" covers the cursor .sti too, not only interface files
+	wzWarning[uiWarningCap - 1] = L'\0';
+
+	for ( UINT32 i = 0; i < uiCount; ++i )
+	{
+		if ( !FileExists( (STR)aAssets[i].szPath ) )
+		{
+			_snwprintf( wzLine, uiLineCap - 1, L"- %s (missing)\n", aAssets[i].szDisplayName );
+			wzLine[uiLineCap - 1] = L'\0';
+			wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
+			fHasIssues = TRUE;
+		}
+		else if ( aAssets[i].usMinSubImages > 1 )
+		{
+			VOBJECT_DESC VObjectDesc;
+			memset( &VObjectDesc, 0, sizeof(VObjectDesc) );
+			VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+			strncpy( VObjectDesc.ImageFile, aAssets[i].szPath, sizeof(VObjectDesc.ImageFile) - 1 );
+			VObjectDesc.ImageFile[sizeof(VObjectDesc.ImageFile) - 1] = '\0';
+
+			HVOBJECT hVObj = CreateVideoObject( &VObjectDesc );
+			if ( hVObj == NULL )
+			{
+				_snwprintf( wzLine, uiLineCap - 1, L"- %s (failed to load)\n", aAssets[i].szDisplayName );
+				wzLine[uiLineCap - 1] = L'\0';
+				wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
+				fHasIssues = TRUE;
+			}
+			else
+			{
+				UINT16 usFound = hVObj->usNumberOfObjects;
+				DeleteVideoObject( hVObj );
+
+				if ( usFound < aAssets[i].usMinSubImages )
+				{
+					_snwprintf( wzLine, uiLineCap - 1, L"- %s (outdated: %u/%u)\n",
+						aAssets[i].szDisplayName, (UINT32)usFound, (UINT32)aAssets[i].usMinSubImages );
+					wzLine[uiLineCap - 1] = L'\0';
+					wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
+					fHasIssues = TRUE;
+				}
+			}
+		}
+	}
+
+	if ( fHasIssues )
+	{
+		wcsncat( wzWarning, L"Fallback icons/cursors will be used. Update Data-User files.",	// travnik: cursors are covered too
+			uiWarningCap - wcslen(wzWarning) - 1 );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_0, String("Startup asset check failed: %S", wzWarning) );
+		DoMessageBox( MSG_BOX_BASIC_STYLE, wzWarning, MAINMENU_SCREEN, MSG_BOX_FLAG_OK, StartupAssetWarningMsgBoxCallback, NULL );
+		return( TRUE );
+	}
+
+	return( FALSE );
+}
+// sevenfm_AI: end
+
 UINT32	MainMenuScreenInit( )
 {
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Version Label: %S", zVersionLabel ));
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Version #:	 %s", czVersionNumber ));
+	// sevenfm_AI: log full build revision info (hash + config)
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Build Info:  %s", czBuildInfo ));
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Tracking #:	%S", zTrackingNumber ));
 
 	return( TRUE );
@@ -169,6 +273,17 @@ UINT32	MainMenuScreenHandle( )
 	RenderButtons( );
 
 	EndFrameBufferRender( );
+
+	// sevenfm_AI: begin - show one-time warning if +AI interface assets are missing/outdated
+	if ( !sfCheckedStartupInterfaceAssets )
+	{
+		sfCheckedStartupInterfaceAssets = TRUE;
+		if ( CheckStartupInterfaceAssets() )
+		{
+			return( MAINMENU_SCREEN );
+		}
+	}
+	// sevenfm_AI: end
 
 	HandleMainMenuKeyboardInput();
 	HandleMainMenuScreen();
@@ -761,6 +876,12 @@ void RenderMainMenu()
 	DrawTextToScreen( L"FONT14HUMANIST: ÄÀÁÂÇËÈÉÊÏÖÒÓÔÜÙÚÛäàáâçëèéêïöòóôüùúûÌÎìî"/*gzCopyrightText[ 0 ]*/, 0, 465, 640, FONT14HUMANIST, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
 #else
 	DrawTextToScreen( gzCopyrightText[ 0 ], 0, SCREEN_HEIGHT - 20, SCREEN_WIDTH, FONT10ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+	// sevenfm_AI: display build revision in bottom-left corner of main menu
+	{
+		CHAR16 wzRevision[ 32 ];
+		swprintf( wzRevision, L"%S", czVersionNumber );
+		DrawTextToScreen( wzRevision, 10, SCREEN_HEIGHT - 20, SCREEN_WIDTH - 20, FONT10ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
+	}
 #endif
 
 	InvalidateRegion( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT );
