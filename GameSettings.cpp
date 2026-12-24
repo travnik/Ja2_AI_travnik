@@ -1,26 +1,18 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "HelpScreen.h"
-	#include "Campaign.h"
-	#include "Cheats.h"
-	#include "INIReader.h"
-#else
-	#include "Types.h"
-	#include "GameSettings.h"
-	#include "FileMan.h"
-	#include "String.h"
-	#include "Sound Control.h"
-	#include "SaveLoadScreen.h"
-	#include "Music Control.h"
-	#include "Options Screen.h"
-	#include "Overhead.h"
-	#include "GameVersion.h"
-	#include "LibraryDataBase.h"
-	#include "Debug.h"
-	#include "Language Defines.h"
+	#include	"Types.h"
+	#include	"GameSettings.h"
+	#include	"FileMan.h"
+	#include	"String.h"
+	#include	"Sound Control.h"
+	#include	"SaveLoadScreen.h"
+	#include	"Music Control.h"
+	#include	"Options Screen.h"
+	#include	"Overhead.h"
+	#include	"GameVersion.h"
+	#include	"LibraryDataBase.h"
+	#include	"Debug.h"
+	#include	"Language Defines.h"
 	#include "HelpScreen.h"
 	#include "INIReader.h"
-	#include "Shade Table Util.h"
 	#include "soldier profile type.h"
 	#include "Random.h"
 	#include "SaveLoadGame.h"
@@ -36,13 +28,11 @@
 	#include "Init.h"
 	#include "InterfaceItemImages.h"
 	#include "cheats.h"					// sevenfm
-#endif
 
 #include "KeyMap.h"
 #include "Timer Control.h"
 
 #include "Text.h"
-#include "connect.h"
 #include "sgp_logger.h"
 
 #include "Map Information.h"
@@ -115,16 +105,6 @@ BOOLEAN	IsDriveLetterACDromDrive( STR pDriveLetter );
 void		CDromEjectionErrorMessageBoxCallBack( UINT8 bExitValue );
 
 
-bool UsingNewInventorySystem()
-{
-	return (gGameOptions.ubInventorySystem == INVENTORY_NEW);
-}
-
-bool UsingNewAttachmentSystem()
-{
-	return (gGameOptions.ubAttachmentSystem == ATTACHMENT_NEW);
-}
-
 bool UsingNewCTHSystem()
 {
 	return (gGameOptions.fUseNCTH == TRUE);
@@ -158,7 +138,7 @@ BOOLEAN IsNIVModeValid(bool checkRes)
 		isValid = FALSE;
 
 	// Also check the resolution if needed.
-	if(checkRes == true && iResolution >= _640x480 && iResolution < _800x600)
+	if(checkRes == true && iResolution < _800x600)
 		isValid = FALSE;
 	
 	return isValid;
@@ -201,39 +181,23 @@ BOOLEAN LoadGameSettings()
 		gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALLOW_TAUNTS"					   ,  TRUE  ); // changed from drop all - SANDRO
 		gGameSettings.fOptions[TOPTION_GL_HIGH_ANGLE]					= iniReader.ReadBoolean("JA2 Game Settings", "TOPTION_GL_HIGH_ANGLE"				   ,  FALSE);		
 		
-		if (!is_networked)		
-			gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK]		= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALLOW_REAL_TIME_SNEAK"            ,  FALSE ); // Changed from aim levels restriction - SANDRO
-		else
-			gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK]	    = FALSE;
+		gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK]		= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALLOW_REAL_TIME_SNEAK"            ,  FALSE ); // Changed from aim levels restriction - SANDRO
 
 		gGameSettings.fOptions[TOPTION_SPACE_SELECTS_NEXT_SQUAD]        = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_SPACE_SELECTS_NEXT_SQUAD"         ,  TRUE  );
 		gGameSettings.fOptions[TOPTION_SHOW_ITEM_SHADOW]                = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_SHOW_ITEM_SHADOW"                 ,  TRUE  );
 		gGameSettings.fOptions[TOPTION_SHOW_WEAPON_RANGE_IN_TILES]      = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_SHOW_WEAPON_RANGE_IN_TILES"       ,  TRUE  );
 		gGameSettings.fOptions[TOPTION_RAIN_SOUND]                      = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_RAIN_SOUND"                       ,  TRUE  );
 		
-		if (!is_networked)
-			gGameSettings.fOptions[TOPTION_ALLOW_CROWS]                 = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALLOW_CROWS"                      ,  TRUE  );
-		else
-			gGameSettings.fOptions[TOPTION_ALLOW_CROWS]					= FALSE;
-
-		if (!is_networked)
-			gGameSettings.fOptions[TOPTION_ALLOW_SOLDIER_TOOLTIPS]      = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALLOW_SOLDIER_TOOLTIPS"           ,  TRUE  );
-		else
-			gGameSettings.fOptions[TOPTION_ALLOW_SOLDIER_TOOLTIPS]      = FALSE;
-
-		if (!is_networked)
-			gGameSettings.fOptions[TOPTION_USE_AUTO_SAVE]               = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_USE_AUTO_SAVE"                    ,  FALSE );
-		else
-			gGameSettings.fOptions[TOPTION_USE_AUTO_SAVE]				= FALSE;
+		gGameSettings.fOptions[TOPTION_ALLOW_CROWS]                 = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALLOW_CROWS"                      ,  TRUE  );
+		gGameSettings.fOptions[TOPTION_ALLOW_SOLDIER_TOOLTIPS]      = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALLOW_SOLDIER_TOOLTIPS"           ,  TRUE  );
+		gGameSettings.fOptions[TOPTION_USE_AUTO_SAVE]               = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_USE_AUTO_SAVE"                    ,  FALSE );
 
 		gGameSettings.fOptions[TOPTION_SILENT_SKYRIDER]                 = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_SILENT_SKYRIDER"                  ,  FALSE );
 		//gGameSettings.fOptions[TOPTION_LOW_CPU_USAGE]                   = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_LOW_CPU_USAGE"                    ,  FALSE );
-		gGameSettings.fOptions[TOPTION_ENHANCED_DESC_BOX]               = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ENHANCED_DESC_BOX"                ,  TRUE );
+		// gemini: Old Description Box removed; always pin TOPTION_ENHANCED_DESC_BOX to TRUE
+		gGameSettings.fOptions[TOPTION_ENHANCED_DESC_BOX]               = TRUE;
 		
-		if (!is_networked)
-			gGameSettings.fOptions[TOPTION_TOGGLE_TURN_MODE]            = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_TOGGLE_TURN_MODE"                 ,  FALSE );
-		else
-			gGameSettings.fOptions[TOPTION_TOGGLE_TURN_MODE]			= FALSE;
+		gGameSettings.fOptions[TOPTION_TOGGLE_TURN_MODE]            = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_TOGGLE_TURN_MODE"                 ,  FALSE );
 
 		gGameSettings.fOptions[TOPTION_STAT_PROGRESS_BARS]              = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_STAT_PROGRESS_BARS"               ,  TRUE ); // HEADROCK HAM 3.6: Progress Bars
 		gGameSettings.fOptions[TOPTION_MERCENARY_FORMATIONS]            = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_MERCENARY_FORMATIONS"             ,  TRUE ); // Flugente: mercenary formations
@@ -277,11 +241,6 @@ BOOLEAN LoadGameSettings()
 		gGameSettings.fOptions[TOPTION_ALT_MAP_COLOR]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALT_MAP_COLOR"					   ,  FALSE ); // HEADROCK HAM 4: Strategic Map Colors
 		gGameSettings.fOptions[TOPTION_ALTERNATE_BULLET_GRAPHICS]       = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_ALTERNATE_BULLET_GRAPHICS"        ,  TRUE );
 		
-		//if (!is_networked)
-		//	gGameSettings.fOptions[TOPTION_USE_NCTH]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_USE_NCTH"						   ,  FALSE );
-		//else
-		//	gGameSettings.fOptions[TOPTION_USE_NCTH]					= FALSE;
-
 		gGameSettings.fOptions[TOPTION_SHOW_MERC_RANKS]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_SHOW_MERC_RANKS"				   ,  FALSE );
 		gGameSettings.fOptions[TOPTION_SHOW_TACTICAL_FACE_GEAR]		    = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_SHOW_TACTICAL_FACE_GEAR"		   ,  TRUE );
 		gGameSettings.fOptions[TOPTION_SHOW_TACTICAL_FACE_ICONS]	    = iniReader.ReadBoolean("JA2 Game Settings","TOPTION_SHOW_TACTICAL_FACE_ICONS"		   ,  TRUE );
@@ -305,10 +264,7 @@ BOOLEAN LoadGameSettings()
 		gGameSettings.fOptions[TOPTION_QUIET_REPAIRING]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_QUIET_REPAIRING"				   ,  FALSE );
 		gGameSettings.fOptions[TOPTION_QUIET_DOCTORING]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_QUIET_DOCTORING"				   ,  FALSE );
 		
-		if (!is_networked)
-			gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE]		= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_AUTO_FAST_FORWARD_MODE"           ,  FALSE );
-		else
-			gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE]		= FALSE;
+		gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE]		= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_AUTO_FAST_FORWARD_MODE"           ,  FALSE );
 
 		// The "HIGHSPEED_TIMER" property from the ja2.ini is not set, disable the option
 		if (!IsHiSpeedClockMode())
@@ -324,10 +280,6 @@ BOOLEAN LoadGameSettings()
 		gGameSettings.fOptions[TOPTION_INVERT_WHEEL]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_INVERT_WHEEL"					,  FALSE );
 
 		gGameSettings.fOptions[NUM_ALL_GAME_OPTIONS]                    = iniReader.ReadBoolean("JA2 Game Settings","NUM_ALL_GAME_OPTIONS"                     ,  FALSE );
-
-		DeleteShadeTableDir();  // ary-05/05/2009 : Might be bad idea for it to be here. But its gotta happen for some reason every now and then.
-								//		 : The call to DeleteShadeTableDir() used to coincided with reseting an older settings file.
-								//		 : Shade Table Dir is rebuilt when ever LoadShadeTable() cant find it. Its only around ~1.5 MB. 
 
 		//
 		//Do checking to make sure the settings are valid
@@ -386,7 +338,6 @@ BOOLEAN LoadGameSettings()
 
 BOOLEAN	SaveGameSettings()
 {
-	if (!is_networked)
 	{
 		//Record the current settings into the game settins structure
 		gGameSettings.ubSoundEffectsVolume = (UINT8)GetSoundEffectsVolume( );
@@ -748,18 +699,10 @@ void InitGameOptions()
 	gGameOptions.fBackGround = FALSE;
 	gGameOptions.fFoodSystem = FALSE;
 
-	//CHRISL: override default inventory mode when in low res
-	if(IsNIVModeValid(true) == FALSE)
-	{
-		gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-		gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-	}
-	else
-	{
-		gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-		//gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-		gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-	}
+	// gemini: always use new inventory system (kept in GAME_OPTIONS for savegame ABI compatibility)
+	gGameOptions.ubInventorySystem = INVENTORY_NEW;
+	// always use new attachment system (kept in GAME_OPTIONS for savegame ABI compatibility)
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 	
 	gGameOptions.fTurnTimeLimit	= FALSE;
 	gGameOptions.fIronManMode		= FALSE;
@@ -767,11 +710,7 @@ void InitGameOptions()
 	// following added by SANDRO
 	gGameOptions.ubMaxIMPCharacters	= (gGameExternalOptions.iIMPMaleCharacterCount + gGameExternalOptions.iIMPFemaleCharacterCount); 
 
-	/*if (gGameExternalOptions.fReadProfileDataFromXML)
-		gGameOptions.fNewTraitSystem	= TRUE;
-	else
-		gGameOptions.fNewTraitSystem	= FALSE;*/
-	// sevenfm: always use new trait system
+	// sevenfm: always use new trait system (kept in GAME_OPTIONS for savegame ABI compatibility)
 	gGameOptions.fNewTraitSystem = TRUE;
 
 	gGameOptions.ubProgressSpeedOfItemsChoices  = ITEM_PROGRESS_NORMAL;
@@ -1079,15 +1018,8 @@ void LoadGameExternalOptions()
 
 	gGameExternalOptions.gfUseExternalLoadscreens		= iniReader.ReadBoolean("Graphics Settings","USE_EXTERNALIZED_LOADSCREENS", FALSE);	
 	
-	if (!is_networked)
-		gGameExternalOptions.gfUseLoadScreenHints		= iniReader.ReadBoolean("Graphics Settings","USE_LOADSCREENHINTS", TRUE);
-	else
-		gGameExternalOptions.gfUseLoadScreenHints		= FALSE;
-
-	if (!is_networked)
-		gGameExternalOptions.ubAdditionalDelayUntilLoadScreenDisposal	= iniReader.ReadInteger("Graphics Settings","ADDITIONAL_DELAY_UNTIL_LOADSCREEN_DISPOSAL", 2, 0, 10);
-	else
-		gGameExternalOptions.ubAdditionalDelayUntilLoadScreenDisposal	= 0;
+	gGameExternalOptions.gfUseLoadScreenHints		= iniReader.ReadBoolean("Graphics Settings","USE_LOADSCREENHINTS", TRUE);
+	gGameExternalOptions.ubAdditionalDelayUntilLoadScreenDisposal	= iniReader.ReadInteger("Graphics Settings","ADDITIONAL_DELAY_UNTIL_LOADSCREEN_DISPOSAL", 2, 0, 10);
 
 	//tais: enable/disable New Starting Gear Interface (0 = disabled, classic style; 1 = enabled, new 21 item view and up to 5 gearkit selection)
 	gGameExternalOptions.gfUseNewStartingGearInterface		= iniReader.ReadBoolean("Graphics Settings","USE_NEW_STARTING_GEAR_INTERFACE", FALSE);
@@ -1145,9 +1077,6 @@ void LoadGameExternalOptions()
 	// Tactical militia command	
 	gGameExternalOptions.fAllowTacticalMilitiaCommand		= iniReader.ReadBoolean("Tactical Interface Settings","ALLOW_TACTICAL_MILITIA_COMMAND",0);
 
-	// Determines where to use the Enhanced Description Box. Turn on/off via in-game options menu.
-	gGameExternalOptions.iEnhancedDescriptionBox			= iniReader.ReadInteger("Tactical Interface Settings","USE_ENHANCED_DESCRIPTION_BOX",0, 0, 2);
-
 	// HEADROCK HAM B2.6/2/1: Toggle new Burst/Auto Targeting Cursors: 0=neither, 1=both, 2=Burst, 3=Auto
 	gGameExternalOptions.ubNewCTHBars						= iniReader.ReadInteger("Tactical Interface Settings","USE_NEW_BURST-AUTO_TARGETING_CURSORS", 0, 0, 3);
 
@@ -1164,9 +1093,7 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fTacticalConsoleLog = iniReader.ReadBoolean("Tactical Interface Settings", "TACTICAL_CONSOLE_LOG", FALSE, false);
 	// Apply a resolution-based limit.
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		gGameExternalOptions.ubMaxMessagesTactical = __max(20, gGameExternalOptions.ubMaxMessagesTactical);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		gGameExternalOptions.ubMaxMessagesTactical = __max(26, gGameExternalOptions.ubMaxMessagesTactical);
 
 	gGameExternalOptions.bTacticalFaceIconStyle 			= iniReader.ReadInteger("Tactical Interface Settings","TACTICAL_FACE_ICON_STYLE", 0, 0, 3);
@@ -1489,15 +1416,8 @@ void LoadGameExternalOptions()
 	//gGameExternalOptions.ubShowEnemyRankIcon				= iniReader.ReadInteger("Tactical Gameplay Settings","SHOW_ENEMY_RANK_ICON", 0, 0, 2);
 
 	// Flugente: soldier profiles
-	if (!is_networked)
-		gGameExternalOptions.fSoldierProfiles_Enemy			= iniReader.ReadBoolean("Tactical Gameplay Settings", "SOLDIER_PROFILES_ENEMY", TRUE);
-	else
-		gGameExternalOptions.fSoldierProfiles_Enemy			= FALSE;
-
-	if (!is_networked)
-		gGameExternalOptions.fSoldierProfiles_Militia		= iniReader.ReadBoolean("Tactical Gameplay Settings", "SOLDIER_PROFILES_MILITIA", TRUE);
-	else
-		gGameExternalOptions.fSoldierProfiles_Militia		= FALSE;
+	gGameExternalOptions.fSoldierProfiles_Enemy			= iniReader.ReadBoolean("Tactical Gameplay Settings", "SOLDIER_PROFILES_ENEMY", TRUE);
+	gGameExternalOptions.fSoldierProfiles_Militia		= iniReader.ReadBoolean("Tactical Gameplay Settings", "SOLDIER_PROFILES_MILITIA", TRUE);
 
 	// *** ddd - BEGIN
 	gGameExternalOptions.fExtMouseKeyEnabled				= iniReader.ReadBoolean("Tactical Interface Settings", "ENABLE_EXT_MOUSE_KEYS", FALSE);
@@ -1558,12 +1478,8 @@ void LoadGameExternalOptions()
 	// Penalty for fire when you don't see enemy (when you see enemy because his see militya or ather merc)
 	gGameExternalOptions.iPenaltyShootUnSeen				= iniReader.ReadInteger("Tactical Interface Settings","SHOOT_UNSEEN_PENALTY",0,0,255);
 
-	if (!is_networked)
-		// Flugente: in turnbased combat, do not adjust animation after arriving at target location
-		gGameExternalOptions.fNoStandingAnimAdjustInCombat		= iniReader.ReadBoolean("Tactical Interface Settings","NO_STANDING_ANIM_ADJUSTMENT_IN_COMBAT", TRUE);	
-	else
-		// WANNE: This makes problem for the AI soldiers on the pure client, so why is is set to false
-		gGameExternalOptions.fNoStandingAnimAdjustInCombat		= FALSE;
+	// Flugente: in turnbased combat, do not adjust animation after arriving at target location
+	gGameExternalOptions.fNoStandingAnimAdjustInCombat		= iniReader.ReadBoolean("Tactical Interface Settings","NO_STANDING_ANIM_ADJUSTMENT_IN_COMBAT", TRUE);
 
 	//Inventory AP Weight Divisor
 	gGameExternalOptions.uWeightDivisor						= iniReader.ReadFloat("Tactical Interface Settings","INV_AP_WEIGHT_DIVISOR",10,0,100);		
@@ -1854,8 +1770,6 @@ void LoadGameExternalOptions()
 
 	// Allow enemy and militia Strategic Groups to reinforce one another for battles?
 	gGameExternalOptions.gfAllowReinforcements				= iniReader.ReadBoolean("Strategic Gameplay Settings","ALLOW_REINFORCEMENTS",FALSE);
-	// Allow reinforcements only between City sectors?
-	gGameExternalOptions.gfAllowReinforcementsOnlyInCity	= iniReader.ReadBoolean("Strategic Gameplay Settings","ALLOW_REINFORCEMENTS_ONLY_IN_CITIES",FALSE);
 
 	// Kaiden: Vehicle Inventory change - Added INI file Option VEHICLE_INVENTORY
 	gGameExternalOptions.fVehicleInventory					= iniReader.ReadBoolean("Strategic Gameplay Settings", "VEHICLE_INVENTORY", TRUE);
@@ -1947,19 +1861,13 @@ void LoadGameExternalOptions()
 	//################# Laptop Settings ##################
 
 #ifdef ENABLE_BRIEFINGROOM
-	if (!is_networked)
-		gGameExternalOptions.gBriefingRoom					= iniReader.ReadBoolean("Laptop Settings", "BRIEFING_ROOM", FALSE);
-	else
-		gGameExternalOptions.gBriefingRoom					= FALSE;
+	gGameExternalOptions.gBriefingRoom					= iniReader.ReadBoolean("Laptop Settings", "BRIEFING_ROOM", FALSE);
 #else
 	gGameExternalOptions.gBriefingRoom						= FALSE;
 #endif
 	
 //#ifdef ENABLE_ENCYCLOPEDIA
-	if (!is_networked)
-		gGameExternalOptions.gEncyclopedia					= iniReader.ReadBoolean("Laptop Settings", "ENCYCLOPEDIA", FALSE);
-	else
-		gGameExternalOptions.gEncyclopedia					= FALSE;
+	gGameExternalOptions.gEncyclopedia					= iniReader.ReadBoolean("Laptop Settings", "ENCYCLOPEDIA", FALSE);
 //#else
 //	gGameExternalOptions.gEncyclopedia						= FALSE;
 //#endif
@@ -2302,15 +2210,25 @@ void LoadGameExternalOptions()
 	
 	gGameExternalOptions.fUseXMLSquadNames					= iniReader.ReadBoolean("Strategic Assignment Settings", "USE_XML_SQUADNAMES", FALSE);
 
-	//dnl ch68 090913 Reinforcements minimum+random turn delay and minimum+random units enter for enemy and militia after they have been called
-	gGameExternalOptions.sMinDelayEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_DELAY_ENEMY_REINFORCEMENTS", 7, 0, 100);
-	gGameExternalOptions.sRndDelayEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_DELAY_ENEMY_REINFORCEMENTS", 8, 0, 100);
-	gGameExternalOptions.sMinEnterEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_ENTER_ENEMY_REINFORCEMENTS", 6, 1, 64);
-	gGameExternalOptions.sRndEnterEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_ENTER_ENEMY_REINFORCEMENTS", 6, 1, 64);
-	gGameExternalOptions.sMinDelayMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_DELAY_MILITIA_REINFORCEMENTS", 10, 0, 100);
-	gGameExternalOptions.sRndDelayMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_DELAY_MILITIA_REINFORCEMENTS", 10, 0, 100);
-	gGameExternalOptions.sMinEnterMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_ENTER_MILITIA_REINFORCEMENTS", 6, 1, 64);
-	gGameExternalOptions.sRndEnterMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_ENTER_MILITIA_REINFORCEMENTS", 4, 1, 64);
+	// sevenfm_AI: unified [Reinforcements Settings] options (Phase 3 redesign)
+	gGameExternalOptions.ubReinforcementsScope							= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "REINFORCEMENTS_SCOPE", 2, 0, 3);
+	gGameExternalOptions.fReinforcementsFromSam							= iniReader.ReadBoolean("Reinforcements Settings", "REINFORCEMENTS_FROM_SAM", false, false);
+	gGameExternalOptions.fReinforcementsFromTown						= iniReader.ReadBoolean("Reinforcements Settings", "REINFORCEMENTS_FROM_TOWN", false, false);
+	gGameExternalOptions.fAutoresolveReinforcements						= iniReader.ReadBoolean("Reinforcements Settings", "AUTORESOLVE_REINFORCEMENTS", true, false);
+	gGameExternalOptions.fTacticalReinforcements						= iniReader.ReadBoolean("Reinforcements Settings", "TACTICAL_REINFORCEMENTS", true, false);
+	gGameExternalOptions.sMinDelayReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "MIN_DELAY_REINFORCEMENTS", 3, 0, 100);
+	gGameExternalOptions.sRndDelayReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "RND_DELAY_REINFORCEMENTS", 4, 0, 100);
+	gGameExternalOptions.sMinEnterReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "MIN_ENTER_REINFORCEMENTS", 4, 1, 64);
+	gGameExternalOptions.sRndEnterReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "RND_ENTER_REINFORCEMENTS", 4, 0, 64);
+	gGameExternalOptions.ubReinforcementsArrivalApPercent				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "REINFORCEMENTS_ARRIVAL_AP_PERCENT", 50, 0, 100);
+	gGameExternalOptions.ubMinEnemyGarrisonRemaining					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "MIN_ENEMY_GARRISON_REMAINING", 12, 0, 64);
+	gGameExternalOptions.ubMinMilitiaGarrisonRemaining					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "MIN_MILITIA_GARRISON_REMAINING", 0, 0, 64);
+	gGameExternalOptions.ubBattleStartEnemyReinforcements				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "BATTLE_START_ENEMY_REINFORCEMENTS", 1, 0, 2);
+	gGameExternalOptions.ubEnemyRadioOperatorReinforcements				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "ENEMY_RADIO_OPERATOR_REINFORCEMENTS", 1, 0, 2);
+	gGameExternalOptions.fRadioCallIgnoreScope							= iniReader.ReadBoolean("Reinforcements Settings", "RADIO_CALL_IGNORE_SCOPE", false, false);
+	gGameExternalOptions.fAllowStrategicRadioMilitiaCall				= iniReader.ReadBoolean("Reinforcements Settings", "ALLOW_STRATEGIC_RADIO_MILITIA_CALL", true, false);
+	gGameExternalOptions.fMilitiaReinforcementsRespectRoamingRestrictions = iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RESPECT_ROAMING_RESTRICTIONS", true, false);
+	gGameExternalOptions.fMilitiaReinforcementsReturnAfterBattle		= iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RETURN_AFTER_BATTLE", false, false);
 
 	//dnl ch68 090913 Don't allow permanent items removal from sector
 	gGameExternalOptions.fNoRemoveRandomSectorItems			= iniReader.ReadBoolean("Strategic GamePlay Settings", "NO_REMOVE_RANDOM_SECTOR_ITEMS", true, false);
@@ -2366,8 +2284,6 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fEnableTA					= iniReader.ReadBoolean("Extended Options", "ENABLE_TA", false, false);
 	gGameExternalOptions.ubVolumeTA					= iniReader.ReadInteger("Extended Options", "VOLUME_TA", 25, 25, 127);
 
-	gGameExternalOptions.fTacticalReinforcements	= iniReader.ReadBoolean("Extended Options", "TACTICAL_REINFORCEMENTS", true, false);
-	gGameExternalOptions.fRadioOperatorReinforcements = iniReader.ReadBoolean("Extended Options", "RADIO_OPERATOR_REINFORCEMENTS", true, false);
 	gGameExternalOptions.fExtraItems				= iniReader.ReadBoolean("Extended Options", "EXTRA_ITEMS", true, false);
 	gGameExternalOptions.fRandomInterrupts			= iniReader.ReadBoolean("Extended Options", "RANDOM_INTERRUPTS", false, false);
 
@@ -2460,6 +2376,17 @@ void LoadGameExternalOptions()
 
 	// Lua 1.13 port: can extra civilians be created via LUA?
 	gGameExternalOptions.bExtraCivilians = iniReader.ReadBoolean( "Tactical Interface Settings", "ALLOW_EXTRA_CIVILIANS", FALSE, false );
+
+	// sevenfm_AI: Tactical AI options
+	gGameExternalOptions.fRestrictedRoamingRange = iniReader.ReadBoolean("Tactical AI", "RESTRICTED_ROAMING_RANGE", TRUE, false);
+	gGameExternalOptions.ubDefaultGarrisonAI = (UINT8)iniReader.ReadInteger("Tactical AI", "DEFAULT_GARRISON_AI", 4, 0, 4);
+	gGameExternalOptions.fAllGarrisonsUseDefaultAI = iniReader.ReadBoolean("Tactical AI", "ALL_GARRISONS_USE_DEFAULT_AI", TRUE, false);
+	gGameExternalOptions.ubGarrisonReinforcementsAI = (UINT8)iniReader.ReadInteger("Tactical AI", "GARRISON_REINFORCEMENTS_AI", 1, 0, 2);
+	gGameExternalOptions.fAdaptiveSectorAIRequiresOfficer = iniReader.ReadBoolean("Tactical AI", "ADAPTIVE_SECTOR_AI_REQUIRES_OFFICER", TRUE, false);
+	gGameExternalOptions.fAggressiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "AGGRESSIVE_SECTOR_AI_RATIO", 4.0f, 0.1f, 100.0f);
+	gGameExternalOptions.fDefensiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "DEFENSIVE_SECTOR_AI_RATIO", 2.0f, 0.1f, 100.0f);
+	gGameExternalOptions.fBuildingSectorAIRatio = iniReader.ReadFloat("Tactical AI", "BUILDING_SECTOR_AI_RATIO", 1.0f, 0.0f, 100.0f);
+	gGameExternalOptions.ubSeekBestPosition = (UINT8)iniReader.ReadInteger("Tactical AI", "SEEK_BEST_POSITION", 3, 0, 3);
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file
@@ -3522,7 +3449,16 @@ void LoadGameAPBPConstants()
 	APBPConstants[AP_APPLYITEM]						= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_APPLYITEM",50));	
 	APBPConstants[AP_INVENTORY_ARM]					= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_INVENTORY_ARM",50));
 	APBPConstants[AP_SPOTTER]						= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_SPOTTER",20));
-	
+
+	// travnik: interactive actions - Flugente port (r8278)
+	// The original value (300) assumed hacking was a multiturn action (MTA_HACK). MTA is not
+	// available in r7609 and the port resolves hacking in a single turn, so the default is a
+	// normal one-turn cost; the value is still tunable via the APConstants ini section.
+	APBPConstants[AP_HACK]							= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_HACK",50));
+	APBPConstants[AP_READFILE]						= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_READFILE",50));
+	APBPConstants[AP_WATERTAP]						= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_WATERTAP",20));
+	APBPConstants[AP_SODAMACHINE]					= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_SODAMACHINE",30));
+
 	APBPConstants[AP_ENTER_VEHICLE] = DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants", "AP_ENTER_VEHICLE", 30), 30);
 	APBPConstants[AP_EXIT_VEHICLE] = DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants", "AP_EXIT_VEHICLE", 30), 30);
 	APBPConstants[AP_CHANGE_SEAT_VEHICLE] = DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants", "AP_CHANGE_SEAT_VEHICLE", 20), 20);
@@ -4129,58 +4065,6 @@ BOOLEAN GetCDromDriveLetter( STR8	pString )
 }
 
 
-/*
-
-
-	//Determine the type of drive the CDrom is on
-	uiDriveType = GetDriveType( zCdLocation );
-	switch( uiDriveType )
-	{
-		// The root directory does not exist. 
-		case DRIVE_NO_ROOT_DIR:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The root directory does not exist." ) );
-			break;
-
-
-		// The disk can be removed from the drive. 
-		case DRIVE_REMOVABLE:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The disk can be removed from the drive." ) );
-			break;
-
-
-		// The disk cannot be removed from the drive. 
-		case DRIVE_FIXED:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The disk cannot be removed from the drive." ) );
-			break;
-
-
-		// The drive is a remote (network) drive. 
-		case DRIVE_REMOTE: 
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a remote (network) drive." ) );
-			break;
-
-
-		// The drive is a CD-ROM drive. 
-		case DRIVE_CDROM:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a CD-ROM drive." ) );
-			break;
-
-
-		// The drive is a RAM disk. 
-		case DRIVE_RAMDISK:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a RAM disk." ) );
-			break;
-
-	
-		// The drive type cannot be determined. 
-		case DRIVE_UNKNOWN:
-		default:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive type cannot be determined." ) );
-			break;
-	}
-
-
-*/
 
 BOOLEAN CheckIfGameCdromIsInCDromDrive()
 {
@@ -4392,8 +4276,7 @@ void DisplayGameSettings( )
 	//// JA2Gold: no timed turns
 	//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"%s: %s", gzGIOScreenText[ GIO_TIMED_TURN_TITLE_TEXT ], gzGIOScreenText[ GIO_NO_TIMED_TURNS_TEXT + gGameOptions.fTurnTimeLimit ] );
 
-	if (!is_networked)
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[58], CurrentPlayerProgressPercentage(), HighestPlayerProgressPercentage() );
+	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[58], CurrentPlayerProgressPercentage(), HighestPlayerProgressPercentage() );
 
 //#ifdef _DEBUG
 //	// WDS - Add debug output here

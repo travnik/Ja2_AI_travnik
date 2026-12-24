@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <stdio.h>
 	#include <string.h>
 	#include "stdlib.h"
@@ -43,7 +40,6 @@
 	#include "Vehicles.h"
 	#include "GameSettings.h"
 	#include "ui cursors.h"
-#endif
 
 
 BOOLEAN IsGridNoInScreenRect( INT32 sGridNo, SGPRect *pRect );
@@ -132,7 +128,7 @@ UINT32 GetSoldierFindFlags( UINT16 ubID )
  {
 		MercFlags |= SELECTED_MERC;
  }
- if ( ubID >= gTacticalStatus.Team[ gbPlayerNum ].bFirstID && ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID )
+ if ( ubID >= gTacticalStatus.Team[ OUR_TEAM ].bFirstID && ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID )
  {
 	if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && !GetNumberInVehicle( pSoldier->bVehicleID ) )
 	{
@@ -152,7 +148,7 @@ UINT32 GetSoldierFindFlags( UINT16 ubID )
  else
  {
 	// Check the side, etc
-	if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum ) )
+	if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM ) )
 	{
 			// It's an enemy merc
 		MercFlags	|= ENEMY_MERC;
@@ -260,7 +256,7 @@ BOOLEAN FindSoldier( INT32 sGridNo, UINT16 *pusSoldierIndex, UINT32 *pMercFlags,
 				}
 				else if ( uiFlags & FIND_SOLDIER_SELECTIVE )
 				{
-					if ( pSoldier->ubID >= gTacticalStatus.Team[ gbPlayerNum ].bFirstID && pSoldier->ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID )
+					if ( pSoldier->ubID >= gTacticalStatus.Team[ OUR_TEAM ].bFirstID && pSoldier->ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID )
 					{
 						fDoFull = TRUE;
 					}
@@ -303,7 +299,7 @@ BOOLEAN FindSoldier( INT32 sGridNo, UINT16 *pusSoldierIndex, UINT32 *pMercFlags,
 					// ATE: If we are an enemy....
 					if ( !gGameSettings.fOptions[ TOPTION_SMART_CURSOR ] )
 					{
-						if ( pSoldier->ubID >= gTacticalStatus.Team[ gbPlayerNum ].bFirstID && pSoldier->ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID )
+						if ( pSoldier->ubID >= gTacticalStatus.Team[ OUR_TEAM ].bFirstID && pSoldier->ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID )
 						{
 							// ATE: NOT if we are in action or comfirm action mode
 							if ( gCurrentUIMode != ACTION_MODE && gCurrentUIMode != CONFIRM_ACTION_MODE || gUIActionModeChangeDueToMouseOver )
@@ -553,7 +549,7 @@ BOOLEAN IsValidTargetMerc( UINT8 ubSoldierID )
 	}
 
 	// IF BAD GUY - CHECK VISIVILITY
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		if ( pSoldier->bVisible == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS) )
 		{

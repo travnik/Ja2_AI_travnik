@@ -17,6 +17,34 @@ namespace LogicalBodyTypes {
 		return cmp_val;
 	}
 
+// sevenfm_AI: begin - helpers for signum and integer criterion matching (ported from 1dot13)
+static bool MatchesSignum(UINT32 r, char sgn)
+{
+	return (((r & (Filter::_REQ_EQ | Filter::_REQ_IN | Filter::_REQ_BTWN)) != 0) && sgn == 0)
+		|| (((r & Filter::_REQ_GT) != 0) && sgn == 1)
+		|| (((r & Filter::_REQ_LT) != 0) && sgn == -1);
+}
+
+static bool MatchesIntegerCriterion(UINT32 r, const Filter::criterionVariant& criterion, INT32 value)
+{
+	if (r & Filter::_TYPE_LIST) {
+		const Filter::NumberList* nl = criterion.numberList;
+		for (Filter::NumberList::const_iterator i = nl->begin(); i != nl->end(); ++i) {
+			if (*i == value) {
+				return true;
+			}
+		}
+		return false;
+	}
+	if (r & Filter::_TYPE_PAIR) {
+		const Filter::NumberPair* np = criterion.numberPair;
+		return (np->first <= value && value <= np->second);
+	}
+	char sgn = (criterion.number < value) ? -1 : (criterion.number > value) ? 1 : 0;
+	return MatchesSignum(r, sgn);
+}
+// sevenfm_AI: end
+
 Filter::Filter(void) {
 }
 
@@ -139,9 +167,22 @@ bool Filter::Match(SOLDIERTYPE* pSoldier) {
 			orReq = true;
 			operation = _REQ_OR;
 		}
-		char sgn;
-		if (r & _TYPE_INTEGER) {
-			INT32 cmp_val;
+		bool matched = false;
+		bool criterionValid = true;
+		if ((r & _TYPE_INTEGER) && (r & ~_UNSET_FLAGS) == REQ_SKILLTRAIT) {
+			// sevenfm_AI: begin - match any active soldier skill trait (ported from 1dot13)
+			// Only query real trait IDs. HAS_SKILL_TRAIT also handles special menu actions.
+			const size_t traitCount = sizeof(pSoldier->stats.ubSkillTraits) / sizeof(pSoldier->stats.ubSkillTraits[0]);
+			for (size_t i = 0; i < traitCount; ++i) {
+				UINT8 trait = pSoldier->stats.ubSkillTraits[i];
+				if (trait > NO_SKILLTRAIT_NT && trait < NUM_SKILLTRAITS_NT && MatchesIntegerCriterion(r, ii->second, trait) && HAS_SKILL_TRAIT(pSoldier, trait)) {
+					matched = true;
+					break;
+				}
+			}
+			// sevenfm_AI: end
+		} else if (r & _TYPE_INTEGER) {
+			INT32 cmp_val = 0;
 			UINT32 q = r & ~_UNSET_FLAGS;
 			switch (q) {
 				case REQ_BODYTYPE:
@@ -180,17 +221,20 @@ bool Filter::Match(SOLDIERTYPE* pSoldier) {
 				case REQ_WISDOM:
 					cmp_val = pSoldier->stats.bWisdom;
 					break;
-/*				case REQ_SKILLTRAIT1:
-					cmp_val = pSoldier->stats.ubSkillTrait1;
+				// sevenfm_AI: restore SKILLTRAIT1 and SKILLTRAIT2 using ubSkillTraits array (ported from 1dot13)
+				case REQ_SKILLTRAIT1:
+					cmp_val = pSoldier->stats.ubSkillTraits[0];
 					break;
 				case REQ_SKILLTRAIT2:
-					cmp_val = pSoldier->stats.ubSkillTrait2;
-					break;*/
+					cmp_val = pSoldier->stats.ubSkillTraits[1];
+					break;
 				case REQ_FACEINDEX:
 					if (pSoldier->ubProfile == NO_PROFILE
-						|| pSoldier->ubProfile < 1
-						|| pSoldier->ubProfile > NUM_PROFILES - 2) return false;
-					cmp_val = gMercProfiles[pSoldier->ubProfile].ubFaceIndex;
+						|| pSoldier->ubProfile >= NUM_PROFILES) {
+						criterionValid = false;
+					} else {
+						cmp_val = gMercProfiles[pSoldier->ubProfile].ubFaceIndex;
+					}
 					break;
 				case REQ_WEAPON_IN_HAND:
 					cmp_val = WeaponInHand(pSoldier);
@@ -271,7 +315,7 @@ bool Filter::Match(SOLDIERTYPE* pSoldier) {
 					cmp_val = CompareAttachment(pSoldier, VESTPOS, 3);
 					break;
 				case REQ_KNEEPADS:
-					cmp_val = (pSoldier->inv[LEGPOS].exists() && HasAttachmentItemClass(&(pSoldier->inv[LEGPOS]), IC_ARMOUR));
+					cmp_val = (pSoldier->inv[LEGPOS].exists() && HasAttachmentKneepads(&(pSoldier->inv[LEGPOS])));
 					break;
 				case REQ_UNDERARMOR_SHIRT:
 					cmp_val = (pSoldier->inv[VESTPOS].exists() && HasAttachmentUnderArmor(&(pSoldier->inv[VESTPOS])));
@@ -284,21 +328,8 @@ bool Filter::Match(SOLDIERTYPE* pSoldier) {
 						return false;
 					}
 			}
-			if (r & _TYPE_LIST) {
-				NumberList* nl = ii->second.numberList;
-				sgn = -1; // -1 or 1 doesn't matter
-				for (NumberList::iterator i = nl->begin(); i != nl->end(); i++) {
-					if (*i == cmp_val) {
-						sgn = 0;
-						break;
-					}
-				}
-			} else if (r & _TYPE_PAIR) {
-				NumberPair* nl = ii->second.numberPair;
-				// TODO: resolve compiler warning about usigned/signed and the comparison ops?!?
-				sgn = (nl->second < cmp_val) ? -1 : (nl->first > cmp_val) ? 1 : 0;
-			} else {
-				sgn = (ii->second.number < cmp_val) ? -1 : (ii->second.number > cmp_val) ? 1 : 0;
+			if (criterionValid) {
+				matched = MatchesIntegerCriterion(r, ii->second, cmp_val);
 			}
 		} else if (r & _TYPE_STRING) {
 			// string comparison is quite costly at the moment. should be avoided or reimplemented.
@@ -306,6 +337,7 @@ bool Filter::Match(SOLDIERTYPE* pSoldier) {
 			// I wanted to use the signum compare as with the integer values. But since that 
 			// is more like a code gimmick than an actual useful feature, probably better to
 			// drop the check for > < for strings alltogether.
+			char sgn = 0;
 			std::wstring cmp_val;
 			CHAR16 wStr[31];
 			switch (r & ~_UNSET_FLAGS) {
@@ -315,53 +347,54 @@ bool Filter::Match(SOLDIERTYPE* pSoldier) {
 					break;
 				case REQ_PROFILENAME:
 					if (pSoldier->ubProfile == NO_PROFILE
-						|| pSoldier->ubProfile < 1
-						|| pSoldier->ubProfile > NUM_PROFILES - 2) return false;
-					wcscpy(wStr, gMercProfiles[pSoldier->ubProfile].zName);
-					cmp_val = wStr;
+						|| pSoldier->ubProfile >= NUM_PROFILES) {
+						criterionValid = false;
+					} else {
+						wcscpy(wStr, gMercProfiles[pSoldier->ubProfile].zName);
+						cmp_val = wStr;
+					}
 					break;
 				case REQ_NICKNAME:
 					if (pSoldier->ubProfile == NO_PROFILE
-						|| pSoldier->ubProfile < 1
-						|| pSoldier->ubProfile > NUM_PROFILES - 2) return false;
-					wcscpy(wStr, gMercProfiles[pSoldier->ubProfile].zNickname);
-					cmp_val = wStr;
+						|| pSoldier->ubProfile >= NUM_PROFILES) {
+						criterionValid = false;
+					} else {
+						wcscpy(wStr, gMercProfiles[pSoldier->ubProfile].zNickname);
+						cmp_val = wStr;
+					}
 					break;
 				default:
 					// not implemented. We should log this somehow(must be cached).
 					return false;
 			}
-			if (r & _TYPE_LIST) {
-				StringList* sl = ii->second.stringList;
-				sgn = -1; // -1 or 1 doesn't matter
-				for (StringList::iterator i = sl->begin(); i != sl->end(); i++) {
-					if (*i == cmp_val) {
-						sgn = 0;
-						break;
+			if (criterionValid) {
+				if (r & _TYPE_LIST) {
+					StringList* sl = ii->second.stringList;
+					sgn = -1; // -1 or 1 doesn't matter
+					for (StringList::iterator i = sl->begin(); i != sl->end(); i++) {
+						if (*i == cmp_val) {
+							sgn = 0;
+							break;
+						}
 					}
 				}
-			}
-			else {
-				std::wstring* sp = ii->second.string;
-				sgn = cmp_val.compare(*sp);
+				else {
+					std::wstring* sp = ii->second.string;
+					sgn = cmp_val.compare(*sp);
+				}
+				matched = MatchesSignum(r, sgn);
 			}
 		} else if (r & _TYPE_FILTER) {
 			if (ii->second.filter == NULL) {
 				// TODO: log or exception
 				return false;
 			}
-			sgn = (ii->second.filter->Match(pSoldier)) ? 0 : -1; // -1 or 1 doesn't matter
+			matched = MatchesSignum(r, (ii->second.filter->Match(pSoldier)) ? 0 : -1);
 		} else {
 			// TODO: log or exception
 			return false;
 		}
-		bool res = ((r & _REQ_NOT) == _REQ_NOT) ^ (
-				   (((r & _REQ_EQ) == _REQ_EQ) && sgn == 0)
-				|| (((r & _REQ_IN) == _REQ_IN) && sgn == 0)
-				|| (((r & _REQ_BTWN) == _REQ_BTWN) && sgn == 0)
-				|| (((r & _REQ_GT) == _REQ_GT) && sgn == 1)
-				|| (((r & _REQ_LT) == _REQ_LT) && sgn == -1)
-			);
+		bool res = ((r & _REQ_NOT) == _REQ_NOT) ^ matched;
 
 		if (operation == _REQ_AND) {
 			if (!res) return false;

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "types.h"
 //#include "soldier control.h"
 #include "ai.h"
@@ -9,21 +6,12 @@
 #include "Items.h"
 #include "Rotting Corpses.h"
 #include "soldier add.h"
-#endif
 
 void LogCreatureInfo(SOLDIERTYPE *pSoldier, STR8 zName);
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
-
-extern STR8 gStr8AlertStatus[];
-extern STR8 gStr8Attitude[];
-extern STR8 gStr8Orders[];
-extern STR8 gStr8Team[];
-extern STR8 gStr8Class[];
-
-extern INT8 STRAIGHT; //lal
 
 #define CAN_CALL( s ) (s->ubBodyType != BLOODCAT && s->ubBodyType != LARVAE_MONSTER && s->ubBodyType != INFANT_MONSTER)
 #define CAN_LISTEN_TO_CALL( s ) (s->ubBodyType != BLOODCAT && s->ubBodyType != LARVAE_MONSTER)
@@ -47,21 +35,23 @@ enum
 #define FRENZY_THRESHOLD 8
 #define MAX_EAT_DIST 5
 
+// sevenfm_AI: add CALLER_INFANT column (0) so CALLER_QUEEN gets priority 12, and add CALL_NONE slot (0) to gbHuntCallPriority
 INT8 gbCallPriority[NUM_CREATURE_CALLS][NUM_CREATURE_CALLERS] =
 {
-	{0, 0, 0 },//CALL_NONE
-	{3, 5, 12},//CALL_1_PREY
-	{5, 9, 12},//CALL_MULTIPLE_PREY
-	{4, 7, 12},//CALL_ATTACKED
-	{6, 9, 12},//CALL_CRIPPLED
+	{0, 0, 0,  0},//CALL_NONE
+	{3, 5, 0, 12},//CALL_1_PREY
+	{5, 9, 0, 12},//CALL_MULTIPLE_PREY
+	{4, 7, 0, 12},//CALL_ATTACKED
+	{6, 9, 0, 12},//CALL_CRIPPLED
 };
 
 INT8 gbHuntCallPriority[NUM_CREATURE_CALLS] =
 {
+	0, //CALL_NONE
 	4, //CALL_1_PREY
 	5, //CALL_MULTIPLE_PREY
 	7, //CALL_ATTACKED
-	8	//CALL_CRIPPLED
+	8  //CALL_CRIPPLED
 };
 
 #define PRIORITY_DECR_DISTANCE 30
@@ -322,65 +312,6 @@ INT8 CreatureDecideActionGreen( SOLDIERTYPE * pSoldier )
 			}
 		}
 
-		/*
-		if (pSoldier->aiData.bMobility == CREATURE_MOBILE)
-		{
-		////////////////////////////////////////////////////////////////////////////
-		// SEEK FRIEND: determine %chance for man to pay a friendly visit
-		////////////////////////////////////////////////////////////////////////////
-		iChance = 25;
-
-		// set base chance and maximum seeking distance according to orders
-		switch (pSoldier->aiData.bOrders)
-		{
-		case STATIONARY:	 iChance += -20; break;
-		case ONGUARD:		iChance += -15; break;
-		case ONCALL:						 break;
-		case CLOSEPATROL:	iChance += +10; break;
-		case RNDPTPATROL:
-		case POINTPATROL:	iChance	= -10; break;
-		case FARPATROL:		iChance += +20; break;
-		case SEEKENEMY:		iChance += -10; break;
-		}
-
-		// modify for attitude
-		switch (pSoldier->aiData.bAttitude)
-		{
-		case DEFENSIVE:						break;
-		case BRAVESOLO:		iChance /= 2;	break;	// loners
-		case BRAVEAID:		iChance += 10;	break;	// friendly
-		case CUNNINGSOLO:	iChance /= 2;	break;	// loners
-		case CUNNINGAID:	 iChance += 10;	break;	// friendly
-		case AGGRESSIVE:						break;
-		}
-
-		// reduce chance for any injury, less likely to wander around when hurt
-		iChance -= (pSoldier->stats.bLifeMax - pSoldier->stats.bLife);
-
-		// reduce chance if breath is down
-		iChance -= (100 - pSoldier->bBreath);		 // very likely to wait when exhausted
-
-		if ((INT16) PreRandom(100) < iChance)
-		{
-		if (RandomFriendWithin(pSoldier))
-		{
-		#ifdef DEBUGDECISIONS
-		sprintf(tempstr,"%s - SEEK FRIEND at grid %d",pSoldier->name,pSoldier->aiData.usActionData);
-		AIPopMessage(tempstr);
-		#endif
-
-		if (!gfTurnBasedAI)
-		{
-		// pause at the end of the walk!
-		pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
-		pSoldier->aiData.usNextActionData = (UINT16) REALTIME_CREATURE_AI_DELAY;
-		}
-
-		return(AI_ACTION_SEEK_FRIEND);
-		}
-		}
-		}
-		*/
 
 		////////////////////////////////////////////////////////////////////////////
 		// LOOK AROUND: determine %chance for man to turn in place
@@ -684,17 +615,18 @@ INT8 CreatureDecideActionRed(SOLDIERTYPE *pSoldier)
 			if (pSoldier->stats.bLife < pSoldier->bOldLife)
 			{
 				// got injured, maybe call
+				// sevenfm_AI: fix swapped CALL_ATTACKED and CALL_CRIPPLED constants
 				if ((pSoldier->bOldLife == pSoldier->stats.bLifeMax) && (pSoldier->bOldLife - pSoldier->stats.bLife > 10))
 				{
 					// hurt for first time!
-					pSoldier->aiData.usActionData = CALL_CRIPPLED;
+					pSoldier->aiData.usActionData = CALL_ATTACKED;
 					pSoldier->bOldLife = pSoldier->stats.bLife;	// don't want to call more than once
 					return(AI_ACTION_CREATURE_CALL);
 				}
 				else if (pSoldier->stats.bLifeMax / pSoldier->stats.bLife > 2)
 				{
 					// crippled, 1/3 or less health!
-					pSoldier->aiData.usActionData = CALL_ATTACKED;
+					pSoldier->aiData.usActionData = CALL_CRIPPLED;
 					pSoldier->bOldLife = pSoldier->stats.bLife;	// don't want to call more than once
 					return(AI_ACTION_CREATURE_CALL);
 				}
@@ -992,8 +924,8 @@ INT8 CreatureDecideActionBlack( SOLDIERTYPE * pSoldier )
 				if (pSoldier->stats.bLifeMax / pSoldier->stats.bLife > 2)
 				{
 					DebugAI(AI_MSG_INFO, pSoldier, String("wounded creature, call"));
-					// crippled, 1/3 or less health!
-					pSoldier->aiData.usActionData = CALL_ATTACKED;
+					// sevenfm_AI: crippled (<= 1/3 health) should send CALL_CRIPPLED
+					pSoldier->aiData.usActionData = CALL_CRIPPLED;
 					pSoldier->bOldLife = pSoldier->stats.bLife;	// don't want to call more than once
 					return(AI_ACTION_CREATURE_CALL);
 				}

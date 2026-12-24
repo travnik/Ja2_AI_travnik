@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "laptop.h"
 	#include "History.h"
 	#include "Game clock.h"
@@ -16,9 +13,7 @@
 	#include "text.h"
 	#include "message.h"
 	#include "LaptopSave.h"
-#endif
 
-#include "connect.h"
 
 #define TOP_X											LAPTOP_SCREEN_UL_X
 #define TOP_Y											LAPTOP_SCREEN_UL_Y
@@ -235,8 +230,7 @@ void GameInitHistory()
 	FileDelete( HISTORY_DATA_FILE );
 	}
 
-	if (!is_networked)
-		AddHistoryToPlayersLog(HISTORY_ACCEPTED_ASSIGNMENT_FROM_ENRICO, 0, GetWorldTotalMin( ), -1, -1);
+	AddHistoryToPlayersLog(HISTORY_ACCEPTED_ASSIGNMENT_FROM_ENRICO, 0, GetWorldTotalMin( ), -1, -1);
 }
 
 void EnterHistory()

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "types.h"
 	#include "overhead.h"
 	#include "animation control.h"
@@ -31,6 +28,8 @@
 	#include "SmokeEffects.h"
 	#include "lighteffects.h"
 	#include "air raid.h"
+	#include "Feature/Reinforcements/ReinforcementLogic.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "meanwhile.h"
 	#include "SkillCheck.h"
 	#include "AIInternals.h"
@@ -46,7 +45,7 @@
 	#include "NPC.h"
 	#include "drugs and alcohol.h"	// added by Flugente
 	#include "worldman.h"			// sevenfm
-#endif
+	#include "Debug Control.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -56,11 +55,9 @@
 // HEADROCK HAM 3.2: Gamesettings.h for external modifications to team turns.
 #include "GameSettings.h"
 #include "Reinforcement.h"
-#include "fresh_header.h"
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
-#include "connect.h"
 
 extern INT8 STRAIGHT;
 //extern UINT8 gubSpeedUpAnimationFactor;
@@ -139,6 +136,83 @@ void ClearIntList( void )
 	gubOutOfTurnPersons = 0;
 }
 
+BOOLEAN SanitizeInvalidHiddenInterruptState( const CHAR8* szContext )
+{
+	// gfHiddenInterrupt is only valid while an AI team is actively executing a hidden interrupt against OUR_TEAM.
+	// If it is still set when OUR_TEAM has control, clear the orphaned hidden-interrupt state and log it.
+	if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM || !gfHiddenInterrupt )
+	{
+		return FALSE;
+	}
+
+	const UINT8 ubPrevOutOfTurn = gubOutOfTurnPersons;
+	const UINT8 ubPrevOrder1 = ( gubOutOfTurnPersons >= 1 ) ? gubOutOfTurnOrder[ 1 ] : NOBODY;
+	const UINT8 ubPrevLastInt = gubLastInterruptedGuy;
+
+	gfHiddenInterrupt = FALSE;
+	gTacticalStatus.fUnLockUIAfterHiddenInterrupt = FALSE;
+
+	if ( gubOutOfTurnPersons > 0 )
+	{
+		ClearIntList();
+	}
+
+	CHAR8 szClearedAI[ 128 ];
+	szClearedAI[ 0 ] = '\0';
+	INT32 iClearedLen = 0;
+	INT32 iClearedCount = 0;
+
+	for ( INT32 cnt = 0; cnt < MAX_NUM_SOLDIERS; ++cnt )
+	{
+		SOLDIERTYPE* pSoldier = MercPtrs[ cnt ];
+		if ( pSoldier && pSoldier->bActive && pSoldier->bTeam != OUR_TEAM )
+		{
+			if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL ) || pSoldier->flags.fTurnInProgress )
+			{
+				pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_UNDERAICONTROL );
+				pSoldier->flags.fTurnInProgress = FALSE;
+				if ( iClearedLen < (INT32)sizeof( szClearedAI ) - 8 )
+				{
+					INT32 iWritten = _snprintf(
+						szClearedAI + iClearedLen,
+						sizeof( szClearedAI ) - iClearedLen - 1,
+						( iClearedCount > 0 ) ? ",%d" : "%d",
+						(INT32)pSoldier->ubID );
+					if ( iWritten > 0 )
+					{
+						iClearedLen += iWritten;
+						szClearedAI[ iClearedLen ] = '\0';
+					}
+				}
+				++iClearedCount;
+			}
+		}
+	}
+
+	CHAR8 szLog[ 512 ];
+	_snprintf(
+		szLog,
+		sizeof( szLog ) - 1,
+		"SanitizeInvalidHiddenInterruptState(%s): cleared stale gfHiddenInterrupt on player turn (oot=%u, order1=%u, lastInt=%u, clearedAI=[%s])",
+		szContext ? szContext : "unknown",
+		(UINT32)ubPrevOutOfTurn,
+		(UINT32)ubPrevOrder1,
+		(UINT32)ubPrevLastInt,
+		( iClearedCount > 0 ) ? szClearedAI : "none" );
+	szLog[ sizeof( szLog ) - 1 ] = '\0';
+
+	DebugMsg( TOPIC_JA2INTERRUPT, DBG_LEVEL_3, szLog );
+	DebugAI( szLog );
+	LiveMessage( szLog );
+
+	if ( gTacticalStatus.uiFlags & INCOMBAT )
+	{
+		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, L"Fixed invalid hidden interrupt state (%S) - see Logs\\aidebug.txt", szContext ? szContext : "unknown" );
+	}
+
+	return TRUE;
+}
+
 BOOLEAN BloodcatsPresent( void )
 {
 	INT32						iLoop;
@@ -192,8 +266,9 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	//
 	// make sure set properly in gTacticalStatus:
 	gTacticalStatus.ubCurrentTeam = OUR_TEAM;
+	SanitizeInvalidHiddenInterruptState( "StartPlayerTeamTurn" );
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	InitPlayerUIBar( FALSE );
 
@@ -212,7 +287,7 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 
 		// ATE: Commented out - looks like this message is called earlier for our team
 		// look for all mercs on the same team,
-		//for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+		//for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 		//{
 		//	if ( pSoldier->bActive && pSoldier->stats.bLife > 0 )
 		//	{
@@ -273,9 +348,6 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	}
 	// Signal UI done enemy's turn
 	guiPendingOverrideEvent = LU_ENDUILOCK;
-	
-	if (is_networked)
-		guiPendingOverrideEvent = LA_ENDUIOUTURNLOCK;
 
 	// ATE: Reset killed on attack variable.. this is because sometimes timing is such
 	/// that a baddie can die and still maintain it's attacker ID
@@ -296,14 +368,7 @@ void FreezeInterfaceForEnemyTurn( void )
 	ErasePath( TRUE );
 
 	// Setup locked UI
-	if(is_client)
-	{
-		guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-	}
-	else 
-	{
-		guiPendingOverrideEvent = LU_BEGINUILOCK;
-	}
+	guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 	// Remove any UI messages!
 	if ( giUIMessageOverlay != -1 )
@@ -326,15 +391,13 @@ void EndTurn(UINT8 ubNextTeam)
 
 	if (INTERRUPT_QUEUED)
 	{
-		if (is_networked)
-		{
-			end_interrupt(FALSE);//this tells other client to go on from where he was
-			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Player ended interrupt.");
-		}
 		EndInterrupt(FALSE);
 	}
 	else
 	{
+		// sevenfm_AI: advance per-battle reinforcement wave turn counter once per full round
+		Reinforcements::State::IncrementBattleTurnCounter();
+
 		// sevenfm: always allow check to add enemies that are already in this sector, moved options/jammed checks to AddPossiblePendingEnemiesToBattle
 		AddPossiblePendingEnemiesToBattle(TRUE);
 
@@ -357,7 +420,7 @@ void EndTurn(UINT8 ubNextTeam)
 
 		gTacticalStatus.ubInterruptPending = DISABLED_INTERRUPT;
 
-		if (is_server || !is_client) BeginTeamTurn(gTacticalStatus.ubCurrentTeam);
+		BeginTeamTurn(gTacticalStatus.ubCurrentTeam);
 
 		BetweenTurnsVisibilityAdjustments();
 	}
@@ -373,11 +436,6 @@ void EndAITurn( void )
 	EndDeadlockMsg( );
 	if (INTERRUPT_QUEUED)
 	{
-			if(is_networked)
-			{
-				end_interrupt( FALSE );//this tells other client to go on from where he was
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"AI ended interrupt." );
-			}
 		EndInterrupt( FALSE );
 	}
 	else
@@ -413,7 +471,7 @@ void EndAllAITurns( void )
 		EndInterrupt( FALSE );
 	}
 
-	if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum )
+	if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 	{
 		cnt = gTacticalStatus.Team[ gTacticalStatus.ubCurrentTeam ].bFirstID;
 		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gTacticalStatus.ubCurrentTeam ].bLastID; cnt++,pSoldier++)
@@ -428,7 +486,7 @@ void EndAllAITurns( void )
 			}
 		}
 
-		gTacticalStatus.ubCurrentTeam = gbPlayerNum;
+		gTacticalStatus.ubCurrentTeam = OUR_TEAM;
 		//BeginTeamTurn( gTacticalStatus.ubCurrentTeam );
 		
 		gTacticalStatus.ubInterruptPending	= DISABLED_INTERRUPT;
@@ -440,9 +498,13 @@ void EndTurnEvents( void )
 	DebugMsg (TOPIC_JA2INTERRUPT,DBG_LEVEL_3,"EndTurnEvents");
 	DebugAI(String("EndTurnEvents"));
 
+	// Do not allow turn-based interrupts to hijack turn ownership during between-turns maintenance
+	BOOLEAN fPrevInterruptsAllowed = InterruptsAllowed;
+	InterruptsAllowed = FALSE;
+
 	// HANDLE END OF TURN EVENTS
 	// handle team services like healing
-	HandleTeamServices( gbPlayerNum );
+	HandleTeamServices( OUR_TEAM );
 	// handle smell and blood decay
 	DecaySmells();
 	// decay bomb timers and maybe set some off!
@@ -456,13 +518,14 @@ void EndTurnEvents( void )
 	}
 	__except( EXCEPTION_EXECUTE_HANDLER )
 	{
-		DebugAI(String("EXCEPTION in DecaySmokeEffects! Code: 0x%08x", GetExceptionCode()));
+		// sevenfm_AI: match format specifier to DWORD (unsigned long) GetExceptionCode()
+		DebugAI(String("EXCEPTION in DecaySmokeEffects! Code: 0x%08lx", GetExceptionCode()));
 	}
 	DebugAI(String("EndTurnEvents: DecaySmokeEffects done"));
 
 	/*SOLDIERTYPE* pSoldier = NULL;
-	UINT32 cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, ++pSoldier)
+	UINT32 cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, ++pSoldier)
 	{
 		if ( pSoldier->bActive && pSoldier->stats.bLife > 0 && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && !( AM_A_ROBOT( pSoldier ) ) )
 		{
@@ -492,6 +555,8 @@ void EndTurnEvents( void )
 	//if the fan should start up
 	HandleStartingFanBackUp();
 #endif
+
+	InterruptsAllowed = fPrevInterruptsAllowed;
 }
 
 //rain
@@ -521,19 +586,11 @@ void BeginTeamTurn( UINT8 ubTeam )
 	// disable for our turn and enable for other teams
 	if ( gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] )
 	{
-		if (is_networked)
-		{
-			// Only allow fast forward mode on enemy team!
-			SetFastForwardMode( (ubTeam == ENEMY_TEAM) );
-		}
-		else
-		{
-			// Allow fast forward mode on all teams except our team!
-			SetFastForwardMode( (ubTeam != OUR_TEAM) );
-		}		
+		// Allow fast forward mode on all teams except our team!
+		SetFastForwardMode( (ubTeam != OUR_TEAM) );
 	}
 
-	if (!is_networked && ubTeam != OUR_TEAM)
+	if (ubTeam != OUR_TEAM)
 	{
 		SetClockSpeedPercent(gGameExternalOptions.fEnemyClockSpeedPercent);		// sevenfm: set clock speed for enemy turn
 	}
@@ -545,14 +602,9 @@ void BeginTeamTurn( UINT8 ubTeam )
 			if ( HandleAirRaidEndTurn( ubTeam ) )
 			{
 				// End turn!!
-				ubTeam = gbPlayerNum;
-				gTacticalStatus.ubCurrentTeam = gbPlayerNum;
+				ubTeam = OUR_TEAM;
+				gTacticalStatus.ubCurrentTeam = OUR_TEAM;
 				EndTurnEvents();
-				if(is_server)
-				{
-					numreadyteams =0;//beginning round 
-					memset( &readyteamreg , 0 , sizeof (int) * 10);
-				}
 			}
 			else
 			{
@@ -560,15 +612,6 @@ void BeginTeamTurn( UINT8 ubTeam )
 			}
 		}
 		else if (!(gTacticalStatus.Team[ ubTeam ].bTeamActive))
-		{
-			// inactive team, skip to the next one
-			ubTeam++;
-			gTacticalStatus.ubCurrentTeam++;
-			// skip back to the top, as we are processing another team now.
-			continue;
-		}
-
-		if ((!(gTacticalStatus.Team[ ubTeam ].bTeamActive))&& is_networked)
 		{
 			// inactive team, skip to the next one
 			ubTeam++;
@@ -591,6 +634,19 @@ void BeginTeamTurn( UINT8 ubTeam )
 				{
 					// decay personal opplist, and refresh APs and BPs
 					pSoldier->EVENT_BeginMercTurn( FALSE, 0 );
+
+					// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT after BeginTeamTurn refreshes APs
+					if ( pSoldier->usSoldierFlagMask2 & SOLDIER_REINFORCEMENT_ARRIVAL_AP )
+					{
+						pSoldier->usSoldierFlagMask2 &= ~SOLDIER_REINFORCEMENT_ARRIVAL_AP;
+						pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(
+							pSoldier->bActionPoints,
+							gGameExternalOptions.ubReinforcementsArrivalApPercent );
+						if ( pSoldier->bActionPoints <= 0 )
+						{
+							pSoldier->aiData.bMoved = TRUE;
+						}
+					}
 				}
 			}
 
@@ -601,11 +657,17 @@ void BeginTeamTurn( UINT8 ubTeam )
 			}
 
 			BeginLoggingForBleedMeToos( FALSE );
+
+			// sevenfm_AI: evaluate adaptive garrison AI at the start of ENEMY_TEAM's combat turn
+			if ( ubTeam == ENEMY_TEAM && ( gTacticalStatus.uiFlags & INCOMBAT ) )
+			{
+				UpdateAdaptiveGarrisonAI();
+			}
 		}
 
 		RecalculateSoldiersAniSpeed();
 
-		if (ubTeam == gbPlayerNum )
+		if (ubTeam == OUR_TEAM )
 		{
 			// ATE: Check if we are still in a valid battle...
 			// ( they could have bled to death above )
@@ -613,37 +675,11 @@ void BeginTeamTurn( UINT8 ubTeam )
 			{
 				DebugAI(String("BeginTeamTurn: StartPlayerTeamTurn"));
 				StartPlayerTeamTurn( TRUE, FALSE );
-
-				if(is_server) 
-				{
-					numreadyteams =0;//beginning round 
-					memset( &readyteamreg , 0 , sizeof (int) * 10);
-					send_EndTurn(netbTeam);
-				}
 			}
-			break;
-		}
-		else if (ubTeam > 4 || (is_client && !is_server )) //hayden
-		{
-			InitEnemyUIBar( 0, 0 );
-			fInterfacePanelDirty = DIRTYLEVEL2;
-			AddTopMessage( COMPUTER_TURN_MESSAGE, TeamTurnString[ ubTeam ] );
-			/*if(is_server && !net_turn) send_EndTurn(ubTeam);
-			if(net_turn == true) net_turn = false;*/
-			gTacticalStatus.ubCurrentTeam = ubTeam;
-			if(is_server) send_EndTurn(ubTeam);
-			//return;
 			break;
 		}
 		else
 		{
-#ifdef NETWORKED
-			// Only the host should do this
-			if(!gfAmIHost)
-				break;
-#endif
-				if( is_client && !is_server ) //hayden //disable independant client AI
-					break;
 
 			// Set First enemy merc to AI control	
 			if ( BuildAIListForTeam( ubTeam ) )
@@ -660,10 +696,6 @@ void BeginTeamTurn( UINT8 ubTeam )
 						AddTopMessage( COMPUTER_TURN_MESSAGE, TeamTurnString[ ubTeam ] );
 
 					StartNPCAI( MercPtrs[ ubID ] );
-					/*if(is_server && !net_turn) send_EndTurn(ubTeam);
-					if(net_turn == true) net_turn = false;*/
-					if(is_server) send_EndTurn(ubTeam);
-					
 					return;
 				}
 			}
@@ -694,14 +726,7 @@ void DisplayHiddenInterrupt( SOLDIERTYPE * pSoldier )
 		SlideTo( NOWHERE, pSoldier->ubID, NOBODY ,SETLOCATOR);
 	}
 
-		if(is_client)
-	{
-		guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-	}
-	else 
-	{
-		guiPendingOverrideEvent = LU_BEGINUILOCK;
-	}
+	guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 	// Dirty panel interface!
 	fInterfacePanelDirty = DIRTYLEVEL2;
@@ -812,6 +837,30 @@ BOOLEAN EveryoneInInterruptListOnSameTeam( void )
 	return( TRUE );
 }
 
+// sevenfm_AI: check each interrupting merc's own attack cost and AP (1dot13 69afb3fcf)
+static BOOLEAN CanAnyMercAffordInterrupt( INT32 sTargetGridNo )
+{
+	INT32 iSquad, iCounter;
+	for ( iSquad = 0; iSquad < NUMBER_OF_SQUADS; iSquad++ )
+	{
+		for ( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
+		{
+			SOLDIERTYPE *pMerc = Squad[ iSquad ][ iCounter ];
+			if ( !pMerc || !pMerc->bActive || !pMerc->bInSector || pMerc->aiData.bMoved || pMerc->bActionPoints <= 0 )
+			{
+				continue;
+			}
+
+			INT16 sAPCost = MinAPsToAttack( pMerc, sTargetGridNo, ADDTURNCOST, 0 );
+			if ( sAPCost <= pMerc->bActionPoints )
+			{
+				return( TRUE );
+			}
+		}
+	}
+	return( FALSE );
+}
+
 void StartInterrupt( void )
 {
 	UINT8						ubFirstInterrupter;
@@ -890,37 +939,8 @@ void StartInterrupt( void )
 			}
 		}
 
-		// TODO: check here to see if we really can do anything with available mercs on this team
-		//   if not then end interrupt.  Probably should check if actions for for the interrupter but then we
-		//   would lose potential XP for being able to radio rest of team about enemy from the interrupt 
-		// Theoretically ubInterrupter is enemy causing interrupt
-
-
-		BOOL handleInterrupt = TRUE;
-		if (ubInterrupter != NOBODY)
-		{
-			handleInterrupt = FALSE;
-
-			// build string in separate loop here, want to linearly process squads...
-			SOLDIERTYPE *pInterruptedSoldier = MercPtrs[ubInterrupter];
-			for ( iSquad = 0; iSquad < NUMBER_OF_SQUADS; iSquad++ )
-			{
-				for ( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
-				{
-					pTempSoldier = Squad[ iSquad ][ iCounter ];
-					if ( pTempSoldier && pTempSoldier->bActive && pTempSoldier->bInSector && !pTempSoldier->aiData.bMoved )
-					{
-						INT16 ubMinAPcost = MinAPsToAttack(pSoldier,pInterruptedSoldier->sGridNo,ADDTURNCOST, 0);
-						// if we don't have enough APs left to shoot even a snap-shot at this guy
-						if (ubMinAPcost < pSoldier->bActionPoints)
-						{
-							handleInterrupt = TRUE;
-						}
-					}
-				}
-			}
-		}
-		if (!handleInterrupt)
+		// sevenfm_AI: check each eligible interrupting merc's own attack cost and AP (1dot13 69afb3fcf)
+		if ( ubInterrupter != NOBODY && !CanAnyMercAffordInterrupt( MercPtrs[ubInterrupter]->sGridNo ) )
 		{
 			// no mercs can take even a snapshot at the guy
 			EndInterrupt(TRUE);
@@ -976,14 +996,11 @@ void StartInterrupt( void )
 
 			// Dirty panel interface!
 			fInterfacePanelDirty						= DIRTYLEVEL2;
+			gfHiddenInterrupt							= FALSE;
 			gTacticalStatus.ubCurrentTeam	= pSoldier->bTeam;
 
 			// Signal UI done enemy's turn
 			guiPendingOverrideEvent = LU_ENDUILOCK;
-			
-			if (is_networked)
-				guiPendingOverrideEvent = LA_ENDUIOUTURNLOCK;
-			
 			HandleTacticalUI( );
 
 			InitPlayerUIBar( TRUE );
@@ -992,7 +1009,7 @@ void StartInterrupt( void )
 			PlayJA2Sample( ENDTURN_1, RATE_11025, MIDVOLUME, 1, MIDDLEPAN );
 
 			// report any close call quotes for us here
-			for ( iCounter = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; iCounter <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; iCounter++ )
+			for ( iCounter = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; iCounter <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; iCounter++ )
 			{
 				if ( OK_INSECTOR_MERC( MercPtrs[ iCounter ] ) )
 				{
@@ -1069,7 +1086,7 @@ void StartInterrupt( void )
 			if( pTempSoldier != NULL )
 			{
 				// SANDRO - we don't use the "hidden interrupt" feature with IIS
-				if ( !is_networked && pTempSoldier->bTeam != OUR_TEAM && !gGameOptions.fImprovedInterruptSystem )
+				if ( pTempSoldier->bTeam != OUR_TEAM && !gGameOptions.fImprovedInterruptSystem )
 				{
 					// we're being interrupted by the computer!
 					// we delay displaying any interrupt message until the computer does something...
@@ -1078,13 +1095,6 @@ void StartInterrupt( void )
 				}
 				// otherwise it's the AI interrupting another AI team
 				gTacticalStatus.ubCurrentTeam	= pTempSoldier->bTeam;
-
-#ifdef JA2BETAVERSION
-				if (is_networked)
-				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_TESTVERSION, L"Interrupt ( could be hidden )" );
-				}
-#endif
 
 				// sevenfm: don't show hidden interrupt
 				if( !gfHiddenInterrupt )
@@ -1173,58 +1183,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 		gfHiddenInterrupt = FALSE;
 
 		// resume interrupted interrupt
-		//hayden
-		if (!is_networked) 
-		{
-			StartInterrupt();
-		} 
-				else 
-		{
-			UINT8						nubFirstInterrupter;
-			INT8						nbTeam;
-			SOLDIERTYPE *				npSoldier;
-					
-			nubFirstInterrupter = LATEST_INTERRUPT_GUY;
-			npSoldier = MercPtrs[nubFirstInterrupter];
-			nbTeam = npSoldier->bTeam;
-				
-			//pSoldier is interrupted //but its not available //needs calculating
-			//npSoldier,nbTeam is interruptor
-			//hayden
-
-#ifdef BETAVERSION
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"unchecked interrupt call area:(resume interrupted interrupt)...");
-#endif
-		
-			if ((nbTeam > 0) && (nbTeam <6 ) && is_server) // AI interrupt resume and im server
-			{
-				send_interrupt( npSoldier );
-				StartInterrupt();
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Continuing interrupt with %s and AI", TeamNameStrings[npSoldier->bTeam]);//tried to use pSoldier, but its not available. find another way to get correct team
-
-			}
-			else if(is_server && gTacticalStatus.ubCurrentTeam == 1)// resume AI interrupted and im server
-			{
-				//hayden
-				send_interrupt( npSoldier );
-
-				if(nbTeam !=0)
-					intAI(npSoldier);						
-				else 
-					StartInterrupt();					
-				
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Continuing interrupt of AI by %s", TeamNameStrings[npSoldier->bTeam]);
-
-			}
-			else if(gTacticalStatus.ubCurrentTeam == 0)//its our turn//else// pure client awarding interrupt resume //its our turn
-			{
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Continuing interrupt with %s", TeamNameStrings[npSoldier->bTeam]);//this can be simplified if above comment is implemented
-				//ClearIntList();
-				//hayden//may need more work.
-				StartInterrupt();
-				send_interrupt( npSoldier ); //
-			}
-		}
+		StartInterrupt();
 	}
 	else
 	{
@@ -1245,7 +1204,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				{
 					pTempSoldier->aiData.bMoved = TRUE;
 				}
-				else if ( pTempSoldier->bTeam != gbPlayerNum && pTempSoldier->aiData.bNewSituation == IS_NEW_SITUATION )
+				else if ( pTempSoldier->bTeam != OUR_TEAM && pTempSoldier->aiData.bNewSituation == IS_NEW_SITUATION )
 				{
 					pTempSoldier->aiData.bMoved = FALSE;
 				}
@@ -1327,10 +1286,6 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				// both hidden interrupts as well - NOT good because
 				// hidden interrupts should leave it locked if it was already...
 				guiPendingOverrideEvent = LU_ENDUILOCK;
-				
-				if (is_networked)
-					guiPendingOverrideEvent = LA_ENDUIOUTURNLOCK;
-				
 				HandleTacticalUI( );
 
 				if ( gusSelectedSoldier != NOBODY )
@@ -1358,7 +1313,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 			}
 
 		}
-		else if (!is_networked || (pSoldier->bTeam < 6))//hayden : is Ai or LAN ?
+		else
 		{
 			// this could be set to true for AI-vs-AI interrupts
 			gfHiddenInterrupt = FALSE;
@@ -1423,14 +1378,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				}
 
 				// Signal UI done enemy's turn
-				if(is_client)
-				{
-					guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-				}
-				else 
-				{
-					guiPendingOverrideEvent = LU_BEGINUILOCK;
-				}
+				guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 				ClearIntList();
 			}
@@ -1447,38 +1395,12 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				}
 
 				// Signal UI done enemy's turn
-					if(is_client)
-					{
-						guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-					}
-					else 
-					{
-						guiPendingOverrideEvent = LU_BEGINUILOCK;
-					}
+				guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 				// must clear int list before ending turn
 				ClearIntList();
 				EndAITurn();
 			}
-		}
-
-		else if (is_networked) //its going to another Lan client..//hayden
-		{
-	
-			gTacticalStatus.ubCurrentTeam = pSoldier->bTeam;
-			AddTopMessage( COMPUTER_TURN_MESSAGE, TeamTurnString[ gTacticalStatus.ubCurrentTeam ] );
-			if(is_client)
-			{
-				guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-			}
-			else 
-			{
-				guiPendingOverrideEvent = LU_BEGINUILOCK;
-			}
-
-			// must clear int list before ending turn
-			ClearIntList();
-
 		}
 		// Reset our interface!
 		fInterfacePanelDirty = DIRTYLEVEL2;
@@ -1487,18 +1409,10 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 
 	if ( gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] )
 	{
-		if (is_networked)
-		{
-			// Only allow fast forward mode on enemy team!
-			SetFastForwardMode( (gTacticalStatus.ubCurrentTeam == ENEMY_TEAM) );
-		}
-		else
-		{
-			// Allow fast forward mode on all teams except our team!
-			SetFastForwardMode( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) );
-		}	
+		// Allow fast forward mode on all teams except our team!
+		SetFastForwardMode( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) );
 	}
-	if( !is_networked && gTacticalStatus.ubCurrentTeam != OUR_TEAM )
+	if( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 		SetClockSpeedPercent(gGameExternalOptions.fEnemyClockSpeedPercent);	// sevenfm: set clock speed for enemy turn
 }
 
@@ -1599,7 +1513,7 @@ BOOLEAN StandardInterruptConditionsMet( SOLDIERTYPE * pSoldier, UINT8 ubOpponent
 	}
 
 	// don't let mercs on assignment get interrupts
-	if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment >= ON_DUTY)
+	if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment >= ON_DUTY)
 	{
 		return FALSE;
 	}
@@ -1635,7 +1549,7 @@ BOOLEAN StandardInterruptConditionsMet( SOLDIERTYPE * pSoldier, UINT8 ubOpponent
 		// door_interrupt: during AllTeamsLookForAll(TRUE), any soldier on the active team may be newly exposed or contest interrupts
 		if ( gubBestToMakeSightingSize != BEST_SIGHTING_ARRAY_SIZE_ALL_TEAMS_LOOK_FOR_ALL )
 		{
-			if ( pOpponent->bTeam == gbPlayerNum )
+			if ( pOpponent->bTeam == OUR_TEAM )
 			{
 				if ((ubOpponentID != gusSelectedSoldier) && (pSoldier->bSide != Menptr[gusSelectedSoldier].bSide))
 				{
@@ -1644,16 +1558,9 @@ BOOLEAN StandardInterruptConditionsMet( SOLDIERTYPE * pSoldier, UINT8 ubOpponent
 			}
 			else
 			{
-				if (!is_networked) {
-					if ( !(pOpponent->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL) && (pSoldier->bSide != pOpponent->bSide))
-					{
-						return FALSE;
-					}
-				} else {
-					if ( !(is_client || (pOpponent->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL)) && (pSoldier->bSide != pOpponent->bSide))
-					{
-						return FALSE;
-					}
+				if ( !(pOpponent->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL) && (pSoldier->bSide != pOpponent->bSide))
+				{
+					return FALSE;
 				}
 
 			}
@@ -1733,7 +1640,6 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 {
 	INT32	iPoints;
 	INT32	iBonus;
-	INT8	bLightLevel;
 	UINT8	ubDistance = TACTICAL_RANGE/ 2;
 	SOLDIERTYPE *pOpponent = NULL;
 
@@ -1878,7 +1784,6 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 	// sevenfm: bonus from item in hand only with inventory AP cost enabled
 	if (ubOpponentID != NOBODY &&
 		pSoldier->IsMercBodyType() && 
-		gGameOptions.fNewTraitSystem && 
 		gGameOptions.fInventoryCostsAP)
 	{
 		// sevenfm: raised weapon adds bonus in looking direction
@@ -1926,8 +1831,11 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 			iPoints += iBonus;
 			if (fLog) DebugMiscInfo(String("knife in hand %d", iBonus));
 		}
+		// sevenfm_AI: require empty offhand and standing stance to prevent offhand pistol abuse with Martial Arts interrupt bonus
 		else if (ubDistance < TACTICAL_RANGE / 4 &&
-			(!pSoldier->inv[HANDPOS].exists() || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH) &&			
+			(!pSoldier->inv[HANDPOS].exists() || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH) &&
+			!pSoldier->inv[SECONDHANDPOS].exists() &&
+			pSoldier->AnimEndHeight() == ANIM_STAND &&
 			HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 		{
 			//iBonus = NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
@@ -2040,56 +1948,39 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 		if (fLog) DebugMiscInfo(String("bandaged/bandaging %d", iBonus));
 	}
 
-	if (gGameOptions.fNewTraitSystem) // new/old traits check - SANDRO
+	if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
-		{
-			iBonus = gSkillTraitValues.ubNOIterruptsBonusInDark;
-			iPoints += iBonus;
-			if (fLog) DebugMiscInfo(String("night ops %d", iBonus));
-		}
-
-		// Phlegmatics get a small penalty to interrupts
-		if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC)
-		{
-			iBonus = -1;
-			iPoints += iBonus;
-			if (fLog) DebugMiscInfo(String("phlegmatic %d", iBonus));
-		}
-
-		// Flugente: focus skill
-		if (ubOpponentID != NOBODY &&
-			pSoldier->IsFocusing())
-		{
-			if (pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE, pSoldier->sFocusGridNo, pSoldier->bFocusLevel))
-			{
-				// sevenfm: increase bonus for focusing
-				if (PythSpacesAway(pSoldier->sFocusGridNo, MercPtrs[ubOpponentID]->sGridNo) <= 1 && MercPtrs[ubOpponentID]->pathing.bLevel == pSoldier->bFocusLevel)
-					iBonus = min(pSoldier->usSkillCounter[SOLDIER_COUNTER_FOCUS] * 2, 4);
-				else
-					iBonus = -1;
-
-				iPoints += iBonus;
-				if (fLog) DebugMiscInfo(String("focus %d", iBonus));
-			}
-			else
-			{
-				pSoldier->StopFocusing();
-			}
-		}
+		iBonus = gSkillTraitValues.ubNOIterruptsBonusInDark;
+		iPoints += iBonus;
+		if (fLog) DebugMiscInfo(String("night ops %d", iBonus));
 	}
-	else
+
+	// Phlegmatics get a small penalty to interrupts
+	if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC)
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHTOPS_OT))
+		iBonus = -1;
+		iPoints += iBonus;
+		if (fLog) DebugMiscInfo(String("phlegmatic %d", iBonus));
+	}
+
+	// Flugente: focus skill
+	if (ubOpponentID != NOBODY &&
+		pSoldier->IsFocusing())
+	{
+		if (pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE, pSoldier->sFocusGridNo, pSoldier->bFocusLevel))
 		{
-			bLightLevel = LightTrueLevel(pSoldier->sGridNo, pSoldier->pathing.bLevel);
-			if (bLightLevel > NORMAL_LIGHTLEVEL_DAY + 3)
-			{
-				// it's dark, give a bonus for interrupts
-				iBonus = NUM_SKILL_TRAITS(pSoldier, NIGHTOPS_OT);
-				iPoints += iBonus;
-				if (fLog) DebugMiscInfo(String("night ops %d", iBonus));
-			}
+			// sevenfm: increase bonus for focusing
+			if (PythSpacesAway(pSoldier->sFocusGridNo, MercPtrs[ubOpponentID]->sGridNo) <= 1 && MercPtrs[ubOpponentID]->pathing.bLevel == pSoldier->bFocusLevel)
+				iBonus = min(pSoldier->usSkillCounter[SOLDIER_COUNTER_FOCUS] * 2, 4);
+			else
+				iBonus = -1;
+
+			iPoints += iBonus;
+			if (fLog) DebugMiscInfo(String("focus %d", iBonus));
+		}
+		else
+		{
+			pSoldier->StopFocusing();
 		}
 	}
 
@@ -2430,73 +2321,7 @@ void DoneAddingToIntList( SOLDIERTYPE * pSoldier, BOOLEAN fChange, UINT8 ubInter
 		}
 		else
 		{
-			if (!is_networked) 
-			{
-				StartInterrupt();
-			} 
-						else 
-			{
-				UINT8						nubFirstInterrupter;
-				INT8						nbTeam;
-				SOLDIERTYPE *				npSoldier;
-						
-				nubFirstInterrupter = LATEST_INTERRUPT_GUY;
-				npSoldier = MercPtrs[nubFirstInterrupter];
-				nbTeam = npSoldier->bTeam;
-
-				//pSoldier is interrupted
-				//npSoldier is interruptor
-				//hayden
-
-				// INTERRUPT is calculated on the server
-				if ((nbTeam > 0) && (nbTeam <6 ) && is_server) //is for AI and are server
-				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"%s is interrupt by AI", TeamNameStrings[pSoldier->bTeam]);
-					
-					// Only display the top message if we (the server) got interrupted
-					if (pSoldier->bTeam == 0)
-						AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, TeamTurnString[ nbTeam ] );
-
-					send_interrupt( npSoldier );
-					StartInterrupt();
-
-				}
-				// INTERRUPT is calculated on the server
-				else if(is_server && gTacticalStatus.ubCurrentTeam == 1)//  against ai and are server
-				{
-					//hayden
-					send_interrupt( npSoldier ); //
-					if(nbTeam !=0)
-						intAI(npSoldier);						
-					else 
-						StartInterrupt();//
-					
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"AI is interrupted by %s", TeamNameStrings[npSoldier->bTeam]);
-				}
-				// INTERRUPT is calculated on the pure client
-				else if(gTacticalStatus.ubCurrentTeam == 0)//its our turn (we are moving)
-				{																	
-
-					send_interrupt( npSoldier );
-
-
-					SOLDIERTYPE* pMerc = MercPtrs[ gusSelectedSoldier ];
-					//AdjustNoAPToFinishMove( pMerc, TRUE );	
-					pMerc->HaultSoldierFromSighting(TRUE);
-					//pMerc->fTurningFromPronePosition = FALSE;// hmmm ??
-					FreezeInterfaceForEnemyTurn();
-					InitEnemyUIBar( 0, 0 );
-					fInterfacePanelDirty = DIRTYLEVEL2;
-					AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, TeamTurnString[ nbTeam ] );
-					gTacticalStatus.fInterruptOccurred = TRUE;
-
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"You have interrupted %s", TeamNameStrings[npSoldier->bTeam]);
-				}
-				else
-				{
-					ClearIntList();//no interrupt to be awarded, clear generated list.
-				}
-			}
+			StartInterrupt();
 		}
 	}
 }

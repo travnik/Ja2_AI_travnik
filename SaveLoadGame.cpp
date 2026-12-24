@@ -1,14 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "PreBattle Interface.h"
-	#include "civ quotes.h"
-	#include "Militia Control.h"
-	#include "Strategic Event Handler.h"
-	#include "HelpScreen.h"
-	#include "Cheats.h"
-	#include "Animated ProgressBar.h"
-	#include "Shopkeeper Interface.h"
-#else
 	#include "Types.h"
 	#include "Soldier Profile.h"
 	#include "FileMan.h"
@@ -117,7 +106,6 @@
 	// sevenfm
 	#include "input.h"		
 	#include "english.h"
-#endif
 
 #include		"BobbyR.h"
 #include		"Imp Portraits.h"
@@ -144,11 +132,13 @@
 //rain
 //end rain
 
-#include "connect.h"
 #include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 #include "Sys Globals.h"//dnl ch74 201013
+#include "worldman.h"
 // travnik: ContainerLoot campaign seed hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
+// travnik: forward-compatible sectioned savegame tail.
+#include "Feature/SaveSections/SaveSections.h"
 #include "Ambient Control.h"		// added by Flugente for HandleNewSectorAmbience(...)
 
 /////////////////////////////////////////////////////
@@ -501,6 +491,18 @@ typedef struct
 	UINT8		ubFiller[266];		//This structure should be 1588 bytes
 
 } GENERAL_SAVE_INFO;
+
+// sevenfm_AI: compile-time savegame ABI guards (update only with explicit savegame migration)
+static_assert( sizeof( GAME_OPTIONS ) == 515, "GAME_OPTIONS ABI changed - adjust ubFiller or bump savegame version" );
+static_assert( sizeof( MEANWHILE_DEFINITION ) == 8, "MEANWHILE_DEFINITION ABI changed - breaks savegames" );
+static_assert( sizeof( KEY_ON_RING ) == 2, "KEY_ON_RING ABI changed - breaks savegames" );
+static_assert( sizeof( STRATEGIC_STATUS ) == 16124, "STRATEGIC_STATUS ABI changed - breaks savegames" );
+static_assert( sizeof( MINE_STATUS_TYPE ) == 52, "MINE_STATUS_TYPE ABI changed - breaks savegames" );
+#if !defined(JA2UB)
+static_assert( sizeof( GAME_SETTINGS ) == 116, "GAME_SETTINGS ABI changed - breaks Ja2.set / savegames" );
+static_assert( sizeof( GENERAL_SAVE_INFO ) == 2252, "GENERAL_SAVE_INFO ABI changed - adjust ubFiller or bump savegame version" );
+#endif
+static_assert( sizeof( SAVED_GAME_HEADER ) == 1324, "SAVED_GAME_HEADER ABI changed - adjust ubFiller or bump savegame version" );
 
 
 
@@ -2716,17 +2718,7 @@ BOOLEAN StackedObjectData::Save( HWFILE hFile, bool fSavingMap )
 {
 	//if we are saving this to a map file it will be loaded with FileRead
 	UINT32 uiNumBytesWritten;
-	int size = 0;
-	for (attachmentList::iterator iter = attachments.begin(); iter != attachments.end(); ++iter) {
-		//WarmSteel - In fact, attachments CAN be null now with NAS.
-		if (iter->exists() == true || UsingNewAttachmentSystem()==true) {
-			++size;
-		}
-		else {
-			//attachments should always exist, if they didn't they should have been removed from the list
-			DebugBreakpoint();
-		}
-	}
+	int size = (int)attachments.size();
 
 	if ( !FileWrite( hFile, &(this->data), sizeof(ObjectData), &uiNumBytesWritten ) )
 	{
@@ -2737,11 +2729,8 @@ BOOLEAN StackedObjectData::Save( HWFILE hFile, bool fSavingMap )
 		return(FALSE);
 	}
 	for (attachmentList::iterator iter = attachments.begin(); iter != attachments.end(); ++iter) {
-		//WarmSteel - Can be null with NAS, sadly.
-		if (iter->exists() == true || UsingNewAttachmentSystem()==true) {
-			if (! iter->Save(hFile, fSavingMap)) {
-				return FALSE;
-			}
+		if (! iter->Save(hFile, fSavingMap)) {
+			return FALSE;
 		}
 	}
 	return TRUE;
@@ -2864,23 +2853,7 @@ BOOLEAN OBJECTTYPE::Load( INT8** hBuffer, float dMajorMapVersion, UINT8 ubMinorM
 		LOADDATA( &OldSavedObject101, *hBuffer, sizeof(OLD_OBJECTTYPE_101) );
 		(*this) = OldSavedObject101;
 	}
-#if 0//dnl ch74 201013 only inseparable attachments should always exist but rather at gun status instead of 100%, if default attachments is missing then problem is map which should be fixed by modders with latest mapeditor or have really old savegame but that should not be fix just by magically add missing default attachment :-)
-	RemoveProhibitedAttachments(NULL, this, (*this).usItem);
-
-	//Madd: ok, so this drives me nuts -- why bother with default attachments if the map isn't going to load them for you?  
-	//this should fix that...
-	for(UINT8 cnt = 0; cnt < MAX_DEFAULT_ATTACHMENTS; cnt++)
-	{
-		if(Item [ (*this).usItem ].defaultattachments[cnt] == 0)
-			break;
-
-		OBJECTTYPE defaultAttachment;
-		CreateItem(Item [ (*this).usItem ].defaultattachments[cnt],100,&defaultAttachment);
-		this->AttachObject(NULL,&defaultAttachment, FALSE);
-	}
-#else
 	AttachDefaultAttachments(this);//dnl ch75 261013
-#endif
 	return TRUE;
 }
 
@@ -3021,42 +2994,7 @@ BOOLEAN Inventory::Save( HWFILE hFile, bool fSavingMap )
 // The save directory now resides in the data directory (default or custom)
 BOOLEAN InitSaveDir()
 {
-#ifndef USE_VFS
-	// Look for a custom data dir first
-	std::string dataDir = gCustomDataCat.GetRootDir();
-	if( dataDir.empty() || FileGetAttributes( (STR) dataDir.c_str() ) == 0xFFFFFFFF ) {
-		dataDir = gDefaultDataCat.GetRootDir();
-	}
-
-	// The locale-specific save dir location is of the form L"..\\SavedGames"
-	// This has not changed; instead, we strip the ".." at the beginning
-	if(is_networked)
-	{
-		sprintf(	gSaveDir, "%s%S", dataDir.c_str(), pMessageStrings[ MSG_MPSAVEDIRECTORY	 ] + 2 );
-	}
-	else
-		sprintf(	gSaveDir, "%s%S", dataDir.c_str(), pMessageStrings[ MSG_SAVEDIRECTORY ] + 2 );
-
-	// This was moved here from SaveGame
-	//Check to see if the save directory exists
-	if( FileGetAttributes( (STR) gSaveDir ) ==	0xFFFFFFFF )
-	{
-		//ok the direcotry doesnt exist, create it
-		if( !MakeFileManDirectory( (CHAR8 *)gSaveDir ) )
-		{
-			return FALSE;
-		}
-	}
-#else
-	if(is_networked)
-	{
-		sprintf(	gSaveDir, "%s", vfs::String::as_utf8(pMessageStrings[ MSG_MPSAVEDIRECTORY ] + 3).c_str() );
-	}
-	else
-	{
-		sprintf(	gSaveDir, "%s", vfs::String::as_utf8(pMessageStrings[ MSG_SAVEDIRECTORY ] + 3).c_str() );
-	}
-#endif
+	sprintf(	gSaveDir, "%s", vfs::String::as_utf8(pMessageStrings[ MSG_SAVEDIRECTORY ] + 3).c_str() );
 	return TRUE;
 }
 
@@ -3178,7 +3116,9 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 
 	SaveGameHeader.uiSavedGameVersion = SAVE_GAME_VERSION;
 	wcscpy( SaveGameHeader.sSavedGameDesc, pGameDesc );
-	strcpy( SaveGameHeader.zGameVersionNumber, czVersionNumber );
+	// sevenfm_AI: bounded copy of build revision into save header
+	strncpy( SaveGameHeader.zGameVersionNumber, czVersionNumber, GAME_VERSION_LENGTH - 1 );
+	SaveGameHeader.zGameVersionNumber[ GAME_VERSION_LENGTH - 1 ] = '\0';
 
 	SaveGameHeader.uiFlags;
 
@@ -3186,12 +3126,6 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 	SaveGameHeader.uiDay = GetWorldDay();
 	SaveGameHeader.ubHour = (UINT8)GetWorldHour();
 	SaveGameHeader.ubMin = (UINT8)guiMin;
-	if(is_networked)
-	{
-		SaveGameHeader.uiDay = CLIENT_NUM;
-		SaveGameHeader.ubHour = cMaxClients;
-		SaveGameHeader.ubMin = cMaxMercs;
-	}
 
 	//copy over the initial game options
 	memcpy( &SaveGameHeader.sInitialGameOptions, &gGameOptions, sizeof( GAME_OPTIONS ) );
@@ -3327,59 +3261,6 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 	//Get the sector value to save.
 	GetBestPossibleSectorXYZValues( &SaveGameHeader.sSectorX, &SaveGameHeader.sSectorY, &SaveGameHeader.bSectorZ );
 
-/*
-
-	//if the current sector is valid
-	if( gfWorldLoaded )
-	{
-		SaveGameHeader.sSectorX = gWorldSectorX;
-		SaveGameHeader.sSectorY = gWorldSectorY;
-		SaveGameHeader.bSectorZ = gbWorldSectorZ;
-	}
-	else if( Squad[ iCurrentTacticalSquad ][ 0 ] && iCurrentTacticalSquad != NO_CURRENT_SQUAD )
-	{
-//		if( Squad[ iCurrentTacticalSquad ][ 0 ]->bAssignment != IN_TRANSIT )
-		{
-			SaveGameHeader.sSectorX = Squad[ iCurrentTacticalSquad ][ 0 ]->sSectorX;
-			SaveGameHeader.sSectorY = Squad[ iCurrentTacticalSquad ][ 0 ]->sSectorY;
-			SaveGameHeader.bSectorZ = Squad[ iCurrentTacticalSquad ][ 0 ]->bSectorZ;
-		}
-	}
-	else
-	{
-		INT16					sSoldierCnt;
-		SOLDIERTYPE		*pSoldier;
-		INT16					bLastTeamID;
-		INT8					bCount=0;
-		BOOLEAN				fFoundAMerc=FALSE;
-
-		// Set locator to first merc
-		sSoldierCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
-
-		for ( pSoldier = MercPtrs[ sSoldierCnt ]; sSoldierCnt <= bLastTeamID; sSoldierCnt++,pSoldier++)
-		{
-			if( pSoldier->bActive )
-			{
-				if ( pSoldier->bAssignment != IN_TRANSIT && !pSoldier->flags.fBetweenSectors)
-				{
-					SaveGameHeader.sSectorX = pSoldier->sSectorX;
-					SaveGameHeader.sSectorY = pSoldier->sSectorY;
-					SaveGameHeader.bSectorZ = pSoldier->bSectorZ;
-					fFoundAMerc = TRUE;
-					break;
-				}
-			}
-		}
-
-		if( !fFoundAMerc )
-		{
-			SaveGameHeader.sSectorX = gWorldSectorX;
-			SaveGameHeader.sSectorY = gWorldSectorY;
-			SaveGameHeader.bSectorZ = gbWorldSectorZ;
-		}
-	}
-*/
 
 
 
@@ -4062,6 +3943,15 @@ if( !SaveNewEmailDataToSaveGameFile( hFile ) )
 	SaveGameFilePosition( FileGetPos( hFile ), "Campaign Stats" );
 #endif	
 
+	// travnik: begin - forward-compatible section tail appended after the legacy prefix.
+	// travnik: version stays 151; the old exe ignores this tail (never checks EOF).
+	if( !SaveSections::WriteAll( hFile ) )
+	{
+		ScreenMsg( FONT_MCOLOR_WHITE, MSG_ERROR, L"ERROR writing save sections");
+		goto FAILED_TO_SAVE;
+	}
+	// travnik: end
+
 	//Close the saved game file
 	FileClose( hFile );
 
@@ -4155,10 +4045,6 @@ FAILED_TO_SAVE:
 	}
 
 	//Delete the failed attempt at saving
-#if 0
-	// 0verhaul:	Temporarily disabled to try to troubleshoot save game problems
-	DeleteSaveGameNumber( ubSaveGameID );
-#endif
 
 	//Put out an error message
 	ScreenMsg( FONT_MCOLOR_WHITE, MSG_INTERFACE, zSaveLoadText[SLG_SAVE_GAME_ERROR] );
@@ -4214,6 +4100,8 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	// travnik: begin - generated container locks must not leak into another saved game.
 	ContainerLoot::Reset();
 	// travnik: end
+	// travnik: reset all section-backed features before reading (no-tail saves keep defaults).
+	SaveSections::ResetAll();
 	// travnik: set this flag BEFORE TrashAllSoldiers() - soldier teardown calls
 	// RemoveCharacterFromSquads(), and the bivouac manager must never intercept squad removal
 	// on stale squad pointers / stale bivouac data while a savegame is loading
@@ -4349,31 +4237,25 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 		gGameOptions.ubAttachmentSystem = SaveGameHeader.sInitialGameOptions.ubAttachmentSystem;
 	}
 
-	if((UsingNewInventorySystem() == true))
+	// gemini: reject unsupported legacy OAS/OIV saves cleanly (old attachment & inventory systems removed)
+	if ( gGameOptions.ubAttachmentSystem != ATTACHMENT_NEW || gGameOptions.ubInventorySystem != INVENTORY_NEW )
 	{
-		if(IsNIVModeValid(true) == FALSE){
-			// Only load NewInv in higher screen res
-			FileClose( hFile );
-			return(FALSE);
-		}
-		InitInventoryNew();
-		InitNewInventorySystem();
-		InitializeSMPanelCoordsNew();
-		InitializeInvPanelCoordsNew();
-	}
-	else
-	{
-		if(UsingNewAttachmentSystem()==true)
-			return(FALSE);
-
-		InitInventoryOld();
-		InitOldInventorySystem();
-		InitializeSMPanelCoordsOld();
-		InitializeInvPanelCoordsOld();
+		FileClose( hFile );
+		return(FALSE);
 	}
 
-	if ((gGameOptions.ubSquadSize == 8 && iResolution < _800x600) || 
-		(gGameOptions.ubSquadSize == 10 && iResolution < _1024x768))
+	if ( IsNIVModeValid(true) == FALSE )
+	{
+		// Only load NewInv in >= 800x600 screen res with valid VFS profile
+		FileClose( hFile );
+		return(FALSE);
+	}
+	InitInventoryNew();
+	InitNewInventorySystem();
+	InitializeSMPanelCoordsNew();
+	InitializeInvPanelCoordsNew();
+
+	if (gGameOptions.ubSquadSize == 10 && iResolution < _1024x768)
 	{
 		FileClose( hFile );
 		return(FALSE);
@@ -5724,6 +5606,16 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 		}
 	}
 
+	// travnik: begin - forward-compatible section tail appended after the legacy prefix.
+	// travnik: older saves have no tail (ReadAll detects EOF); unknown sections are skipped.
+	if( !SaveSections::ReadAll( hFile ) )
+	{
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("SaveSections::ReadAll failed" ) );
+		FileClose( hFile );
+		return( FALSE );
+	}
+	// travnik: end
+
 	//
 	//Close the saved game file
 	//
@@ -6146,7 +6038,7 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	if (gTacticalStatus.bBoxingState == NOT_BOXING)
 	{
 		SOLDIERTYPE	*pTeamSoldier;
-		for (INT8 bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++)
+		for (INT8 bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++)
 		{
 			pTeamSoldier = MercPtrs[bLoop];
 
@@ -6155,6 +6047,15 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 
 			pTeamSoldier->DeleteBoxingFlag();
 		}
+	}
+
+	// Recover from saves affected by stale hidden-interrupt state during player turn
+	SanitizeInvalidHiddenInterruptState( "LoadSavedGame" );
+
+	// sevenfm_AI: refresh smart tree tops immediately on savegame load (1dot13 007df5f3d)
+	if ( gfWorldLoaded )
+	{
+		UpdateTreeVisibility();
 	}
 
 	return( TRUE );
@@ -6450,7 +6351,7 @@ BOOLEAN LoadSoldierStructure( HWFILE hFile )
 			}
 
 			//if the soldier is an IMP character
-			//if( Menptr[cnt].ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER && Menptr[cnt].bTeam == gbPlayerNum )
+			//if( Menptr[cnt].ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER && Menptr[cnt].bTeam == OUR_TEAM )
 			//{
 			//	ResetIMPCharactersEyesAndMouthOffsets( Menptr[ cnt ].ubProfile );
 			//}
@@ -6524,93 +6425,6 @@ BOOLEAN LoadSoldierStructure( HWFILE hFile )
 }
 
 
-/*
-BOOLEAN SavePtrInfo( PTR *pData, UINT32 uiSizeOfObject, HWFILE hFile )
-{
-	UINT8		ubOne = 1;
-	UINT8		ubZero = 0;
-	UINT32	uiNumBytesWritten;
-
-	if( pData != NULL )
-	{
-		// write to the file saying we have the ....
-		FileWrite( hFile, &ubOne, 1, &uiNumBytesWritten );
-		if( uiNumBytesWritten != 1 )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-
-		// Now save the ....
-		FileWrite( hFile, pData, uiSizeOfObject, &uiNumBytesWritten );
-		if( uiNumBytesWritten != uiSizeOfObject )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-	}
-	else
-	{
-		// write to the file saying we DO NOT have the ...
-		FileWrite( hFile, &ubZero, 1, &uiNumBytesWritten );
-		if( uiNumBytesWritten != 1 )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-	}
-
-	return( TRUE );
-}
-
-
-
-BOOLEAN LoadPtrInfo( PTR *pData, UINT32 uiSizeOfObject, HWFILE hFile )
-{
-	UINT8		ubOne = 1;
-	UINT8		ubZero = 0;
-	UINT32	uiNumBytesRead;
-
-	// Read the file to see if we have to load the ....
-	FileRead( hFile, &ubOne, 1, &uiNumBytesRead );
-	if( uiNumBytesRead != 1 )
-	{
-		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Read Soldier Structure from File" ) );
-		return(FALSE);
-	}
-
-	if( ubOne )
-	{
-		// if there is memory already allocated, free it
-		MemFree( pData );
-
-		//Allocate space for the structure data
-		*pData = MemAlloc( uiSizeOfObject );
-		if( pData == NULL )
-			return( FALSE );
-
-		// Now Load the ....
-		FileRead( hFile, pData, uiSizeOfObject, &uiNumBytesRead );
-		if( uiNumBytesRead != uiSizeOfObject )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-	}
-	else
-	{
-		// if there is memory already allocated, free it
-		if( pData )
-		{
-			MemFree( pData );
-			pData = NULL;
-		}
-	}
-
-
-	return( TRUE );
-}
-*/
 
 BOOLEAN SaveFilesToSavedGame( STR pSrcFileName, HWFILE hFile )
 {
@@ -7184,7 +6998,7 @@ BOOLEAN LoadTacticalStatusFromSavedGame( HWFILE hFile )
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus. fAutoBandagePending, sizeof(gTacticalStatus. fAutoBandagePending), sizeof(BOOLEAN), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus. fHasEnteredCombatModeSinceEntering, sizeof(gTacticalStatus. fHasEnteredCombatModeSinceEntering), sizeof(BOOLEAN), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus. fDontAddNewCrows, sizeof(gTacticalStatus. fDontAddNewCrows), sizeof(BOOLEAN), numBytesRead);
-	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.ubMorePadding, sizeof(gTacticalStatus.ubMorePadding), sizeof(UINT8), numBytesRead);
+	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.ubAdaptiveGarrisonAI, sizeof(gTacticalStatus.ubAdaptiveGarrisonAI), sizeof(UINT8), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.sCreatureTenseQuoteDelay, sizeof(gTacticalStatus.sCreatureTenseQuoteDelay), sizeof(UINT16), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.uiCreatureTenseQuoteLastUpdate, sizeof(gTacticalStatus.uiCreatureTenseQuoteLastUpdate), sizeof(UINT32), numBytesRead);
 	if ( guiCurrentSaveGameVersion >= BUGFIX_NPC_DATA_FOR_BIG_MAPS )
@@ -7219,8 +7033,7 @@ BOOLEAN LoadTacticalStatusFromSavedGame( HWFILE hFile )
 	// WDS - make number of mercenaries, etc. be configurable
 	// Check that the team lists match what we expect given the .ini settings
 
-	// WANNE: In a MP game the merc counts are different than in a SP game, so disable check in a MP game
-	if (!is_networked) {
+	{
 		AssertEQ(OUR_TEAM,0);
 		AssertEQ(OUR_TEAM+1,ENEMY_TEAM);
 		AssertEQ(ENEMY_TEAM+1,CREATURE_TEAM);
@@ -8065,7 +7878,7 @@ BOOLEAN SaveGeneralInfo( HWFILE hFile )
 	sGeneralInfo.fCreatureMeanwhileScenePlayed = gfCreatureMeanwhileScenePlayed;
 
 	//save the global player num
-	sGeneralInfo.ubPlayerNum = gbPlayerNum;
+	sGeneralInfo.ubPlayerNum = OUR_TEAM;
 
 	//New stuff for the Prebattle interface / autoresolve
 	sGeneralInfo.fPersistantPBI									= gfPersistantPBI;
@@ -8630,9 +8443,6 @@ BOOLEAN LoadGeneralInfo( HWFILE hFile )
 
 	gfCreatureMeanwhileScenePlayed = sGeneralInfo.fCreatureMeanwhileScenePlayed;
 
-	//load the global player num
-	gbPlayerNum = sGeneralInfo.ubPlayerNum;
-
 	//New stuff for the Prebattle interface / autoresolve
 	gfPersistantPBI									= sGeneralInfo.fPersistantPBI;
 	gubEnemyEncounterCode						= sGeneralInfo.ubEnemyEncounterCode;
@@ -8725,8 +8535,8 @@ BOOLEAN LoadGeneralInfo( HWFILE hFile )
 		
 		SOLDIERTYPE * pSoldier;
 		INT8 bMercID, bLastTeamID;
-		bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 		for (pSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pSoldier++)
 		{
@@ -8980,8 +8790,8 @@ void GetBestPossibleSectorXYZValues( INT16 *psSectorX, INT16 *psSectorY, INT8 *p
 		BOOLEAN				fFoundAMerc=FALSE;
 
 		// Set locator to first merc
-		sSoldierCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		sSoldierCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 		//loop through all the mercs on the players team to find the one that is not moving
 		for ( pSoldier = MercPtrs[ sSoldierCnt ]; sSoldierCnt <= bLastTeamID; sSoldierCnt++,pSoldier++)
@@ -9005,8 +8815,8 @@ void GetBestPossibleSectorXYZValues( INT16 *psSectorX, INT16 *psSectorY, INT8 *p
 		if( !fFoundAMerc )
 		{
 			// Set locator to first merc
-			sSoldierCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+			sSoldierCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 			//loop through all the mercs and find one that is moving
 			for ( pSoldier = MercPtrs[ sSoldierCnt ]; sSoldierCnt <= bLastTeamID; sSoldierCnt++,pSoldier++)
@@ -9322,15 +9132,6 @@ void ConvertWeapons( SOLDIERTYPE *pSoldier )
 	{
 	
 	
-			if(UsingNewInventorySystem() == false && gGameOptions.ubAttachmentSystem == ATTACHMENT_OLD )
-		{
-			if( pSoldier->inv[ iCnt ].usItem == 97 || pSoldier->inv[ iCnt ].usItem == 1346 || pSoldier->inv[ iCnt ].usItem == 99 
-				|| pSoldier->inv[ iCnt ].usItem == 1347 || pSoldier->inv[ iCnt ].usItem == 584 || pSoldier->inv[ iCnt ].usItem == 551 ) 
-				pSoldier->inv[ iCnt ].usItem = 129; 	
-			
-			if( pSoldier->inv[ iCnt ].usItem == 117 || pSoldier->inv[ iCnt ].usItem ==  349 || pSoldier->inv[ iCnt ].usItem == 1263 )
-				pSoldier->inv[ iCnt ].usItem = 71; 				
-		}	
 
 		
 	}

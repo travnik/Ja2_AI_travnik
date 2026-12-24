@@ -6,7 +6,7 @@
 #include "mousesystem.h"
 #include "Strategic Movement.h"
 
-void PrepareMilitiaForTactical(BOOLEAN fPrepareAll);
+void PrepareMilitiaForTactical(BOOLEAN fPrepareAll, BOOLEAN fApplyArrivalAp = FALSE);
 void RemoveMilitiaFromTactical();
 void ResetMilitia();
 void HandleMilitiaPromotions();
@@ -25,5 +25,7 @@ void DetermineMilitiaControlBoxPositions( void );
 void SetTacticalPopUpMilitiaControlBoxXY( SOLDIERTYPE *pSoldier );
 
 BOOLEAN CreateDestroyMilitiaControlPopUpBoxes( void );
+
+extern UINT8 gubRadioCursorMode;
 
 #endif

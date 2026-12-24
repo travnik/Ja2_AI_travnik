@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Map Screen Interface Border.h"
 	#include "Types.h"
 	#include "vsurface.h"
@@ -32,9 +29,7 @@
 	// HEADROCK HAM 5: Required for inventory filter popup
 	#include "popup_callback.h"
 	#include "popup_class.h"
-#endif
 
-#include "connect.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -137,11 +132,7 @@ BOOLEAN LoadMapBorderGraphics( void )
 	// will load map border
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		FilenameForBPP( "INTERFACE\\MBS.sti", VObjectDesc.ImageFile );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		FilenameForBPP( "INTERFACE\\MBS_800x600.sti", VObjectDesc.ImageFile );
 	}
@@ -249,9 +240,7 @@ void RenderMapBorderEtaPopUp( void )
 	UINT16 xVal = (CLOCK_ETA_X - 10) ;
 	UINT16 yVal = (CLOCK_Y_START - 7);
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		BltVideoObject( FRAME_BUFFER , hHandle, 0, xVal, yVal, VO_BLT_SRCTRANSPARENCY,NULL );
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		BltVideoObject( FRAME_BUFFER , hHandle, 1, xVal, yVal, VO_BLT_SRCTRANSPARENCY,NULL );
 	else
 		BltVideoObject( FRAME_BUFFER , hHandle, 2, xVal, yVal, VO_BLT_SRCTRANSPARENCY,NULL );
@@ -398,17 +387,6 @@ BOOLEAN CreateButtonsForMapBorder( void )
 	   }  
 #endif
 
-#ifdef JA113DEMO
-	   DisableButton( giMapBorderButtons[ MAP_BORDER_TOWN_BTN ]); 
-	   DisableButton( giMapBorderButtons[ MAP_BORDER_MINE_BTN ]); 
-	   DisableButton( giMapBorderButtons[ MAP_BORDER_TEAMS_BTN ]); 
-	   DisableButton( giMapBorderButtons[ MAP_BORDER_MILITIA_BTN ]); 
-	   DisableButton( giMapBorderButtons[ MAP_BORDER_AIRSPACE_BTN ]); 
-	   DisableButton( giMapBorderButtons[ MAP_BORDER_ITEM_BTN ]); 
-	   DisableButton( giMapBorderButtons[ MAP_BORDER_MOBILE_BTN ]); 
-	   
-	   fShowTownFlag = FALSE;
-#endif
 
 	InitializeMapBorderButtonStates( );
 
@@ -989,14 +967,6 @@ void TurnOnAirSpaceMode( void )
 		{
 			// switch to the surface
 			JumpToLevel( 0 );
-		}
-
-		// WANNE: Output info text on the airspace for changing maps
-		if (is_server )
-		{			
-			STR16 pwString = MPServerMessage[ 13 ];
-
-			MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, pwString );
 		}
 
 		// dirty regions

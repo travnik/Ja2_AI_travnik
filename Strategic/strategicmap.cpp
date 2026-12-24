@@ -1,11 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "Loading Screen.h"
-	#include "Enemy Soldier Save.h"
-	#include "points.h"
-#else
 	#include "strategicmap.h"
 	#include "strategic.h"
 	#include "Strategic Mines.h"
@@ -34,6 +28,7 @@
 	#include "renderworld.h"
 	#include "gamescreen.h"
 	#include "game clock.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "Soldier Init List.h"
 	#include "strategic turns.h"
 	#include "merc entering.h"
@@ -62,7 +57,6 @@
 	#include "Queen Command.h"
 	#include "cursor control.h"
 	#include "PreBattle Interface.h"
-	#include "Shade Table Util.h"
 	#include "Scheduling.h"
 	#include "gameloop.h"
 	#include "Random.h"
@@ -96,6 +90,7 @@
 	#include "Strategic Event Handler.h"
 	#include "MessageBoxScreen.h"
 	#include "interface dialogue.h"
+	#include "Boxing.h"
 	#include "Map Screen Interface.h"
 	#include "history.h"
 	#include "Bullets.h"
@@ -103,7 +98,6 @@
 	#include "Explosion Control.h"
 	#include "Auto Resolve.h"
 	#include "cursors.h"
-#endif
 
 #include "LuaInitNPCs.h"
 #include "Luaglobal.h"
@@ -123,7 +117,6 @@
 #include "Luaglobal.h"
 #endif
 
-#include "connect.h" //hayden added alot ""'s to get around client spawing random/different placed AI
 #include "SaveLoadGame.h"
 #include "Strategic Mines.h"
 #include "Strategic Mines LUA.h"
@@ -391,10 +384,6 @@ extern STR16 pBullseyeStrings[];
 
 extern void HandleRPCDescription( );
 
-#ifdef CRIPPLED_VERSION
-void CrippledVersionFailureToLoadMapCallBack( UINT8 bExitValue );
-void CrippledVersionFailureToLoadMapCheck();
-#endif
 
 
 //temp timer stuff -- to measure the time it takes to load a map.
@@ -419,8 +408,6 @@ void CrippledVersionFailureToLoadMapCheck();
 	UINT32 uiLoadMapTilesetTime;
 	UINT32 uiLoadMapLightsTime;
 	UINT32 uiBuildShadeTableTime;
-	UINT32 uiNumTablesSaved;
-	UINT32 uiNumTablesLoaded;
 	UINT32 uiNumImagesReloaded;
 	#include "render dirty.h"
 	#include "tiledat.h"
@@ -1674,80 +1661,6 @@ void EndLoadScreen( )
 							'A' + gWorldSectorY - 1, gWorldSectorX, gbWorldSectorZ, uiSeconds, uiHundreths );
 	}
 	ScreenMsg( FONT_YELLOW, MSG_TESTVERSION, str );
-#ifndef USE_VFS
-	FILE *fp;
-
-	if( fStartNewFile )
-	{ //start new file
-		fp = fopen( "TimeResults.txt", "w" );
-		ScreenMsg( FONT_YELLOW, MSG_TESTVERSION, L"See JA2\\Data\\TimeResults.txt for more detailed timings." );
-		fStartNewFile = FALSE;
-	}
-	else
-	{ //append to end of file
-		fp = fopen( "TimeResults.txt", "a" );
-
-		if ( fp )
-		{
-			fprintf( fp, "\n\n--------------------------------------------------------------------\n\n" );
-		}
-	}
-	if( fp )
-	{
-		//Record all of the timings.
-		fprintf( fp, "%S\n", str );
-		fprintf( fp, "EnterSector() supersets LoadWorld().  This includes other external sections.\n");
-		//FileRead()
-		fprintf( fp, "\n\nVARIOUS FUNCTION TIMINGS (exclusive of actual function timings in second heading)\n" );
-		uiSeconds = uiTotalFileReadTime / 1000;
-		uiHundreths = (uiTotalFileReadTime / 10) % 100;
-		fprintf( fp, "FileRead:  %d.%02d (called %d times)\n", uiSeconds, uiHundreths, uiTotalFileReadCalls );
-
-		fprintf( fp, "\n\nSECTIONS OF LOADWORLD (all parts should add up to 100%)\n" );
-		//TrashWorld()
-		uiSeconds = uiTrashWorldTime / 1000;
-		uiHundreths = (uiTrashWorldTime / 10) % 100;
-		fprintf( fp, "TrashWorld: %d.%02d\n", uiSeconds, uiHundreths );
-		//LoadMapTilesets()
-		uiSeconds = uiLoadMapTilesetTime / 1000;
-		uiHundreths = (uiLoadMapTilesetTime / 10) % 100;
-		fprintf( fp, "LoadMapTileset: %d.%02d\n", uiSeconds, uiHundreths );
-		//LoadMapLights()
-		uiSeconds = uiLoadMapLightsTime / 1000;
-		uiHundreths = (uiLoadMapLightsTime / 10) % 100;
-		fprintf( fp, "LoadMapLights: %d.%02d\n", uiSeconds, uiHundreths );
-		uiSeconds = uiBuildShadeTableTime / 1000;
-		uiHundreths = (uiBuildShadeTableTime / 10) % 100;
-		fprintf( fp, "  1)  BuildShadeTables: %d.%02d\n", uiSeconds, uiHundreths );
-
-		uiPercentage = uiNumImagesReloaded * 100 / giNumberOfTileTypes;
-		fprintf( fp, "  2)  %d%% of the tileset images were actually reloaded.\n", uiPercentage );
-		if ( ( uiNumTablesSaved+uiNumTablesLoaded ) != 0 )
-		{
-			uiPercentage = uiNumTablesSaved * 100 / (uiNumTablesSaved+uiNumTablesLoaded);
-		}
-		else
-		{
-			uiPercentage = 0;
-		}
-		fprintf( fp, "  3)  Of that, %d%% of the shade tables were generated (not loaded).\n", uiPercentage );
-		if( gfForceBuildShadeTables )
-			fprintf( fp, "  NOTE:  Force building of shadetables enabled on this local computer.\n" );
-
-
-		//Unaccounted
-		uiUnaccounted = uiLoadWorldTime - uiTrashWorldTime - uiLoadMapTilesetTime - uiLoadMapLightsTime;
-		uiSeconds = uiUnaccounted / 1000;
-		uiHundreths = (uiUnaccounted / 10) % 100;
-		fprintf( fp, "Unaccounted: %d.%02d\n", uiSeconds, uiHundreths );
-		//LoadWorld()
-		uiSeconds = uiLoadWorldTime / 1000;
-		uiHundreths = (uiLoadWorldTime / 10) % 100;
-		fprintf( fp, "\nTotal: %d.%02d\n", uiSeconds, uiHundreths );
-
-		fclose( fp );
-	}
-#else
 	sgp::Logger_ID time_log_id = sgp::Logger::instance().createLogger();
 	sgp::Logger::instance().connectFile(time_log_id, L"TimeResults.txt", true, sgp::Logger::FLUSH_ON_ENDL);
 	sgp::Logger::LogInstance timeResults = SGP_LOG(time_log_id);
@@ -1785,19 +1698,6 @@ void EndLoadScreen( )
 
 	uiPercentage = uiNumImagesReloaded * 100 / giNumberOfTileTypes;
 	timeResults << "  2)  " << uiPercentage << "% of the tileset images were actually reloaded." << sgp::endl;
-	if ( ( uiNumTablesSaved+uiNumTablesLoaded ) != 0 )
-	{
-		uiPercentage = uiNumTablesSaved * 100 / (uiNumTablesSaved+uiNumTablesLoaded);
-	}
-	else
-	{
-		uiPercentage = 0;
-	}
-	timeResults << "  3)  Of that, " << uiPercentage << "% of the shade tables were generated (not loaded)." << sgp::endl;
-	if( gfForceBuildShadeTables )
-	{
-		timeResults << "  NOTE:  Force building of shadetables enabled on this local computer." << sgp::endl;
-	}
 
 	//Unaccounted
 	uiUnaccounted = uiLoadWorldTime - uiTrashWorldTime - uiLoadMapTilesetTime - uiLoadMapLightsTime;
@@ -1808,7 +1708,6 @@ void EndLoadScreen( )
 	uiSeconds = uiLoadWorldTime / 1000;
 	uiHundreths = (uiLoadWorldTime / 10) % 100;
 	timeResults << vfs::Log::endl << "Total: " << uiSeconds << "." << uiHundreths << sgp::endl;
-#endif // USE_VFS
 #endif
 }
 
@@ -2219,7 +2118,7 @@ static BOOLEAN SectorHasUnplacedPlayerMercs( INT16 sMapX, INT16 sMapY, INT8 bMap
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[i];
 
-		if ( !pSoldier->bActive || !pSoldier->bInSector || pSoldier->bTeam != gbPlayerNum )
+		if ( !pSoldier->bActive || !pSoldier->bInSector || pSoldier->bTeam != OUR_TEAM )
 			continue;
 
 		if ( pSoldier->sSectorX != sMapX || pSoldier->sSectorY != sMapY || pSoldier->bSectorZ != bMapZ )
@@ -2265,13 +2164,6 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 
 	BOOLEAN									fChangeMusic = TRUE;
 
-#ifdef CRIPPLED_VERSION
-	if( sMapY >= 5 && sMapY != 16 )
-	{
-		CrippledVersionFailureToLoadMapCheck();
-		return FALSE;
-	}
-#endif
 
 	// ATE: Zero out accounting functions
 	memset( gbMercIsNewInThisSector, 0, sizeof( gbMercIsNewInThisSector ) );
@@ -2332,15 +2224,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 			SetPendingNewScreen(GAME_SCREEN);
 			if( !NumEnemyInSector( ) )
 			{
-				if (is_networked)
-				{
-					if(is_server && gEnemyEnabled == 1)
-						PrepareEnemyForSectorBattle();
-				}
-				else
-				{
-					PrepareEnemyForSectorBattle();
-				}
+				PrepareEnemyForSectorBattle();
 			}
 
 			// travnik: проверка размещения юнитов вынесена в AssertAllSoldiersPlacedInSector()
@@ -2350,15 +2234,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 			if( gubNumCreaturesAttackingTown && !gbWorldSectorZ &&
 				gubSectorIDOfCreatureAttack == SECTOR( gWorldSectorX, gWorldSectorY ) )
 			{
-				if (is_networked)
-				{
-					if(is_server && gCreatureEnabled == 1)
-						PrepareCreaturesForBattle();
-				}
-				else
-				{
-					PrepareCreaturesForBattle();
-				}
+				PrepareCreaturesForBattle();
 			}
 			if( gfGotoSectorTransition )
 			{
@@ -2620,10 +2496,10 @@ void RemoveMercsInSector( )
 	SOLDIERTYPE		*pSoldier;
 
 	// IF IT'S THE SELECTED GUY, MAKE ANOTHER SELECTED!
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// ATE: only for OUR guys.. the rest is taken care of in TrashWorld() when a new sector is added...
-  for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++)
+  for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++)
 	{
 		if ( pSoldier->bActive  )
 		{
@@ -2638,6 +2514,8 @@ void PrepareLoadedSector()
 #ifdef _DEBUG
 	LogAssertDiagnostic( "PrepareLoadedSector: begin" );
 #endif
+	// sevenfm_AI: reset per-battle reinforcement wave timers, militia origins, and arrival AP flags on sector load
+	Reinforcements::State::ResetForBattle();
 
 	BOOLEAN fEnemyPresenceInThisSector = FALSE;
 	BOOLEAN fAddCivs = TRUE;
@@ -2698,37 +2576,13 @@ void PrepareLoadedSector()
 			}
 		}
 
-		if (is_networked)
-		{
-			if( is_server && fAddCivs && gCivEnabled == 1)//hayden its around here we apply .ini choices for Ai
-			{
-				AddSoldierInitListTeamToWorld( CIV_TEAM, 255 );
-			}
-		}
-		else if (fAddCivs)
+		if (fAddCivs)
 		{
 			AddSoldierInitListTeamToWorld( CIV_TEAM, 255 );
 		}
 
-		if (is_networked)
-		{
-			if(is_server && gMilitiaEnabled == 1)
-				AddSoldierInitListTeamToWorld( MILITIA_TEAM, 255 );
-		}
-		else
-		{
-			AddSoldierInitListTeamToWorld( MILITIA_TEAM, 255 );
-		}
-		
-		if (is_networked)
-		{
-			if(is_server && gCreatureEnabled == 1)
-				AddSoldierInitListBloodcats();
-		}
-		else
-		{
-			AddSoldierInitListBloodcats();
-		}
+		AddSoldierInitListTeamToWorld( MILITIA_TEAM, 255 );
+		AddSoldierInitListBloodcats();
 
 		// Lua 1.13 port: script-defined actions on tactical sector entry (called on EVERY sector load,
 		// after all teams have been placed, so the script can see and modify the resulting situation)
@@ -2778,21 +2632,8 @@ void PrepareLoadedSector()
 		}
 		#endif
 
-		// Haydent
-		if (is_networked)
-		{
-			if(is_server && gCreatureEnabled == 1)
-				PrepareCreaturesForBattle();
-
-			// Haydent
-			if(is_server && gMilitiaEnabled == 1)
-				PrepareMilitiaForTactical(FALSE);
-		}
-		else
-		{
-			PrepareCreaturesForBattle();
-			PrepareMilitiaForTactical(TRUE);
-		}
+		PrepareCreaturesForBattle();
+		PrepareMilitiaForTactical(TRUE);
 
 		// OK, set varibles for entring this new sector...
 		gTacticalStatus.fVirginSector = TRUE;
@@ -2806,30 +2647,14 @@ void PrepareLoadedSector()
 //			fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
 		}
 		
-		if (is_networked)
-		{
-			if(is_server && gCivEnabled == 1)
-				AddProfilesNotUsingProfileInsertionData(); //hayden: is just for civ's
-		}
-		else
-		{
-			AddProfilesNotUsingProfileInsertionData();
-		}
+		AddProfilesNotUsingProfileInsertionData();
 #ifdef JA2UB
 //Ja25 No meanwhiles
 #else
 		if( !AreInMeanwhile() || GetMeanwhileID() == INTERROGATION )
 #endif
 		{
-			if (is_networked)
-			{
-				if(is_server && gEnemyEnabled == 1)
-					fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
-			}
-			else
-			{
-				fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
-			}
+			fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
 		}
 
 
@@ -2933,9 +2758,9 @@ void HandleQuestCodeOnSectorEntry( INT16 sNewSectorX, INT16 sNewSectorY, INT8 bN
 
 	// Check to see if any player merc has the Chalice; if so,
 	// note it as stolen
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive )
 		{
@@ -3011,6 +2836,11 @@ void HandleQuestCodeOnSectorEntry( INT16 sNewSectorX, INT16 sNewSectorY, INT8 bN
 
 void HandleQuestCodeOnSectorExit( INT16 sOldSectorX, INT16 sOldSectorY, INT8 bOldSectorZ )
 {
+	// sevenfm_AI: clear cached boxer soldier IDs when leaving San Mona boxing sector (D5)
+	if ( sOldSectorX == BOXING_SECTOR_X && sOldSectorY == BOXING_SECTOR_Y && bOldSectorZ == BOXING_SECTOR_Z )
+	{
+		ResetBoxerIDs();
+	}
 
 #ifdef JA2UB
 SOLDIERTYPE *pSoldier=NULL;
@@ -3702,130 +3532,6 @@ void GetSectorIDString( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ , STR16 zS
 	{
 		pUnderground = FindUnderGroundSector( sSectorX, sSectorY, bSectorZ );
 
-		#if 0 // reading sector names from lua now
-		////////////////////////////////////
-		// Read and verify XML sector names
-		
-		INT8		bMineIndex;
-		ubSectorID = (UINT8)SECTOR( sSectorX, sSectorY );
-		AssertGE(ubSectorID, 0);
-		AssertLT(ubSectorID,256);
-		pSector = &SectorInfo[ ubSectorID ];
-		ubLandType = pSector->ubTraversability[ 4 ];
-		swprintf( zString, L"%c%d: ", 'A' + sSectorY - 1, sSectorX );
-		
-		BOOLEAN fSectorHasXMLNames = TRUE;
-		CHAR16 zUnexploredUnderground[MAX_SECTOR_NAME_LENGTH];
-		CHAR16 zDetailedUnexploredUnderground[MAX_SECTOR_NAME_LENGTH];
-		CHAR16 zExploredUnderground[MAX_SECTOR_NAME_LENGTH];
-		CHAR16 zDetailedExploredUnderground[MAX_SECTOR_NAME_LENGTH];	
-	
-		if ( bSectorZ == 1 )
-		{		
-			wcscpy( zUnexploredUnderground, gzSectorUndergroundNames1[ ubSectorID ][0] );
-			wcscpy( zDetailedUnexploredUnderground, gzSectorUndergroundNames1[ ubSectorID ][1] );
-			wcscpy( zExploredUnderground, gzSectorUndergroundNames1[ ubSectorID ][2] );
-			wcscpy( zDetailedExploredUnderground, gzSectorUndergroundNames1[ ubSectorID ][3] );
-		}
-		else if ( bSectorZ == 2 )
-		{
-			wcscpy( zUnexploredUnderground, gzSectorUndergroundNames2[ ubSectorID ][0] );
-			wcscpy( zDetailedUnexploredUnderground, gzSectorUndergroundNames2[ ubSectorID ][1] );
-			wcscpy( zExploredUnderground, gzSectorUndergroundNames2[ ubSectorID ][2] );
-			wcscpy( zDetailedExploredUnderground, gzSectorUndergroundNames2[ ubSectorID ][3] );
-		}
-		else if ( bSectorZ == 3 )
-		{
-			wcscpy( zUnexploredUnderground, gzSectorUndergroundNames3[ ubSectorID ][0] );
-			wcscpy( zDetailedUnexploredUnderground, gzSectorUndergroundNames3[ ubSectorID ][1] );
-			wcscpy( zExploredUnderground, gzSectorUndergroundNames3[ ubSectorID ][2] );
-			wcscpy( zDetailedExploredUnderground, gzSectorUndergroundNames3[ ubSectorID ][3] );
-		}
-	
-		if (zUnexploredUnderground[0] == 0 || zDetailedUnexploredUnderground[0] == 0 || zExploredUnderground[0] == 0 || zDetailedExploredUnderground[0] == 0)
-		{
-			fSectorHasXMLNames = FALSE;
-		}
-
-		if (fSectorHasXMLNames) // UNDERGROUND XML
-		{
-			if ( pUnderground )
-			{
-				bMineIndex = GetIdOfMineForSector( sSectorX, sSectorY, bSectorZ );
-				if( bMineIndex != -1 )
-				{
-					swprintf( zString, L"%c%d: %s %s", 'A' + sSectorY - 1, sSectorX, pTownNames[ GetTownAssociatedWithMine( bMineIndex ) ], pwMineStrings[ 0 ] );
-				}	
-				else if ( pUnderground->fVisited )
-				{
-					if (fDetailed)
-					{			
-						wcscat( zString, zDetailedExploredUnderground );	
-					}
-					else
-					{
-						wcscat( zString, zExploredUnderground );
-					}
-				}
-				else
-				{
-					if (fDetailed)
-					{
-						wcscat( zString, zDetailedUnexploredUnderground );
-					}
-					else
-					{
-						wcscat( zString, zUnexploredUnderground );
-					}
-				}
-
-				if (pUnderground->ubNumCreatures)
-					swprintf( zString, L"%c%d: %s", 'A' + sSectorY - 1, sSectorX, pLandTypeStrings[ CREATURE_LAIR ] );
-				//else
-				//	swprintf( zString, L"%c%d-%d", 'A' + sSectorY - 1, sSectorX, bSectorZ );
-			}		
-		}
-		else // UNDERGROUND HARDCODED
-		{	
-			pUnderground = FindUnderGroundSector( sSectorX, sSectorY, bSectorZ );
-			if( pUnderground && ( pUnderground->fVisited || gfGettingNameFromSaveLoadScreen ) )
-			{
-				bMineIndex = GetIdOfMineForSector( sSectorX, sSectorY, bSectorZ );
-				if( bMineIndex != -1 )
-				{
-					swprintf( zString, L"%c%d: %s %s", 'A' + sSectorY - 1, sSectorX, pTownNames[ GetTownAssociatedWithMine( bMineIndex ) ], pwMineStrings[ 0 ] );
-				}
-				else switch( SECTOR( sSectorX, sSectorY ) )
-				{
-					case SEC_A10:
-						swprintf( zString, L"A10: %s", pLandTypeStrings[ REBEL_HIDEOUT ] );
-						break;
-					case SEC_J9:
-						swprintf( zString, L"J9: %s", pLandTypeStrings[ TIXA_DUNGEON ] );
-						break;
-					case SEC_K4:
-						swprintf( zString, L"K4: %s", pLandTypeStrings[ ORTA_BASEMENT ] );
-						break;
-					case SEC_O3:
-						swprintf( zString, L"O3: %s", pLandTypeStrings[ TUNNEL ] );
-						break;
-					case SEC_P3:
-						swprintf( zString, L"P3: %s", pLandTypeStrings[ SHELTER ] );
-						break;
-					default:
-						if (pUnderground->ubNumCreatures)
-							swprintf( zString, L"%c%d: %s", 'A' + sSectorY - 1, sSectorX, pLandTypeStrings[ CREATURE_LAIR ] );
-						else
-							swprintf( zString, L"%c%d-%d", 'A' + sSectorY - 1, sSectorX, bSectorZ );
-						break;
-				}
-			}
-			else
-			{ //Display nothing
-				wcscpy( zString, L"" );
-			}
-		}
-	#else
 
 		// TODO: the code is riddled with (potential) buffer overruns
 		// this totally needs to be fixed sometime
@@ -3833,7 +3539,6 @@ void GetSectorIDString( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ , STR16 zS
 		// found calls to this function with buffers as small as 50 elements
 		g_luaUnderground.GetSectorName(sSectorX, sSectorY, bSectorZ, pUnderground, zString, 50, fDetailed);
 
-	#endif
 	}
 	else // SECTORS ABOVE GROUND
 	{
@@ -4179,10 +3884,10 @@ void JumpIntoAdjacentSector( UINT8 ubTacticalDirection, UINT8 ubJumpCode, INT32 
 	{
 		// TODO: Check flags to see if we can jump!
 		// Move controllable mercs!
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 		// look for all mercs on the same team,
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 		{
 			// If we are controllable
 			if ( OK_CONTROLLABLE_MERC( pSoldier) && pSoldier->bAssignment == CurrentSquad( )  )
@@ -5057,10 +4762,10 @@ BOOLEAN OKForSectorExit( INT8 bExitDirection, INT32 usAdditionalData, UINT32 *pu
 	gbPotentiallyAbandonedEPCSlotID = -1;
 
 	// Look through all mercs and check if they are within range of east end....
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		// If we are controllable
 		if (OK_CONTROLLABLE_MERC(pSoldier) && (pSoldier->bAssignment == CurrentSquad() ||
@@ -5125,7 +4830,8 @@ BOOLEAN OKForSectorExit( INT8 bExitDirection, INT32 usAdditionalData, UINT32 *pu
 					{
 						*puiTraverseTimeInMinutes = GetSectorMvtTimeForGroup( (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ), bExitDirection, pGroup );
 					}
-					else if( gbWorldSectorZ > 1 )
+					// sevenfm_AI: include Z == 1 underground sectors (previously > 1 left traverse time uninitialized)
+					else if( gbWorldSectorZ > 0 )
 					{ //We are attempting to traverse in an underground environment.  We need to use a complete different
 						//method.  When underground, all sectors are instantly adjacent.
 						*puiTraverseTimeInMinutes = UndergroundTacticalTraversalTime( bExitDirection );
@@ -5350,10 +5056,10 @@ BOOLEAN CanGoToTacticalInSector( INT16 sX, INT16 sY, UINT8 ubZ )
 	}
 
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all living, fighting mercs on player's team.  Robot and EPCs qualify!
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++)
 	{
 		// ARM: now allows loading of sector with all mercs below OKLIFE as long as they're alive
 		if( ( pSoldier->bActive && pSoldier->stats.bLife ) && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) &&
@@ -5433,14 +5139,7 @@ void UpdateAirspaceControl( void )
 				// if the enemies own the controlling SAM site, and it's in working condition
 				if( ( pSAMStrategicMap->fEnemyControlled ) && ( pSAMStrategicMap->bSAMCondition >= MIN_CONDITION_FOR_SAM_SITE_TO_WORK ) )
 				{
-					if (is_networked)
-					{
-						fEnemyControlsAir = FALSE; // disable SAM airspace restrictions...
-					}
-					else
-					{
-						fEnemyControlsAir = TRUE;
-					}
+					fEnemyControlsAir = TRUE;
 				}
 				else
 				{
@@ -6597,11 +6296,6 @@ BOOLEAN CheckAndHandleUnloadingOfCurrentWorld()
 		return FALSE;
 	}
 
-	if(is_client)//hayden - if multiplayer dont kick from level, allow spectate.
-	{
-		return FALSE;
-	}
-
 	if( gTacticalStatus.fDidGameJustStart && gWorldSectorX == gGameExternalOptions.ubDefaultArrivalSectorX && gWorldSectorY == gGameExternalOptions.ubDefaultArrivalSectorY && !gbWorldSectorZ )
 	{
 		return FALSE;
@@ -6852,32 +6546,6 @@ void HandlePotentialMoraleHitForSkimmingSectors( GROUP *pGroup )
 
 
 
-#ifdef CRIPPLED_VERSION
-void CrippledVersionFailureToLoadMapCheck()
-{
-	CHAR16	zString[512];
-
-	swprintf( zString, L"Error! Sorry, you must stay between sectors A and E in this limited press version." );
-
-	DoScreenIndependantMessageBox( zString, MSG_BOX_FLAG_OK, CrippledVersionFailureToLoadMapCallBack );
-}
-
-void CrippledVersionFailureToLoadMapCallBack( UINT8 bExitValue )
-{
-	//clean up the code
-	ReStartingGame();
-
-	//go to the main menu
-	if( guiCurrentScreen == MAP_SCREEN )
-	{
-		SetPendingNewScreen(MAINMENU_SCREEN);
-	}
-	else
-	{
-		InternalLeaveTacticalScreen( MAINMENU_SCREEN );
-	}
-}
-#endif
 BOOLEAN EscapeDirectionIsValid( INT8 * pbDirection )
 {
 	UINT8 ubSectorID = SECTOR( gWorldSectorX, gWorldSectorY );

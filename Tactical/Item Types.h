@@ -47,7 +47,7 @@ namespace OldInventory {
 
 /* CHRISL: Added listings for each of the new inventory pockets.  Also split the enum so we could include
 endpoint markers for each type (big, med, sml) of pocket. */
-typedef enum INVENTORY_SLOT{
+enum INVENTORY_SLOT{
 	HELMETPOS = 0,
 	VESTPOS,
 	LEGPOS,
@@ -108,16 +108,16 @@ typedef enum INVENTORY_SLOT{
 
 #define		INV_START_POS		0
 #define		BODYPOSSTART		HELMETPOS
-extern	int	BODYPOSFINAL		;//= GUNSLINGPOCKPOS;//RESET in initInventory
+#define		BODYPOSFINAL		GUNSLINGPOCKPOS
 #define		BIGPOCKSTART		BIGPOCK1POS
-extern	int	BIGPOCKFINAL		;//= MEDPOCK1POS;//RESET in initInventory
-extern	int	MEDPOCKSTART		;//= MEDPOCK1POS;//RESET in initInventory
-extern	int	MEDPOCKFINAL		;//= SMALLPOCK1POS;//RESET in initInventory
+#define		BIGPOCKFINAL		MEDPOCK1POS
+#define		MEDPOCKSTART		MEDPOCK1POS
+#define		MEDPOCKFINAL		SMALLPOCK1POS
 #define		SMALLPOCKSTART		SMALLPOCK1POS
-extern	int	SMALLPOCKFINAL		;//= NUM_INV_SLOTS;//RESET in initInventory
+#define		SMALLPOCKFINAL		NUM_INV_SLOTS
 #define		STACK_SIZE_LIMIT	NUM_INV_SLOTS
 
-typedef enum ATTACHMENT_SLOT{
+enum ATTACHMENT_SLOT{
 	ATTACHMENTPOINT1 = 0,
 	ATTACHMENTPOINT2,
 	ATTACHMENTPOINT3,
@@ -177,6 +177,7 @@ typedef enum ATTACHMENT_SLOT{
 #define FORTICURS 24
 #define HANDCUFFCURS 25
 #define APPLYITEMCURS 26
+#define INTERACTIVEACTIONCURS 27	// travnik: interactive actions - Flugente port (r8278)
 
 #define CAMERARANGE 10
 
@@ -588,8 +589,6 @@ private://these are only helpers for the above functions
 public:
 
 	BOOLEAN AttachObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound = TRUE, UINT8 subObject = 0, INT32 iItemPos = -1, BOOLEAN fRemoveProhibited = TRUE, std::vector<UINT16> usAttachmentSlotIndexVector = std::vector<UINT16>());
-	BOOLEAN AttachObjectOAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound = TRUE, UINT8 subObject = 0);
-	BOOLEAN AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound = TRUE, UINT8 subObject = 0, INT32 iItemPos = -1, BOOLEAN fRemoveProhibited = TRUE, std::vector<UINT16> usAttachmentSlotIndexVector = std::vector<UINT16>());
 	BOOLEAN RemoveAttachment( OBJECTTYPE* pAttachment, OBJECTTYPE * pNewObj = NULL, UINT8 subObject = 0, SOLDIERTYPE * pSoldier = NULL, BOOLEAN fForceInseperable = FALSE, BOOLEAN fRemoveProhibited = TRUE);
 	// HEADROCK HAM 5: Object Transformation
 	BOOLEAN TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex, TransformInfoStruct * Transform, OBJECTTYPE *pParent );
@@ -1181,6 +1180,9 @@ typedef struct
 	UINT8	DisarmModifier;
 	INT8	RepairModifier;
 
+	// travnik: interactive actions - Flugente port (r8278): a modifier to hacking
+	UINT8	usHackingModifier;
+
 	// Flugente: advanced repair/dirt system
 	UINT8	usDamageChance;							// chance that damage to the status will also damage the repair threshold
 	FLOAT	dirtIncreaseFactor;						// one shot causes this much dirt on a gun
@@ -1261,7 +1263,7 @@ public:
 };
 #define SIZEOF_LBETYPE offsetof( LBETYPE, POD )
 extern std::vector<LBETYPE> LoadBearingEquipment;
-typedef enum eLBE_CLASS	// Designation of lbeClass
+enum eLBE_CLASS	// Designation of lbeClass
 {
 	THIGH_PACK=1,
 	VEST_PACK,
@@ -1295,7 +1297,7 @@ extern std::vector<POCKETTYPE> LBEPocketType;
 // THE_BOB : added for pocket popup definitions
 extern std::map<UINT8,popupDef> LBEPocketPopup;
 
-typedef enum ePOCKET_TYPE
+enum ePOCKET_TYPE
 {
 	NO_POCKET_TYPE = 0,
 	GUNSLING_POCKET_TYPE = 1,
@@ -1757,9 +1759,6 @@ const INT8	icClass[NUM_INV_SLOTS] =	{-1,-1,-1,-1,-1,-1,-1, 5, 5, 5, 5, 5, 6, 6, 
 
 // Determines the pocket number to look at in LBETYPE
 const INT8	icPocket[NUM_INV_SLOTS] =	{-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 4, 5, 6, 8, 9,10,11,10,11, 4, 4, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7};
-
-// Determines which pockets are used in the old inventory system.
-const INT8	oldInv[NUM_INV_SLOTS] =		{ 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 // Determines which pockets to use for vehicles in the new inventory system.
 const INT8	vehicleInv[NUM_INV_SLOTS]=	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0};

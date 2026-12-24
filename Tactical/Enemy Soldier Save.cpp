@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "Enemy Soldier Save.h"
-#else
 	#include "builddefines.h"
     #include "GameSettings.h"
 	#include <stdio.h>
@@ -32,7 +28,7 @@
 	#include "Game Clock.h"
 	#include "Queen Command.h"
 	#include "Scheduling.h"
-#endif
+	#include "Boxing.h"
 
 #include "GameVersion.h"
 //ADB When a savegame is loaded, the enemy and civ stuff needs to be loaded and updated, but this can only happen
@@ -1232,10 +1228,22 @@ BOOLEAN NewWayOfLoadingCiviliansFromTempFile()
 							sizeof( INT32 ) * curr->pBasicPlacement->bPatrolCnt );
 
 
-						if( curr->pDetailedPlacement->bLife < curr->pDetailedPlacement->bLifeMax )
-						{ //Add 4 life for every hour that passes.
+						if( curr->pDetailedPlacement->bLife > 0 && curr->pDetailedPlacement->bLife < curr->pDetailedPlacement->bLifeMax )
+						{
 							INT32 iNewLife;
-							iNewLife = curr->pDetailedPlacement->bLife + uiTimeSinceLastLoaded / 15;
+							// sevenfm_AI: match offline San Mona boxer healing to HealBoxers() (Random(2) HP/hour) instead of +4 HP/hour
+							if ( IsBoxingSector() &&
+								 curr->pBasicPlacement->bTeam == CIV_TEAM &&
+								 IsBoxerGridNo( curr->pDetailedPlacement->sInsertionGridNo ) )
+							{
+								UINT32 uiElapsedMin = ( GetWorldTotalMin() >= uiTimeStamp ) ? uiTimeSinceLastLoaded : 0;
+								iNewLife = curr->pDetailedPlacement->bLife + CalcOfflineBoxerHealing( uiElapsedMin );
+							}
+							else
+							{
+								//Add 4 life for every hour that passes.
+								iNewLife = curr->pDetailedPlacement->bLife + uiTimeSinceLastLoaded / 15;
+							}
 							iNewLife = min( curr->pDetailedPlacement->bLifeMax, iNewLife );
 							curr->pDetailedPlacement->bLife = (INT8)iNewLife;
 						}
@@ -1760,75 +1768,6 @@ BOOLEAN CountNumberOfElitesRegularsAdminsAndCreaturesFromEnemySoldiersTempFile( 
 				(*pubNumCreatures)++;
 				break;
 		}
-/*
-		while( curr )
-		{
-			if( !curr->pBasicPlacement->fPriorityExistance )
-			{
-				if( curr->pBasicPlacement->bTeam == tempDetailedPlacement.bTeam )
-				{
-					curr->pBasicPlacement->fPriorityExistance = TRUE;
-					if( !curr->pDetailedPlacement )
-					{ //need to upgrade the placement to detailed placement
-						curr->pDetailedPlacement = new SOLDIERCREATE_STRUCT;
-					}
-					//now replace the map pristine placement info with the temp map file version..
-					*curr->pDetailedPlacement = tempDetailedPlacement;
-
-					curr->pBasicPlacement->fPriorityExistance	=	TRUE;
-					curr->pBasicPlacement->ubDirection					= curr->pDetailedPlacement->ubDirection;
-					curr->pBasicPlacement->bOrders						= curr->pDetailedPlacement->bOrders;
-					curr->pBasicPlacement->bAttitude					= curr->pDetailedPlacement->bAttitude;
-					curr->pBasicPlacement->bBodyType					= curr->pDetailedPlacement->bBodyType;
-					curr->pBasicPlacement->fOnRoof						= curr->pDetailedPlacement->fOnRoof;
-					curr->pBasicPlacement->ubSoldierClass			= curr->pDetailedPlacement->ubSoldierClass;
-					curr->pBasicPlacement->ubCivilianGroup		= curr->pDetailedPlacement->ubCivilianGroup;
-					curr->pBasicPlacement->fHasKeys						= curr->pDetailedPlacement->fHasKeys;
-					curr->pBasicPlacement->usStartingGridNo		= curr->pDetailedPlacement->sInsertionGridNo;
-
-					curr->pBasicPlacement->bPatrolCnt			= curr->pDetailedPlacement->bPatrolCnt;
-					memcpy( curr->pBasicPlacement->sPatrolGrid, curr->pDetailedPlacement->sPatrolGrid,
-						sizeof( INT32 ) * curr->pBasicPlacement->bPatrolCnt );
-
-
-					//Add preserved placements as long as they don't exceed the actual population.
-					switch( curr->pBasicPlacement->ubSoldierClass )
-					{
-						case SOLDIER_CLASS_ELITE:
-							ubNumElites++;
-							if( ubNumElites <= ubStrategicElites )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-						case SOLDIER_CLASS_ARMY:
-							ubNumTroops++;
-							if( ubNumTroops <= ubStrategicTroops )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-						case SOLDIER_CLASS_ADMINISTRATOR:
-							ubNumAdmins++;
-							if( ubNumAdmins <= ubStrategicAdmins )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-						case SOLDIER_CLASS_CREATURE:
-							ubNumCreatures++;
-							if( ubNumCreatures <= ubStrategicCreatures )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-					}
-					break;
-				}
-			}
-			curr = curr->next;
-		}
-*/
 	}
 
 	FileRead( hfile, &ubSectorID, 1, &uiNumBytesRead );

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include "math.h"
 	//#include <stdio.h>
 	//#include <errno.h>
@@ -19,8 +16,8 @@
 	//#include "environment.h"
 	#include "dialogue control.h"
 	#include "Random.h"
+	#include "GameSettings.h"
 	//#include "gamesettings.h"
-#endif
 
 // Room Information
 //UINT8						gubWorldRoomInfo[ WORLD_MAX ];
@@ -234,11 +231,7 @@ void ExamineGridNoForSlantRoofExtraGraphic( INT32 sCheckGridNo )
 		for ( ubLoop = 0; ubLoop < pBase->pDBStructureRef->pDBStructure->ubNumberOfTiles; ubLoop++ )
 		{
 			ppTile = pBase->pDBStructureRef->ppTile;
-#if 0//dnl ch83 080114
-			sGridNo = pBase->sGridNo + ppTile[ ubLoop ]->sPosRelToBase;
-#else
 			sGridNo = AddPosRelToBase(pBase->sGridNo, ppTile[ubLoop]);
-#endif
 			if (sGridNo < 0 || sGridNo > WORLD_MAX)
 			{
 				continue;

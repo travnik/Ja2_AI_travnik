@@ -11,7 +11,7 @@ struct EXTENDED_PANEL_STRING
 	UINT8 uiFontL;
 };
 
-typedef enum
+enum
 {
 	STANCEUP_BUTTON = 0,
 	UPDOWN_BUTTON,
@@ -34,7 +34,7 @@ typedef enum
 };
 
 
-typedef enum
+enum
 {
 	TEAM_DONE_BUTTON = 0,
 	TEAM_MAP_SCREEN_BUTTON,
@@ -77,7 +77,6 @@ void EnableSMPanelButtons( BOOLEAN fEnable, BOOLEAN fFromItemPickup );
  */
 //BOOLEAN InitializeSMPanelCoords( ); 
 BOOLEAN InitializeSMPanelCoordsNew();
-BOOLEAN InitializeSMPanelCoordsOld(); 
 
 
 BOOLEAN CreateTEAMPanelButtons( );
@@ -114,7 +113,6 @@ void RenderTownIDString( INT16 sX, INT16 sY );
 void KeyRingSlotInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason );
 // CHRISL: New functions to handle initialization of inventory systems
 void InitNewInventorySystem( );
-void InitOldInventorySystem( );
 
 
 
@@ -218,8 +216,6 @@ void CreateMouseRegionsActionPanel(void);
 void DestroyMouseRegionsActionPanel(void);
 void ActionPanelMvtCallback(MOUSE_REGION * pRegion, INT32 iReason);
 void ActionPanelBtnCallback(MOUSE_REGION * pRegion, INT32 iReason);
-void ExecuteTacticalAction(UINT32 action_id);
-BOOLEAN TacticalActionActive(UINT32 action_id);
 void InitializeActionPanelData(void);
 
 UINT32 GetInterfacePicWidth(UINT16 usItem );
@@ -230,7 +226,7 @@ BOOLEAN PrepareFaceData(SOLDIERTYPE *pSoldier, UINT32 &uiFaceID, UINT16 &usFaceI
 extern bool					g_bUsePngItemImages;
 
 // anv - extended panel functions
-typedef enum
+enum
 {
 	EXTENDED_PANEL_AGILITY,
 	EXTENDED_PANEL_DEXTERITY,

@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "Enemy Soldier Save.h"
-#else
 	#include "Types.h"
 	#include "MemMan.h"
 	#include "message.h"
@@ -46,10 +42,15 @@
 	#include "screenids.h"
 	#include "Queen Command.h"
 	#include "Map Screen Interface Map Inventory.h"
-#endif
 #include "Animation Control.h"
 #include <vfs/Core/vfs.h>
 BOOLEAN gfWasInMeanwhile = FALSE;
+
+// sevenfm_AI: compile-time tactical temp file ABI guards (update only with explicit temp-file migration)
+static_assert( sizeof( ROTTING_CORPSE_DEFINITION ) == 184, "ROTTING_CORPSE_DEFINITION ABI changed - adjust ubFiller or breaks corpse temp files" );
+static_assert( sizeof( DOOR_STATUS ) == 8, "DOOR_STATUS ABI changed - breaks door temp files" );
+static_assert( sizeof( SMOKEEFFECT ) == 28, "SMOKEEFFECT ABI changed - breaks smoke temp files" );
+static_assert( sizeof( LIGHTEFFECT ) == 28, "LIGHTEFFECT ABI changed - breaks light temp files" );
 
 
 //forward declarations of common classes to eliminate includes
@@ -1044,28 +1045,7 @@ BOOLEAN AddItemsToUnLoadedSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ, INT32 sG
 
 		if( cnt == ( uiNumberOfItems ) )
 		{
-#if 0//dnl ch75 271013
-			//Error, there wasnt a free spot.  Reallocate memory for the array
-			WORLDITEM* pTemp = new WORLDITEM[uiNumberOfItems + 1];
-			if( pTemp == NULL )
-			{
-				//error realloctin memory
-				return( FALSE );
-			}
-			for (unsigned int x = 0; x < uiNumberOfItems; ++x) {
-				pTemp[x] = pWorldItems[x];
-			}
-			delete[] pWorldItems;
-			pWorldItems = pTemp;
-
-			//Increment the total number of item in the array
-			uiNumberOfItems++;
-
-			//set the spot were the item is to be added
-			cnt = uiNumberOfItems - 1;
-#else
 			pWorldItems.resize(++uiNumberOfItems);
-#endif
 		}
 
 		pWorldItems[ cnt ].fExists = TRUE;
@@ -1293,7 +1273,7 @@ void HandleAllReachAbleItemsInTheSector( INT16 sSectorX, INT16 sSectorY, INT8 bS
 	{
 		sGridNo2 = gMapInformation.sIsolatedGridNo;
 
-		for( uiCounter = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; uiCounter <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; uiCounter++ )
+		for( uiCounter = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; uiCounter <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; uiCounter++ )
 		{
 			pSoldier = MercPtrs[ uiCounter ];
 			if ( pSoldier && pSoldier->bActive && pSoldier->stats.bLife > 0 && pSoldier->sSectorX == sSectorX && pSoldier->sSectorY == sSectorY && pSoldier->bSectorZ == bSectorZ )
@@ -1803,33 +1783,7 @@ BOOLEAN RetrieveTempFileFromSavedGame( HWFILE hFile, UINT32 uiType, INT16 sMapX,
 //Deletes the Temp map Directory
 BOOLEAN InitTacticalSave( BOOLEAN fCreateTempDir )
 {
-#ifndef USE_VFS
-	UINT32	uiRetVal;
-
-	//If the Map Temp directory exists, removes the temp files
-	uiRetVal = FileGetAttributes( MAPS_DIR );
-	if( uiRetVal != 0xFFFFFFFF )
-	{
-		if( uiRetVal & FILE_ATTRIBUTES_DIRECTORY )
-		{
-			//Erase the directory
-			if( !EraseDirectory( MAPS_DIR ) )
-			{
-				//error erasing the temporary maps directory
-			}
-		}
-	}
-	else
-	{
-		if( !MakeFileManDirectory( MAPS_DIR ) )
-		{
-			//Erro creating the temp map directory
-			AssertMsg( 0, "Error creating the Temp Directory.");
-		}
-	}
-#else
 	EraseDirectory( MAPS_DIR );
-#endif
 	if( fCreateTempDir )
 	{
 		//Create the initial temp file for the Npc Quote Info
@@ -2278,98 +2232,6 @@ void LoadNPCInformationFromProfileStruct()
 	}
 */
 
-/*
-	INT16 sX, sY;
-	UINT16	cnt;
-	SOLDIERTYPE		*pSoldier;
-	INT16			sSoldierID;
-	INT16		sXPos, sYPos;
-
-	sXPos = sYPos = 0;
-
-	//Loop through the active NPC's
-//	cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID + 1;
-	for(cnt=FIRST_RPC; cnt<NUM_PROFILES; cnt++)
-	{
-		if ( gMercProfiles[ cnt ].ubMiscFlags & PROFILE_MISC_FLAG_RECRUITED )
-		{
-			// don't load
-			continue;
-		}
-
-		sSoldierID = GetSoldierIDFromAnyMercID( (UINT8)cnt );
-
-		//if the soldier is not loaded, return
-		if( sSoldierID == -1 )
-			continue;
-
-		//if we cant get a pointer to the soldier, continue
-		if( !GetSoldier( &pSoldier, sSoldierID ) )
-			continue;
-
-		pSoldier->ubQuoteActionID = gMercProfiles[ cnt ].ubQuoteActionID;
-		pSoldier->ubQuoteRecord = gMercProfiles[ cnt ].ubQuoteRecord;
-
-		if( gMercProfiles[ cnt ].fUseProfileInsertionInfo == PROFILE_USE_GRIDNO )
-		{
-			sX = CenterX( gMercProfiles[ cnt ].sGridNo );
-			sY = CenterY( gMercProfiles[ cnt ].sGridNo );
-
-			//Load the Temp Npc Quote Info array
-
-			//if the NPC has been recruited, continue
-			if( gMercProfiles[ cnt ].ubMiscFlags & PROFILE_MISC_FLAG_TEMP_NPC_QUOTE_DATA_EXISTS )
-				LoadTempNpcQuoteInfoForNPCFromTempFile( (UINT8)cnt );
-
-			//if the NPC has been recruited, continue
-			if( gMercProfiles[ cnt ].ubMiscFlags & PROFILE_MISC_FLAG_RECRUITED )
-				continue;
-
-			//If the NPC was supposed to do something when they reached their target destination
-			if( pSoldier->sGridNo == pSoldier->pathing.sFinalDestination )
-			{
-				if (pSoldier->ubQuoteRecord && pSoldier->ubQuoteActionID == QUOTE_ACTION_ID_CHECKFORDEST )
-				{
-					//the mercs gridno has to be the same as the final destination
-					pSoldier->EVENT_SetSoldierPosition( (FLOAT) sX, (FLOAT) sY );
-
-					NPCReachedDestination( pSoldier, FALSE );
-				}
-			}
-
-			//If the NPC's gridno is not nowhere, set him to that position
-			//if( !TileIsOutOfBounds(gMercProfiles[ cnt ].sGridNo) )
-			if(!TileIsOutOfBounds(gMercProfiles[ cnt ].sGridNo))
-			{
-				if( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) )
-				{
-					//Set the NPC's destination
-					pSoldier->pathing.sDestination = gMercProfiles[ cnt ].sGridNo;
-					pSoldier->pathing.sDestXPos = sXPos;
-					pSoldier->pathing.sDestYPos = sYPos;
-
-					// We have moved to a diferent sector and are returning to it, therefore the merc should be in the final dest
-					EVENT_SetSoldierPositionAndMaybeFinalDestAndMaybeNotDestination( pSoldier, (FLOAT) sX, (FLOAT) sY, FALSE, TRUE );
-				}
-
-				//else we are saving
-				else
-				{
-
-					//Set the NPC's position
-	//				pSoldier->EVENT_SetSoldierPosition( (FLOAT) sX, (FLOAT) sY );
-					EVENT_SetSoldierPositionAndMaybeFinalDestAndMaybeNotDestination( pSoldier, (FLOAT) sX, (FLOAT) sY, FALSE, FALSE );
-				}
-			}
-		}
-
-		//else if we are NOT to use the gridno, dont use it but reset the flag
-		else if( gMercProfiles[ cnt ].fUseProfileInsertionInfo == PROFILE_DONT_USE_GRIDNO )
-		{
-			gMercProfiles[ cnt ].fUseProfileInsertionInfo = PROFILE_NOT_SET;
-		}
-	}
-*/
 }
 
 
@@ -2904,7 +2766,7 @@ BOOLEAN SetSectorFlag( INT16 sMapX, INT16 sMapY, UINT8 bMapZ, UINT32 uiFlagToSet
 				UpdateLastDayOfPlayerActivity( (UINT16) GetWorldDay() );
 			}
 
-			for ( UINT8 i = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; i <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; i++ )
+			for ( UINT8 i = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; i <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; i++ )
 			{
 				if( MercPtrs[ i ]->bActive && MercPtrs[ i ]->stats.bLife && !(MercPtrs[ i ]->flags.uiStatusFlags & SOLDIER_VEHICLE) && MercPtrs[ i ]->ubProfile != NO_PROFILE &&
 					MercPtrs[ i ]->sSectorX == sMapX && MercPtrs[ i ]->sSectorY == sMapY && MercPtrs[ i ]->bSectorZ == bMapZ && !MercPtrs[ i ]->flags.fBetweenSectors &&
@@ -2986,14 +2848,14 @@ BOOLEAN AddDeadSoldierToUnLoadedSector( INT16 sMapX, INT16 sMapY, UINT8 bMapZ, S
 		if( pSoldier->inv[ i ].exists() )
 		{
 			// Flugente: if we don't want items to drop in autoresolve, this is the place to set that
-			if (pSoldier->bTeam != gbPlayerNum && !gGameExternalOptions.fNPCAutoresolveItemDrop)
+			if (pSoldier->bTeam != OUR_TEAM && !gGameExternalOptions.fNPCAutoresolveItemDrop)
 			{
 				// mark it undroppable...
 				pSoldier->inv[i].fFlags |= OBJECT_UNDROPPABLE;
 			}
 
 			//if the item can be dropped
-			if( !( pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE ) || pSoldier->bTeam == gbPlayerNum )
+			if( !( pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE ) || pSoldier->bTeam == OUR_TEAM )
 			{
 				++uiNumberOfItems;
 			}
@@ -3019,7 +2881,7 @@ BOOLEAN AddDeadSoldierToUnLoadedSector( INT16 sMapX, INT16 sMapY, UINT8 bMapZ, S
 			if( pSoldier->inv[ i ].exists() == true )
 			{
 				//if the item can be dropped
-				if( !(pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE) || pSoldier->bTeam == gbPlayerNum )
+				if( !(pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE) || pSoldier->bTeam == OUR_TEAM )
 				{
 					ReduceAmmoDroppedByNonPlayerSoldiers( pSoldier, i );
 

@@ -31,13 +31,15 @@ extern INT8 bSelectedInfoChar;
 // travnik: SAM-site artillery
 #include "ArtillerySAM.h"
 #include "strategicmap.h"
+#include "GameSettings.h"
+#include "TacticalActionHandlers.h"
+#include "Reinforcement.h"
 //#include "renderworld.h"
 
 // sevenfm: need this for correct calculation of traits menu position
 extern INT16 gsInterfaceLevel;
 // for calling help screen
 extern BOOLEAN ShouldTheHelpScreenComeUp(UINT8 ubScreenID, BOOLEAN fForceHelpScreenToComeUp);
-extern void HandleTBOptionsMenu(void);
 
 UINT16 usTraitMenuPosX = 0;
 UINT16 usTraitMenuPosY = 0;
@@ -931,7 +933,7 @@ ArtillerySAM::Setup( UINT32 aVal )
 			INT16 sSamX = gpSamSectorX[ubSamId - 1];
 			INT16 sSamY = gpSamSectorY[ubSamId - 1];
 
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 				swprintf( pStr, L"%c%d ($%d)", sSamY + 'A' - 1, sSamX, SAMArtillery::GetSAMArtilleryCost() );
 			else
 				swprintf( pStr, L"%c%d", sSamY + 'A' - 1, sSamX );
@@ -941,7 +943,7 @@ ArtillerySAM::Setup( UINT32 aVal )
 			// travnik: grey out if the computer is destroyed, the radio operator's sector is out of range or the player cannot afford it
 			if ( !SAMArtillery::IsSAMSiteOperationalForTeam( ubSamId, pSoldier->bTeam ) ||
 				!SAMArtillery::IsSectorInSAMRange( ubSamId, pSoldier->sSectorX, pSoldier->sSectorY ) ||
-				( pSoldier->bTeam == gbPlayerNum && LaptopSaveInfo.iCurrentBalance < (INT32)SAMArtillery::GetSAMArtilleryCost() ) )
+				( pSoldier->bTeam == OUR_TEAM && LaptopSaveInfo.iCurrentBalance < (INT32)SAMArtillery::GetSAMArtilleryCost() ) )
 			{
 				pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
 			}
@@ -1039,7 +1041,9 @@ ReinforcementSector::Setup( UINT32 aVal )
 			pOption = new POPUP_OPTION(&std::wstring( pStr ), new popupCallbackFunction<void, UINT32>( &Wrapper_Setup_ReinforcementNumber, sectornr ) );
 
 			// grey out if no reinforcements can be called from this sector
-			if( !CountAllMilitiaInSector( loopX, loopY ) )
+			// sevenfm_AI: check unified RadioCall scope policy (RADIO_CALL_IGNORE_SCOPE)
+			if( !CountAllMilitiaInSector( loopX, loopY ) ||
+				!CanSectorReinforce( pSoldier->sSectorX, pSoldier->sSectorY, loopX, loopY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, pSoldier->bSectorZ ) )
 			{
 				// Set this option off.
 				pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
@@ -1129,6 +1133,9 @@ ReinforcementNumber::Setup( UINT32 aVal )
 			pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
 		}
 
+		// sevenfm_AI: add missing 20-militia option to popup (fixes missing choice and memory leak)
+		GetPopup()->addOption( *pOption );
+
 		// 30 militia option
 		swprintf( pStr, pSkillMenuStrings[SKILLMENU_X_MILITIA], 30 );
 		pOption = new POPUP_OPTION( &std::wstring( pStr ), new popupCallbackFunction<void, UINT32>( &Wrapper_Function_ReinforcementNumber, 30 ) );
@@ -1138,6 +1145,9 @@ ReinforcementNumber::Setup( UINT32 aVal )
 			// Set this option off.
 			pOption->setAvail( new popupCallbackFunction<bool, void*>( &Popup_OptionOff, NULL ) );
 		}
+
+		// sevenfm_AI: add missing 30-militia option to popup (fixes missing choice and memory leak)
+		GetPopup()->addOption( *pOption );
 
 		// 40 militia option
 		swprintf( pStr, pSkillMenuStrings[SKILLMENU_X_MILITIA], 40 );
@@ -1400,9 +1410,6 @@ DragSelection::FunctionsGridNo(INT32 aVal)
 
 /////////////////////////////// Covert Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void CovertSelection::Setup(UINT32 aVal)
 {
@@ -1473,9 +1480,6 @@ void CovertSelection::Functions(UINT32 aVal)
 
 /////////////////////////////// Driver Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void DriverSelection::Setup(UINT32 aVal)
 {
@@ -1546,9 +1550,6 @@ void DriverSelection::Functions(UINT32 aVal)
 
 /////////////////////////////// Officer Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void OfficerSelection::Setup(UINT32 aVal)
 {

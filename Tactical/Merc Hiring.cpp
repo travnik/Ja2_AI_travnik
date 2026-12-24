@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "strategic.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <string.h>
@@ -52,8 +48,8 @@
 	#include "Quests.h"
 	#include "GameSettings.h"
 	#include "Map Information.h"
-#endif
-#include "connect.h"
+	#include "..\Feature\InitialInventory\InitialInventoryOptimizer.h"
+	#include "..\Feature\InitialInventory\InitialInventoryPolicy.h"
 
 #ifdef JA2UB
 #include "Soldier Control.h"
@@ -146,8 +142,7 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 		return( MERC_HIRE_FAILED );
 
 
-    //hayden, 7 member team limit setable in ini
-	if( NumberOfMercsOnPlayerTeam() >= OUR_TEAM_SIZE_NO_VEHICLE || (is_client && NumberOfMercsOnPlayerTeam() >= cMaxMercs) )
+	if( NumberOfMercsOnPlayerTeam() >= OUR_TEAM_SIZE_NO_VEHICLE )
 		return( MERC_HIRE_OVER_PLAYER_LIMIT );
 
 	// ATE: if we are to use landing zone, update to latest value
@@ -168,9 +163,6 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 	MercCreateStruct.bSectorZ							= pHireMerc->bSectorZ;
 	MercCreateStruct.bTeam								= SOLDIER_CREATE_AUTO_TEAM;
 	MercCreateStruct.fCopyProfileItemsOver= pHireMerc->fCopyProfileItemsOver;
-	
-	if(!cAllowMercEquipment && is_networked)
-		MercCreateStruct.fCopyProfileItemsOver=0;//hayden : server overide
 
 	if ( !TacticalCreateSoldier( &MercCreateStruct, &iNewIndex ) )
 	{
@@ -222,16 +214,25 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 			// CHRISL: This condition should resolve the issue of the letter not being issued to the first merc
 			if(!fReturn)
 			{
-				if (UsingNewInventorySystem())
+				// sevenfm_AI: avoid overwriting an occupied last slot; find any empty slot first
+				INT8 bEmptySlot = -1;
+				for (INT8 bSlot = BIGPOCKSTART; bSlot < NUM_INV_SLOTS; ++bSlot)
 				{
-					(MercPtrs[iNewIndex]->inv[NUM_INV_SLOTS-1]) = gTempObject;
-					fReturn=TRUE;
+					if (MercPtrs[iNewIndex]->inv[bSlot].exists() == false)
+					{
+						bEmptySlot = bSlot;
+						break;
+					}
+				}
+				if (bEmptySlot != -1)
+				{
+					(MercPtrs[iNewIndex]->inv[bEmptySlot]) = gTempObject;
 				}
 				else
 				{
-					(MercPtrs[iNewIndex]->inv[SMALLPOCK8POS]) = gTempObject;
-					fReturn = TRUE;
+					(MercPtrs[iNewIndex]->inv[NUM_INV_SLOTS-1]) = gTempObject;
 				}
+				fReturn = TRUE;
 			}
 			Assert( fReturn );
 		}
@@ -279,8 +280,6 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 
 	//Set the type of merc
 
-	if (!is_networked)
-	{
 	if( DidGameJustStart() )
 	{
 #ifdef JA2UB
@@ -332,19 +331,20 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 		//set when the merc's contract is finished ( + 1 cause it takes a day for the merc to arrive )
 		pSoldier->iEndofContractTime = GetMidnightOfFutureDayInMinutes( 1 + pSoldier->iTotalContractLength ) + ( GetHourWhenContractDone( pSoldier ) * 60 );
 	}
-	}
-	// WANNE - MP: We need this, so the merc contract is correct!
-	else
-	{
-		pSoldier->iEndofContractTime = GetMidnightOfFutureDayInMinutes( pSoldier->iTotalContractLength ) + ( GetHourWhenContractDone( pSoldier ) * 60 );
-	}
 
 	//Set the time and ID of the last hired merc will arrive
 	LaptopSaveInfo.sLastHiredMerc.iIdOfMerc = pHireMerc->ubProfileID;
 	LaptopSaveInfo.sLastHiredMerc.uiArrivalTime = pHireMerc->uiTimeTillMercArrives;
 
-	if (!is_client)
+	// sevenfm_AI: begin - optimize hired merc inventory for scheduled arrival time of day
 	{
+		BOOLEAN fArrivalDayTime = ( pHireMerc->uiTimeTillMercArrives != 0 )
+			? ( InitialInventory::IsDayTimeMinute( pHireMerc->uiTimeTillMercArrives ) ? TRUE : FALSE )
+			: DayTime();
+		InitialInventory::OptimizeHiredMercInventory( pSoldier, fArrivalDayTime, FALSE );
+	}
+	// sevenfm_AI: end
+
 	//if we are trying to hire a merc that should arrive later, put the merc in the queue
 	if( pHireMerc->uiTimeTillMercArrives	!= 0 )
 	{
@@ -352,13 +352,6 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 				
 		//specify that the merc is hired but hasnt arrived yet
 		pMerc->bMercStatus = MERC_HIRED_BUT_NOT_ARRIVED_YET;
-
-	}
-	}
-	else
-	{
-			if(is_client)send_hire( iNewIndex, ubCurrentSoldier, pHireMerc->iTotalContractLength, MercCreateStruct.fCopyProfileItemsOver  );
-			//send off hire info to network, also avail possibility for net-game exclusive hired pSoldier changes...
 	}
 
 
@@ -404,7 +397,7 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 		//Set starting conditions for the merc
 		pSoldier->iStartContractTime = GetWorldDay( );
 
-		if(!is_client)AddHistoryToPlayersLog(HISTORY_HIRED_MERC_FROM_MERC, ubCurrentSoldier, GetWorldTotalMin(), -1, -1 );
+		AddHistoryToPlayersLog(HISTORY_HIRED_MERC_FROM_MERC, ubCurrentSoldier, GetWorldTotalMin(), -1, -1 );
 	}
 	//If the merc is from IMP, (ie a player character)
 	//else if( ( ubCurrentSoldier >= 51 ) && ( ubCurrentSoldier < 57 ) )
@@ -437,25 +430,6 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 	SOLDIERTYPE							*pSoldier;
 	UINT32									uiTimeOfPost;
 
-
-	if (!is_networked)
-	{
-		// hayden - maybe you want to duke it out in omerta ;)
-		// HEADROCK HAM 3.5: Externalized starting (safe) sector
-		// HEADROCK HAM 3.5: Actually, this is really ridiculous. Why should enemies at the LZ be eliminated at all?
-		// I'm taking the initiative and removing this from the code. Mainly because it ends up interfering with
-		// externalized LZs combined with other features like "Always Real Time" and "Forced Turn Based".
-		//if( !DidGameJustStart() && gsMercArriveSectorX == gGameExternalOptions.ubDefaultArrivalSectorX && gsMercArriveSectorY == gGameExternalOptions.ubDefaultArrivalSectorY )
-		//	{ 
-		//		//Mercs arriving in A9.  This sector has been deemed as the always safe sector.
-		//		//Seeing we don't support entry into a hostile sector (except for the beginning),
-		//		//we will nuke any enemies in this sector first.
-		//		if( gWorldSectorX != gGameExternalOptions.ubDefaultArrivalSectorX || gWorldSectorY != gGameExternalOptions.ubDefaultArrivalSectorY || gbWorldSectorZ )
-		//		{
-		//			EliminateAllEnemies( (UINT8)gsMercArriveSectorX, (UINT8)gsMercArriveSectorY );
-		//		}
-		//	}
-	}
 
 	// This will update ANY soldiers currently schedules to arrive too
 	CheckForValidArrivalSector( );
@@ -580,6 +554,10 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 #endif
 	}
 
+	// sevenfm_AI: begin - finalize arrival inventory (exact arrival day/night face gear, drop genuine overflow to sector)
+	InitialInventory::OptimizeHiredMercInventory( pSoldier, DayTime(), TRUE );
+	// sevenfm_AI: end
+
 	if ( pSoldier->ubStrategicInsertionCode != INSERTION_CODE_CHOPPER )
 	{
 		ScreenMsg( FONT_MCOLOR_WHITE, MSG_INTERFACE, TacticalStr[ MERC_HAS_ARRIVED_STR ], pSoldier->GetName() );
@@ -617,7 +595,7 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 	pSoldier->iEndofContractTime = GetMidnightOfFutureDayInMinutes( pSoldier->iTotalContractLength ) + ( GetHourWhenContractDone( pSoldier ) * 60 );
 
 	// Do initial check for bad items
-	if ( pSoldier->bTeam == gbPlayerNum )
+	if ( pSoldier->bTeam == OUR_TEAM )
 	{
 		//ATE: Try to see if our equipment sucks!
 		if ( SoldierHasWorseEquipmentThanUsedTo( pSoldier ) )
@@ -686,8 +664,8 @@ UINT8	NumberOfMercsOnPlayerTeam()
 	UINT8			ubCount=0;
 
 	// Set locator to first merc
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	if (! MercPtrs[cnt])
 		return 0;
@@ -732,8 +710,8 @@ void HandleMercArrivesQuotes( SOLDIERTYPE *pSoldier )
 		}
 
 		// Check to see if anyone hates this merc and will now complain
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 		//loop though all the mercs
 		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pTeamSoldier++)
 		{
@@ -824,10 +802,10 @@ void UpdateAnyInTransitMercsWithGlobalArrivalSector( )
 	INT32 cnt;
 	SOLDIERTYPE		*pSoldier;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive )
 		{
@@ -1127,7 +1105,7 @@ void AddItemToMerc( UINT8 ubNewMerc, INT16 sItemType )
 	// Give it 
 	fReturn = AutoPlaceObject( MercPtrs[ ubNewMerc ], &gTempObject, FALSE );
 	
-			if(!fReturn && (UsingNewInventorySystem() == true))
+			if(!fReturn)
 			{
 				(MercPtrs[ubNewMerc]->inv[NUM_INV_SLOTS-1]) = gTempObject;
 				fReturn=TRUE;

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <stdio.h>
 	#include <time.h>
 	#include "sgp.h"
@@ -19,7 +16,6 @@
 	#include "overhead.h"
 	#include "interface items.h"
 	#include "GameSettings.h"
-#endif
 
 #define DISPLAY_AP_INDEX					MOCKFLOOR1
 
@@ -217,6 +213,19 @@ UICursor	gUICursors[ NUM_UI_CURSORS ] =
 
 	APPLYITEM_GREY_UICURSOR,					UICURSOR_FREEFLOWING,													CURSOR_APPLYITEM,	 						0,
 	APPLYITEM_RED_UICURSOR,						UICURSOR_FREEFLOWING,													CURSOR_APPLYITEM_RED,							0,
+
+	// travnik: interactive actions - Flugente port (r8278)
+	HACK_GREY_UICURSOR,							UICURSOR_FREEFLOWING,													CURSOR_HACK,								0,
+	HACK_RED_UICURSOR,							UICURSOR_FREEFLOWING,													CURSOR_HACK_RED,							0,
+
+	READFILE_GREY_UICURSOR,						UICURSOR_FREEFLOWING,													CURSOR_READFILE,							0,
+	READFILE_RED_UICURSOR,						UICURSOR_FREEFLOWING,													CURSOR_READFILE_RED,						0,
+
+	WATERTAP_GREY_UICURSOR,						UICURSOR_FREEFLOWING,													CURSOR_WATERTAP,							0,
+	WATERTAP_RED_UICURSOR,						UICURSOR_FREEFLOWING,													CURSOR_WATERTAP_RED,						0,
+
+	SODAMACHINE_GREY_UICURSOR,					UICURSOR_FREEFLOWING,													CURSOR_SODAMACHINE,							0,
+	SODAMACHINE_RED_UICURSOR,					UICURSOR_FREEFLOWING,													CURSOR_SODAMACHINE_RED,						0,
 
 };
 

@@ -15,7 +15,6 @@
 #include <vector>
 #include <iterator>
 #include <functional>
-#include "GameSettings.h"		// added by Flugente
 #include "lighting.h"			// sevenfm
 
 #define PTR_CIVILIAN	(pSoldier->bTeam == CIV_TEAM)
@@ -237,6 +236,8 @@ enum
 	MERC_BUILD_FORTIFICATION,
 	MERC_HANDCUFF_PERSON,
 	MERC_APPLYITEM,
+	// travnik: interactive actions - Flugente port (r8278)
+	MERC_INTERACTIVEACTION,
 };
 
 // ENUMERATIONS FOR THROW ACTIONS
@@ -418,14 +419,14 @@ enum
 #define SOLDIER_SNITCHING_OFF				0x00000001	//1				// isn't allowed to snitch
 #define SOLDIER_PREVENT_MISBEHAVIOUR_OFF	0x00000002	//2				// isn't allowed to prevent misbehavior
 #define SOLDIER_RAM_THROUGH_OBSTACLES		0x00000004	//4				// vehicle
-#define SOLDIER_FLAG_UNUSED2				0x00000008	//8				// 
+#define SOLDIER_REINFORCEMENT				0x00000008	//8				// sevenfm_AI: enemy soldier arrived on map edge as reinforcement
 
 #define SOLDIER_AI_TURN_UNSEEN				0x00000010					// limit turning to possible seen opponent per turn
 #define SOLDIER_AI_TURN_COVERT				0x00000020					// limit turning to closest covert opponent per turn
 #define SOLDIER_AI_TURN_THREAT				0x00000040					// limit turning to closest noise per turn
 #define SOLDIER_SUSPICIOUS_ACTIVITY				0x00000080					// 
 
-#define SOLDIER_FLAG_UNUSED7				0x00000100					// 
+#define SOLDIER_REINFORCEMENT_ARRIVAL_AP	0x00000100					// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT on soldier's next turn
 #define SOLDIER_CONSIDERED					0x00000200					// this soldier was already considered
 #define SOLDIER_DID_SOMETHING				0x00000400					// soldier spent APs since start of the turn or start of the interrupt
 #define SOLDIER_TAKEN_LARGE_HIT				0x00000800					// we recently received a lot of damage in a single hit
@@ -1724,6 +1725,8 @@ public:
 	void EVENT_SoldierBuildStructure( INT32 sGridNo, UINT8 ubDirection );		// added by Flugente
 	void EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection );		// added by Flugente
 	void EVENT_SoldierApplyItemToPerson( INT32 sGridNo, UINT8 ubDirection );	// added by Flugente
+	// travnik: interactive actions - Flugente port (r8278)
+	void EVENT_SoldierInteractiveAction( INT32 sGridNo, UINT16 usActionType );
 
 	BOOLEAN EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 usMovementAnim, BOOLEAN fFromUI, BOOLEAN fForceRestart );
 	void EVENT_InternalSetSoldierDestination( UINT16	usNewDirection, BOOLEAN fFromMove, UINT16 usAnimState );

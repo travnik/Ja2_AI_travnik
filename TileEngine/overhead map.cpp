@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "sysutil.h"
 	//#include "stdio.h"
 	//#include "sgp.h"
@@ -36,16 +33,16 @@
 	//#include "Squads.h"
 	#include "Interactive Tiles.h"
 	#include "gameloop.h"
+	#include "GameSettings.h"
 	//#include "sysutil.h"
 	//#include "tile surface.h"
 	//#include "GameSettings.h"
 	//#include <vector>
-#endif
 
 // travnik: extra tile types for fortifications
 #include "Feature/FortificationTiles/FortificationTiles.h"
+#include "WorldDat.h"
 
-#include "connect.h"
 
 #ifdef JA2EDITOR
 #include "Soldier Init List.h"
@@ -590,7 +587,7 @@ void HandleOverheadMap( )
 	{
 		if ( GetClosestMercInOverheadMap( usMapPos, &pSoldier, 1 ) )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				gfUIHandleSelectionAboveGuy = TRUE;
 				gsSelectedGuy = pSoldier->ubID;
@@ -729,14 +726,7 @@ void GoIntoOverheadMap( )
 
 
 	// LOAD CLOSE ANIM
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("INTERFACE\\MAP_BORD.sti", VObjectDesc.ImageFile);
-		if( !AddVideoObject( &VObjectDesc, &uiOVERMAP ) )
-			AssertMsg(0, "Missing INTERFACE\\MAP_BORD.sti" );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 		FilenameForBPP("INTERFACE\\MAP_BORD_800x600.sti", VObjectDesc.ImageFile);
@@ -1022,15 +1012,8 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 
 		// Black color for the background!
 		//ColorFillVideoSurfaceArea( FRAME_BUFFER, sStartPointX_S, sStartPointY_S, sEndXS,	sEndYS, 0 );
-#if 0//dnl ch79 291113
-		if(gfTacticalPlacementGUIActive)//dnl ch45 021009 Skip overwrite buttons area which is not refresh during scroll //dnl ch77 211113
-			ColorFillVideoSurfaceArea(uiBigMap, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT-160, 0);
-		else
-			ColorFillVideoSurfaceArea(uiBigMap, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT-120, 0);
-#else
 		if(uiVSurface == FRAME_BUFFER)//dnl ch82 090114
 			ColorFillVideoSurfaceArea(FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT-(gfTacticalPlacementGUIActive?160:120), 0);
-#endif
 		fInterfacePanelDirty = DIRTYLEVEL2;
 
 		InvalidateScreen();
@@ -1462,9 +1445,6 @@ void RenderOverheadOverlays()
 		end = MAX_NUM_SOLDIERS;
 	}
 
-	if(is_networked)
-		end = MAX_NUM_SOLDIERS;
-
 	SGPRect HostileArea = {0,0,0,0};
 
 	// Flugente: is one of the player's mercs scanning for jam signals while someone is actually jamming signals?
@@ -1540,17 +1520,7 @@ void RenderOverheadOverlays()
 		if( !gfTacticalPlacementGUIActive && pSoldier->bLastRenderVisibleValue == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS) )
 		{
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
 			continue;// ie dont render
-#else
-			if(is_networked && pSoldier->bSide == 0)
-			{
-			}
-			else
-			{
-			continue;// ie dont render
-			}
-#endif
 
 		}
 		
@@ -1615,44 +1585,6 @@ void RenderOverheadOverlays()
 		if( !gfTacticalPlacementGUIActive )
 		{ 
 			//normal
-			if(is_networked)
-			{
-				if(pSoldier->bTeam != OUR_TEAM)
-				{
-					// r8553
-					//if(pSoldier->bSide == 1)
-					if (pSoldier->bSide == 1 || pSoldier->bSide == 3)
-					{
-						// Civ (white)
-						if (pSoldier->bTeam == CIV_TEAM)
-						{
-							// Flugente: if we are a (still covert) enemy assassin, colour us like militia, so that the player wont notice us
-							if ( pSoldier->usSoldierFlagMask & SOLDIER_ASSASSIN && pSoldier->usSoldierFlagMask & SOLDIER_COVERT_SOLDIER )
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, MILITIA_TEAM );
-							else
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, CIV_TEAM );
-						}
-						// Enemy (red)
-						else
-						{
-							Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, ENEMY_TEAM);
-						}
-					}
-
-					// Other clients
-					if(pSoldier->bSide == 0)
-					{
-						int personIndex = pSoldier->bTeam + 4;
-						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, personIndex );
-					}
-				}
-				else
-				{
-					// Color depends on the bTeam
-					Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
-				}
-			}
-			else
 			{
 				// Flugente: if we are a (still covert) enemy assassin, colour us like militia, so that the player wont notice us
 				if ( pSoldier->usSoldierFlagMask & SOLDIER_ASSASSIN && pSoldier->usSoldierFlagMask & SOLDIER_COVERT_SOLDIER )
@@ -1672,7 +1604,7 @@ void RenderOverheadOverlays()
 				}
 				else
 				{
-					if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment == gsSelectedSquadLine)
+					if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment == gsSelectedSquadLine)
 						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, 10);
 					else
 						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
@@ -1706,32 +1638,6 @@ void RenderOverheadOverlays()
 		else
 		{ 
 			//normal
-			if(is_networked)
-			{
-				if(pSoldier->bTeam!=0)
-				{
-					// r8553
-					//if(pSoldier->bSide == 1)
-					if (pSoldier->bSide == 1 || pSoldier->bSide == 3)
-					{
-						continue; //dont render enemy
-					}
-
-					// Green
-					// Other clients
-					if(pSoldier->bSide == 0)
-					{
-						int personIndex = pSoldier->bTeam + 4;
-						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, personIndex );
-					}
-				}
-				else
-				{
-					// Color depends on the bTeam
-					Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
-				}
-			}
-			else
 			{
 				Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
 			}
@@ -1819,186 +1725,6 @@ void RenderOverheadOverlays()
 	UnLockVideoSurface( FRAME_BUFFER );
 }
 
-/*//Render the soldiers and items on top of the pristine overhead map.
-void RenderOverheadOverlays( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStartPointX_S, INT16 sStartPointY_S, INT16 sEndXS, INT16 sEndYS )
-{
-	INT8				bXOddFlag = 0;
-	INT16				sAnchorPosX_M, sAnchorPosY_M;
-	INT16				sAnchorPosX_S, sAnchorPosY_S;
-	INT16				sTempPosX_M, sTempPosY_M;
-	INT16				sTempPosX_S, sTempPosY_S;
-	BOOLEAN			fEndRenderRow = FALSE, fEndRenderCol = FALSE;
-	UINT32			usTileIndex;
-	INT16				sX, sY;
-	UINT32			uiDestPitchBYTES;
-	UINT8				*pDestBuf;
-	LEVELNODE		*pNode;
-	UINT16			usLineColor;
-	INT16				sHeight;
-	SOLDIERTYPE	*pSoldier;
-	HVOBJECT hVObject;
-	pDestBuf = LockVideoSurface( FRAME_BUFFER, &uiDestPitchBYTES );
-	// Begin Render Loop
-	sAnchorPosX_M = sStartPointX_M;
-	sAnchorPosY_M = sStartPointY_M;
-	sAnchorPosX_S = sStartPointX_S;
-	sAnchorPosY_S = sStartPointY_S;
-	bXOddFlag = 0;
-	fEndRenderRow = FALSE;
-	fEndRenderCol = FALSE;
-
-	GetVideoObject( &hVObject, uiPERSONS );
-	do
-	{
-
-		fEndRenderRow = FALSE;
-		sTempPosX_M = sAnchorPosX_M;
-		sTempPosY_M = sAnchorPosY_M;
-		sTempPosX_S = sAnchorPosX_S;
-		sTempPosY_S = sAnchorPosY_S;
-
-		if(bXOddFlag > 0)
-			sTempPosX_S += 4;
-
-
-		do
-		{
-
-			usTileIndex=FASTMAPROWCOLTOPOS( sTempPosY_M, sTempPosX_M );
-
-			if ( usTileIndex < GRIDSIZE )
-			{
-				sHeight=(gpWorldLevelData[usTileIndex].sHeight/5);
-
-				pNode = gpWorldLevelData[ usTileIndex ].pStructHead;
-				while( pNode != NULL )
-				{
-					// Render itempools!
-					if ( ( pNode->uiFlags & LEVELNODE_ITEM ) )
-					{
-						sX = sTempPosX_S;
-						sY = sTempPosY_S - sHeight;
-						// RENDER!
-						if ( pNode->pItemPool->bVisible == -1 && !(gTacticalStatus.uiFlags & SHOW_ALL_ITEMS)	)
-						{
-
-						}
-						else
-						{
-							if ( gfRadarCurrentGuyFlash )
-							{
-								usLineColor = Get16BPPColor( FROMRGB( 0, 0, 0 ) );
-							}
-							else
-							{
-								usLineColor = Get16BPPColor( FROMRGB( 255, 255, 255 ) );
-							}
-							RectangleDraw( TRUE, sX, sY, sX + 1, sY + 1, usLineColor, pDestBuf );
-
-							InvalidateRegion( sX, sY, (INT16)( sX + 2 ), (INT16)( sY + 2 ) );
-
-						}
-						break;
-					}
-
-					pNode = pNode->pNext;
-				}
-
-
-				pNode = gpWorldLevelData[ usTileIndex ].pMercHead;
-				while( pNode != NULL )
-				{
-						pSoldier = pNode->pSoldier;
-
-						sX = sTempPosX_S;
-						sY = sTempPosY_S - sHeight - 8; // 8 height of doll guy
-
-						// RENDER!
-						if ( pSoldier->bLastRenderVisibleValue == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS)	)
-						{
-
-						}
-						else
-						{
-							// Adjust for height...
-							sY -= ( pSoldier->sHeightAdjustment / 5 );
-
-							// Adjust shade a bit...
-							SetObjectShade( hVObject, 0 );
-
-							// If on roof....
-							if ( pSoldier->sHeightAdjustment )
-							{
-								SetObjectShade( hVObject, 1 );
-							}
-
-							if ( pSoldier->ubID == gusSelectedSoldier )
-							{
-								if( gfRadarCurrentGuyFlash && !gfTacticalPlacementGUIActive )
-								{
-									SetObjectShade( hVObject, 2 );
-								}
-							}
-							#ifdef JA2EDITOR
-							if( gfEditMode && gpSelected && gpSelected->pSoldier == pSoldier )
-							{ //editor:	show the selected edited merc as the yellow one.
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, 0 );
-							}
-							else
-							#endif
-							if( gfTacticalPlacementGUIActive && gpTacticalPlacementSelectedSoldier == pSoldier )
-							{ //tactical placement selected merc
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, 7 );
-							}
-							else if( gfTacticalPlacementGUIActive && gpTacticalPlacementHilightedSoldier == pSoldier )
-							{ //tactical placement selected merc
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, 8 );
-							}
-							else
-							{ //normal
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam );
-							}
-							RegisterBackgroundRect(BGND_FLAG_SINGLE, NULL, (INT16)(sX-2), (INT16)(sY-2), (INT16)(sX + 5), (INT16)(sY + 11));
-						}
-
-						pNode = pNode->pNext;
-				}
-			}
-
-			sTempPosX_S += 8;
-			sTempPosX_M ++;
-			sTempPosY_M --;
-
-			if ( sTempPosX_S >= sEndXS )
-			{
-				fEndRenderRow = TRUE;
-			}
-
-		} while( !fEndRenderRow );
-
-		if ( bXOddFlag > 0 )
-		{
-			sAnchorPosY_M ++;
-		}
-		else
-		{
-			sAnchorPosX_M ++;
-		}
-
-
-		bXOddFlag = !bXOddFlag;
-		sAnchorPosY_S += 2;
-
-		if ( sAnchorPosY_S >= sEndYS )
-		{
-			fEndRenderCol = TRUE;
-		}
-
-	}
-	while( !fEndRenderCol );
-	UnLockVideoSurface( FRAME_BUFFER );
-}
-*/
 
 void MoveInOverheadRegionCallback(MOUSE_REGION *reg, INT32 reason)
 {

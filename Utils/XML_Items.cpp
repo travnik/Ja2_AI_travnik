@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "overhead types.h"
 	#include "Soldier Control.h"
@@ -36,7 +33,6 @@
 	#include "XML.h"
 	#include "utilities.h"
 	#include "store inventory.h"
-#endif
 
 // Flugente: in order not to loop over MAXITEMS items if we only have a few thousand, remember the actual number of items in the xml
 UINT32 gMAXITEMS_READ = 0;
@@ -275,6 +271,8 @@ itemStartElementHandle(void *userData, const XML_Char *name, const XML_Char **at
 				strcmp(name, "CrowbarModifier") == 0 ||
 				strcmp(name, "DisarmModifier") == 0 ||
 				strcmp(name, "RepairModifier") == 0 ||
+				// travnik: interactive actions - Flugente port (r8278)
+				strcmp(name, "usHackingModifier") == 0 ||
 				
 				strcmp(name, "usActionItemFlag") == 0 ||
 				strcmp(name, "clothestype") == 0 ||
@@ -1323,6 +1321,13 @@ itemEndElementHandle(void *userData, const XML_Char *name)
 			pData->curElement = ELEMENT;
 			pData->curItem.RepairModifier = (INT8) atol(pData->szCharData);
 		}
+		// travnik: interactive actions - Flugente port (r8278)
+		else if (strcmp(name, "usHackingModifier") == 0)
+		{
+			pData->curElement = ELEMENT;
+			// travnik: clamp before the UINT8 cast so negative values do not wrap to 255
+			pData->curItem.usHackingModifier = (UINT8)min(100, max(0, (INT32)atol(pData->szCharData)));
+		}
 		else if(strcmp(name, "DamageChance") == 0)
 		{
 			pData->curElement = ELEMENT;
@@ -1448,15 +1453,22 @@ BOOLEAN ReadInItemStats(STR fileName, BOOLEAN localizedVersion )
 	// Open items file
 	hFile = FileOpen( fileName, FILE_ACCESS_READ, FALSE );
 	if ( !hFile )
+	{
+		// travnik: release the parser allocated above before bailing out
+		XML_ParserFree( parser );
 		return( localizedVersion );
-	
+	}
+
 	uiFSize = FileGetSize(hFile);
 	lpcBuffer = (CHAR8 *) MemAlloc(uiFSize+1);
 
 	//Read in block
 	if ( !FileRead( hFile, lpcBuffer, uiFSize, &uiBytesRead ) )
 	{
+		// travnik: close the file and release the parser on the error path
 		MemFree(lpcBuffer);
+		FileClose( hFile );
+		XML_ParserFree( parser );
 		return( FALSE );
 	}
 
@@ -1483,7 +1495,9 @@ BOOLEAN ReadInItemStats(STR fileName, BOOLEAN localizedVersion )
 		sprintf(errorBuf, "XML Parser Error in Items.xml: %s at line %d", XML_ErrorString(XML_GetErrorCode(parser)), XML_GetCurrentLineNumber(parser));
 		LiveMessage(errorBuf);
 
+		// travnik: release the parser on the parse-error path as well
 		MemFree(lpcBuffer);
+		XML_ParserFree( parser );
 		return FALSE;
 	}
 
@@ -2043,6 +2057,8 @@ BOOLEAN WriteItemStats()
 			FilePrintf(hFile, "\t\t<CrowbarModifier>%d</CrowbarModifier>\r\n",							Item[cnt].CrowbarModifier );
 			FilePrintf(hFile, "\t\t<DisarmModifier>%d</DisarmModifier>\r\n",							Item[cnt].DisarmModifier );
 			FilePrintf(hFile, "\t\t<RepairModifier>%d</RepairModifier>\r\n",							Item[cnt].RepairModifier );
+			// travnik: interactive actions - Flugente port (r8278)
+			FilePrintf(hFile, "\t\t<usHackingModifier>%d</usHackingModifier>\r\n",						Item[cnt].usHackingModifier );
 
 			// Flugente poison system
 			FilePrintf(hFile,"\t\t<PoisonPercentage>%d</PoisonPercentage>\r\n",							Item[cnt].bPoisonPercentage    );

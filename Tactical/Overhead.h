@@ -156,7 +156,7 @@ struct TacticalStatusType
     BOOLEAN				fAutoBandagePending;
     BOOLEAN				fHasEnteredCombatModeSinceEntering;
     BOOLEAN				fDontAddNewCrows;
-	UINT8				ubMorePadding;		// unused
+	UINT8				ubAdaptiveGarrisonAI;	// sevenfm_AI: persistent Adaptive Garrison AI state (reuses ubMorePadding)
 	UINT16				sCreatureTenseQuoteDelay;
 	UINT32				uiCreatureTenseQuoteLastUpdate;
     // SANDRO - added these
@@ -166,12 +166,21 @@ struct TacticalStatusType
     // PADDING GONE!!!!!
 };
 
+// sevenfm_AI: persistent runtime state for Adaptive Garrison AI (stored in gTacticalStatus.ubAdaptiveGarrisonAI)
+enum
+{
+	ADAPTIVE_GARRISON_AI_UNSET = 0,
+	ADAPTIVE_GARRISON_AI_STANDARD = 1,
+	ADAPTIVE_GARRISON_AI_DEFENSIVE = 2,
+	ADAPTIVE_GARRISON_AI_AGGRESSIVE = 3,
+	ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS = 4,
+};
+
 // sevenfm: ubFlags
 #define TACTICAL_STATUS_GOGGLES_WARNING 1
 #define TACTICAL_STATUS_BACKPACK_WARNING 2
 #define TACTICAL_STATUS_DEADLOCK_WARNING 4
 
-extern UINT8    gbPlayerNum;
 extern INT8     gbShowEnemies;
 
 extern UINT16   gusSelectedSoldier;
@@ -401,5 +410,8 @@ BOOLEAN InCombat(void);
 void CalculateSurrenderStrength(SOLDIERTYPE *pAskingSoldier, UINT32 &playersidestrength, UINT32 &enemysidestrength);
 void CaptureEnemyTeam(void);
 UINT8 CountActiveSoldiers(INT8 bTeam);
+
+extern BOOLEAN gfKillingGuysForLosingBattle;
+
 #endif
 

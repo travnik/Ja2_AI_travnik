@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <stdio.h>
 	#include <time.h>
 	#include "sgp.h"
@@ -47,9 +44,7 @@
 	#include "civ quotes.h"
 	#include "GameSettings.h"
 	#include "Explosion Control.h"		// added by Flugente
-#endif
 
-#include "connect.h"
 #include "Text.h"
 
 #ifdef JA2UB
@@ -253,7 +248,7 @@ void SetUpInterface( )
 	}
 
 	// FOR THE MOST PART - SHUTDOWN INTERFACE WHEN IT'S THE ENEMY'S TURN
-	if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum )
+	if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -809,7 +804,7 @@ void RenderTopmostTacticalInterface( )
 	}
 	
 	// FOR THE MOST PART, DISABLE INTERFACE STUFF WHEN IT'S ENEMY'S TURN
-	if ( gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+	if ( gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 	{
 		RenderArrows( );
 	}

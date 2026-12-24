@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "IMP Skill Trait.h"
-	#include "_Ja25Englishtext.h"
-#else
 	#include "IMP Minor Trait.h"
 	#include "IMP Skill Trait.h"
 	#include "Button System.h"
@@ -22,7 +17,6 @@
 	#include "IMP Compile Character.h"
 	#include "GameSettings.h"
 	#include "personnel.h"		// added by Flugente
-#endif
 
 
 
@@ -711,79 +705,6 @@ void HandleLastSelectedMinorTrait( INT8 bNewTrait )
 
 	// here in "gbLastSelectedMinorTrait[ 0 ]" must always be the oldest minor trait selected
 	// this is indeed pretty sh*tty code
-	/*if( bNewTrait == IMP_SKILL_TRAITS_NEW_MINOR_NONE )
-	{
-		gbLastSelectedMinorTrait[ 0 ] = -1;
-		gbLastSelectedMinorTrait[ 1 ] = -1;
-		gbLastSelectedMinorTrait[ 2 ] = -1;
-		return;
-	}
-
-	if( gfMinorTraitQuestions[ gbLastSelectedMinorTrait[ 0 ] ] == FALSE )
-		gbLastSelectedMinorTrait[ 0 ] = -1;
-	if( gfMinorTraitQuestions[ gbLastSelectedMinorTrait[ 1 ] ] == FALSE ) 
-		gbLastSelectedMinorTrait[ 1 ] = -1;
-	if( gfMinorTraitQuestions[ gbLastSelectedMinorTrait[ 2 ] ] == FALSE ) 
-		gbLastSelectedMinorTrait[ 2 ] = -1;
-
-	if( gbLastSelectedMinorTrait[ 0 ] == -1 )
-	{
-		if( gbLastSelectedMinorTrait[ 1 ] != -1 ) 
-			gbLastSelectedMinorTrait[ 0 ] = gbLastSelectedMinorTrait[ 1 ];	
-		else if( gbLastSelectedMinorTrait[ 2 ] != -1 ) 
-			gbLastSelectedMinorTrait[ 0 ] = gbLastSelectedMinorTrait[ 2 ];	
-	}
-	else if( gbLastSelectedMinorTrait[ 1 ] == -1 && gbLastSelectedMinorTrait[ 2 ] != -1 )
-	{
-		gbLastSelectedMinorTrait[ 1 ] = gbLastSelectedMinorTrait[ 2 ];	
-	}
-
-	if( NumAvailableMinorTraits() == 1 )
-	{
-		gbLastSelectedMinorTrait[ 0 ] = bNewTrait;
-	}
-	else if( NumAvailableMinorTraits() == 2 )
-	{
-		if( gbLastSelectedMinorTrait[ 0 ] == -1 )
-		{
-			gbLastSelectedMinorTrait[ 0 ] = bNewTrait;
-		}
-		else if( gbLastSelectedMinorTrait[ 1 ] == -1 )
-		{
-			gbLastSelectedMinorTrait[ 1 ] = bNewTrait;
-		}
-		else 
-		{
-			gbLastSelectedMinorTrait[ 0 ] = gbLastSelectedMinorTrait[ 1 ];
-			gbLastSelectedMinorTrait[ 1 ] = bNewTrait;
-		}
-	}
-	else if( NumAvailableMinorTraits() == 3 )
-	{
-		if( gbLastSelectedMinorTrait[ 0 ] == -1 )
-		{
-			gbLastSelectedMinorTrait[ 0 ] = bNewTrait;
-		}
-		else if( gbLastSelectedMinorTrait[ 1 ] == -1 )
-		{
-			gbLastSelectedMinorTrait[ 1 ] = bNewTrait;
-		}
-		else if( gbLastSelectedMinorTrait[ 2 ] == -1 )
-		{
-			gbLastSelectedMinorTrait[ 2 ] = bNewTrait;
-		}
-		else
-		{
-			gbLastSelectedMinorTrait[ 0 ] = gbLastSelectedMinorTrait[ 1 ];
-			gbLastSelectedMinorTrait[ 1 ] = gbLastSelectedMinorTrait[ 2 ];
-			gbLastSelectedMinorTrait[ 2 ] = bNewTrait;
-		}
-	}
-	else
-	{
-		Assert( 0 );
-		gbLastSelectedMinorTrait[ 0 ] = bNewTrait;
-	}*/
 }
 
 INT8 GetLastSelectedMinorTrait( void )
@@ -804,7 +725,7 @@ INT8 GetLastSelectedMinorTrait( void )
 UINT8 StrengthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 		// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -828,7 +749,7 @@ UINT8 StrengthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 DexterityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -881,7 +802,7 @@ UINT8 DexterityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 AgilityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -934,7 +855,7 @@ UINT8 AgilityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 HealthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -959,7 +880,7 @@ UINT8 HealthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 WisdomRequiredAdjustmentForMinorTraits(INT32 iInitialValue)
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -986,7 +907,7 @@ UINT8 WisdomRequiredAdjustmentForMinorTraits(INT32 iInitialValue)
 UINT8 LeaderShipRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1026,7 +947,7 @@ UINT8 MedicalRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 ExplosivesRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}

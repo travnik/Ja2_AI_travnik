@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "HelpScreen.h"
-	#include "BrokenLink.h"
-	#include "BobbyRShipments.h"
-#else
 	#include "sgp.h"
 	#include "Utilities.h"
 	#include "WCheck.h"
@@ -87,9 +81,7 @@
 	#include "Encyclopedia_Data_new.h"
 	#include "CampaignHistoryMain.h"		// added by Flugente
 	#include "CampaignHistory_Summary.h"	// added by Flugente
-#endif
 
-#include "connect.h"
 #include "BriefingRoom_Data.h"
 #include "BriefingRoom.h"
 #include "BriefingRoomM.h"
@@ -1036,18 +1028,17 @@ INT32 EnterLaptop()
 	gfShowBookmarks=FALSE;
 	LoadBookmark( );
 
-	if (!is_networked)
-		SetBookMark(AIM_BOOKMARK);
+	SetBookMark(AIM_BOOKMARK);
 
 #ifdef JA2UB		
 	//JA25 UB
 	 SetBookMark(MERC_BOOKMARK);
 #endif	
 		
-	if ( gGameExternalOptions.gBriefingRoom == TRUE && !is_networked )
+	if ( gGameExternalOptions.gBriefingRoom == TRUE )
 		SetBookMark(BRIEFING_ROOM_BOOKMARK);
 
-	if ( gGameExternalOptions.fCampaignHistoryWebSite && !is_networked )
+	if ( gGameExternalOptions.fCampaignHistoryWebSite )
 		SetBookMark(CAMPAIGNHISTORY_BOOKMARK);
 	
 	LoadLoadPending( );
@@ -2075,12 +2066,7 @@ UINT32 LaptopScreenHandle()
 	//created in LaptopScreenInit()
 
 	// Correct the minor cosmetic bug (laptop zooming start not correct)
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sXOffset = -2;
-		sYOffset = -2;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sYOffset = -1;
 	}
@@ -2778,12 +2764,7 @@ BOOLEAN LeaveLapTopScreen( void )
 	INT16 sXOffset = 0;
 
 	// Correct the minor cosmetic bug (laptop zooming start not correct)
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sXOffset = -2;
-		sYOffset = -2;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sYOffset = -1;
 	}

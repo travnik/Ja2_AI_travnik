@@ -1,11 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "AI All.h"
-	#include "DisplayCover.h"
-	#include "Interface.h"
-	#include "opplist.h"
-	#include "_Ja25Englishtext.h"
-	//#include "Ja25 Strategic Ai.h"
-#else
 #include "builddefines.h"
 #include "Types.h"
 #include "Isometric Utils.h"
@@ -36,7 +28,8 @@
 #include "ai.h"
 // sevenfm
 #include "english.h"
-#endif
+
+#include "NCTH.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -508,7 +501,7 @@ void CalculateCover()
 
 	if( gubDrawMode == COVER_DRAW_OFF ||
 		gusSelectedSoldier == NOBODY ||
-		gTacticalStatus.ubCurrentTeam != gbPlayerNum)
+		gTacticalStatus.ubCurrentTeam != OUR_TEAM)
 	{
 		return;
 	}
@@ -576,8 +569,8 @@ void CalculateCover()
 					{
 						// OK, loop through all guys who are 'multi-selected' and
 						INT32	cnt;
-						cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-						for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+						cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+						for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 						{
 							if ( pSoldier->bActive && pSoldier->bInSector )
 							{
@@ -673,7 +666,7 @@ void CalculateCoverFromSoldier( SOLDIERTYPE* pFromSoldier, const INT32& sTargetG
 	bMyRealLevel = pFromSoldier->pathing.bLevel;
 
 	// sevenfm: move soldier to mouse spot
-	if (pFromSoldier->bTeam == gbPlayerNum &&
+	if (pFromSoldier->bTeam == OUR_TEAM &&
 		gubDrawMode == COVER_DRAW_MERC_VIEW &&
 		!TileIsOutOfBounds(usGridNo) &&
 		_KeyDown(SHIFT) &&
@@ -688,7 +681,7 @@ void CalculateCoverFromSoldier( SOLDIERTYPE* pFromSoldier, const INT32& sTargetG
 
 	if(!fMoveSoldier && 
 		gCurrentUIMode == LOOKCURSOR_MODE &&
-		pFromSoldier->bTeam == gbPlayerNum &&
+		pFromSoldier->bTeam == OUR_TEAM &&
 		(WeaponReady(pFromSoldier) || pFromSoldier->SpottingBonus() > 0) &&
 		!TileIsOutOfBounds(usGridNo) &&
 		//AIDirection(pFromSoldier->sGridNo, usGridNo) == pFromSoldier->ubDirection &&
@@ -737,8 +730,6 @@ void CalculateCoverFromSoldier( SOLDIERTYPE* pFromSoldier, const INT32& sTargetG
 		pFromSoldier->pathing.bLevel = bMyRealLevel;
 	}
 }
-
-extern BOOLEAN gfLogCTH;
 
 void DisplayRangeToTarget( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo )
 {
@@ -1587,7 +1578,8 @@ void SetGridNoForTraitDisplay( INT32 sGridNo )
 
 void DisplayTraitRange( const BOOLEAN& forceUpdate )
 {
-	if ( gGameExternalOptions.ubCoverDisplayUpdateWait == -1 )
+	// sevenfm_AI: cast -1 to UINT16 (matching DisplayCover/DisplayMines) so wait == -1 check is reachable
+	if ( gGameExternalOptions.ubCoverDisplayUpdateWait == (UINT16)-1 )
 	{
 		return;
 	}

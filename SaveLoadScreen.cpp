@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-#else
 	#include	"Types.h"
 	#include	"SaveLoadScreen.h"
 	#include	"Video.h"
@@ -36,9 +33,7 @@
 	#include	"Multi Language Graphic Utils.h"
 	#include	"Campaign Types.h"
 	#include	"PostalService.h"
-#endif
 
-#include "connect.h"
 
 #include "FileMan.h"
 #include <vfs/Core/vfs.h>
@@ -1356,7 +1351,6 @@ BOOLEAN InitSaveGameArray()
 				gbSaveGameArray[VAL_SLOT_START + cnt] = TRUE;
 
 				// anv: read last modified date property of save file
-#ifdef USE_VFS
 				// get full path to save file
 				vfs::Path vfsPath;
 				vfs::COpenReadFile rfile(zSaveGameName);
@@ -1375,7 +1369,6 @@ BOOLEAN InitSaveGameArray()
 				// close
 				CloseHandle( hFile );
 				rfile->close();
-#endif
 			}
 		}
 		else
@@ -1611,22 +1604,25 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 			swprintf( zDifString, L"%s %s", gzGIOScreenText[ GIO_EASY_TEXT + SaveGameHeader.sInitialGameOptions.ubDifficultyLevel - 1 ], zSaveLoadText[ SLG_DIFF ] );
 
 			//make a string containing the extended options
-			swprintf( zMouseHelpTextString, L"%s   %d   %d   %22ls %22ls %22ld", zDifString,
+			// sevenfm_AI: include saved build revision (zGameVersionNumber) in CTRL info line
+			CHAR8		zSaveBuild[ GAME_VERSION_LENGTH ];
+			strncpy( zSaveBuild, SaveGameHeader.zGameVersionNumber, GAME_VERSION_LENGTH - 1 );
+			zSaveBuild[ GAME_VERSION_LENGTH - 1 ] = '\0';
+
+			swprintf( zMouseHelpTextString, L"%s   %d   %d   %16ls %16ls v%ld  %S", zDifString,
 				SaveGameHeader.sInitialGameOptions.ubBobbyRayQuality, 
 				SaveGameHeader.sInitialGameOptions.ubBobbyRayQuantity, 
 				SaveGameHeader.sInitialGameOptions.fGunNut ? zSaveLoadText[ SLG_ADDITIONAL_GUNS ] : zSaveLoadText[ SLG_NORMAL_GUNS ],
 				SaveGameHeader.sInitialGameOptions.ubGameStyle == STYLE_SCIFI ? zSaveLoadText[ SLG_SCIFI ] : (SaveGameHeader.sInitialGameOptions.ubGameStyle == STYLE_PLATINUM ? zSaveLoadText[ SLG_PLATINUM ]: zSaveLoadText[ SLG_REALISTIC ]),
-				SaveGameHeader.uiSavedGameVersion );
+				SaveGameHeader.uiSavedGameVersion,
+				zSaveBuild );
 
 			//The date
 			DrawTextToScreen( zMouseHelpTextString, (UINT16)(usPosX+SLG_DATE_OFFSET_X), (UINT16)(usPosY+SLG_DATE_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);		}
 		else
 		{
 			//Create the string for the Data
-			if(is_networked)
-				swprintf( zDateString, L"%s %d / %d", pMessageStrings[ MSG_CLIENT ], SaveGameHeader.uiDay, SaveGameHeader.ubHour );
-			else
-				swprintf( zDateString, L"%s %d, %02d:%02d", pMessageStrings[ MSG_DAY ], SaveGameHeader.uiDay, SaveGameHeader.ubHour, SaveGameHeader.ubMin );
+			swprintf( zDateString, L"%s %d, %02d:%02d", pMessageStrings[ MSG_DAY ], SaveGameHeader.uiDay, SaveGameHeader.ubHour, SaveGameHeader.ubMin );
 
 			//Create the string for the current location
 			if( SaveGameHeader.sSectorX == -1 && SaveGameHeader.sSectorY == -1 || SaveGameHeader.bSectorZ < 0 )
@@ -1648,33 +1644,16 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 			//
 			// Number of mercs on the team
 			//
-			if(!is_networked)
+			//if only 1 merc is on the team
+			if( SaveGameHeader.ubNumOfMercsOnPlayersTeam == 1 )
 			{
-				//if only 1 merc is on the team
-				if( SaveGameHeader.ubNumOfMercsOnPlayersTeam == 1 )
-				{
-					//use "merc"
-					swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, MercAccountText[ MERC_ACCOUNT_MERC ] );
-				}
-				else
-				{
-					//use "mercs"
-					swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, pMessageStrings[ MSG_MERCS ] );
-				}
+				//use "merc"
+				swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, MercAccountText[ MERC_ACCOUNT_MERC ] );
 			}
 			else
 			{
-				//if only 1 merc is on the team
-				if( SaveGameHeader.ubMin == 1 )
-				{
-					//use "merc"
-					swprintf( zNumMercsString, L"%d / %d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam,SaveGameHeader.ubMin, MercAccountText[ MERC_ACCOUNT_MERC ] );
-				}
-				else
-				{
-					//use "mercs"
-					swprintf( zNumMercsString, L"%d / %d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam,SaveGameHeader.ubMin, pMessageStrings[ MSG_MERCS ] );
-				}
+				//use "mercs"
+				swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, pMessageStrings[ MSG_MERCS ] );
 			}
 
 			//Get the current balance
@@ -1699,8 +1678,7 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 			DrawTextToScreen( zNumMercsString, (UINT16)(usPosX+SLG_NUM_MERCS_OFFSET_X), (UINT16)(usPosY+SLG_NUM_MERCS_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);
 
 			//The balance
-			if(!is_networked)
-				DrawTextToScreen( zBalanceString, (UINT16)(usPosX+SLG_BALANCE_OFFSET_X), (UINT16)(usPosY+SLG_BALANCE_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);
+			DrawTextToScreen( zBalanceString, (UINT16)(usPosX+SLG_BALANCE_OFFSET_X), (UINT16)(usPosY+SLG_BALANCE_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);
 
 			if( gbSaveGameArray[ VAL_SLOT_START + bEntryID ] || ( gfSaveGame && !gfUserInTextInputMode && ( gbSelectedSaveLocation == bEntryID ) ) )
 			{
@@ -2508,19 +2486,12 @@ void DoneFadeOutForSaveLoadScreen( void )
 		}
 		else
 		{
-			//CHRISL: New fail message if we failed because of screen res
-			if(UsingNewInventorySystem() == true && iResolution >= _640x480 && iResolution < _800x600)
-			{
-				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_INV_RES_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
-				NextLoopCheckForEnoughFreeHardDriveSpace();
-			}
-			else if(UsingNewInventorySystem() == true && IsNIVModeValid(false) == FALSE)
+			if(IsNIVModeValid(false) == FALSE)
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_INV_CUSTUM_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
 				NextLoopCheckForEnoughFreeHardDriveSpace();
 			}
-			else if ((gGameOptions.ubSquadSize == 8 && iResolution < _800x600) || 
-				(gGameOptions.ubSquadSize == 10 && iResolution < _1024x768))
+			else if (gGameOptions.ubSquadSize == 10 && iResolution < _1024x768)
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_SQUAD_SIZE_RES_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
 				NextLoopCheckForEnoughFreeHardDriveSpace();

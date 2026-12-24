@@ -38,6 +38,12 @@ lib
 build/
 bin/
 
+# Keep VFS Visual Studio project files under ext/VFS/build/ tracked
+!ext/VFS/build/
+ext/VFS/build/*
+!ext/VFS/build/*.vcxproj
+!ext/VFS/build/*.vcxproj.filters
+
 # Временные файлы компиляции MSVC в корне
 *.obj
 *.pdb
@@ -77,9 +83,19 @@ bin/
 /Python
 /.idea
 /.opencode/instructions
+/.opencode/skills
 /opencode.jsonc
 /sourcecraft_history.md
 
 # Python bytecode
 __pycache__/
 *.pyc
+
+# ==========================================
+# VS2026 (локальный параллельный набор проектов, НЕ коммитится)
+# ==========================================
+*_VS2026.vcxproj
+*_VS2026.vcxproj.filters
+ja2_VS2026.sln
+ja2_LinkerVS2026.props
+build_vs2026.cmd
