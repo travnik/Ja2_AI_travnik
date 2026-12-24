@@ -29,7 +29,8 @@
 	#include "MessageBoxScreen.h"
 	#include "Quests.h"
 	#include "Creature Spreading.h"
-	#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
+#include "GameSettings.h"
+#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 
 
 #ifdef JA2UB
