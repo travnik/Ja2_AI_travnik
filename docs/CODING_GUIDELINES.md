@@ -6,33 +6,46 @@ This document defines the architectural, C++ dialect, and safety standards for d
 
 ---
 
-## 1. Core Architectural Principle: Proportional Isolation
+## 1. Core Architectural Principle: Proportional Isolation (4-Tier Rule)
 
-Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly instructed. Choose the structure that matches the scope and complexity of the change instead of creating extra files and wrapper classes for minor edits:
+Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly instructed. Choose the **simplest** tier below that fits the scope and lifetime of the change—do **not** create extra `.h`/`.cpp` files or all-`static` wrapper classes for minor changes:
 
-### A. Small Localized Changes & Bugfixes (Inline in Legacy Files)
-When a change is localized, self-contained, and does not require new data structures, internal/persistent state, or cross-file coordination:
-1. **Inline Legacy Edits:** Up to **~20–30 lines** of new code may be added directly inside an existing legacy function when keeping it inline is clearer than extracting a separate function or class.
-2. **File-Local `static` Helpers:** When a small helper is reused in multiple places *within a single legacy `.cpp` file*, define a file-local `static` helper function in that `.cpp` file rather than creating a single-method wrapper class and additional `.h`/`.cpp` files.
-3. **Strict Boundaries:** Match the surrounding C/C++03 style, avoid touching or reformatting unrelated surrounding lines, and document every edit inline (Section 4).
+### Tier 1 — Inline Edit in an Existing Legacy Function
+- **When to use:** Bugfixes, condition/threshold tweaks, or localized logic (**up to ~20–30 lines**) used in **one place** that need no new data structures, persistent state, C++14/STL, or cross-file hooks.
+- **Rules:** Match the surrounding C/C++03 style, do not reformat unrelated surrounding lines, and mark behavioral edits inline (Section 4).
 
-### B. New Features & Complex Logic (Isolate & Inject)
-Whenever a change introduces complex logic (>~20–30 lines), new data structures, persistent/session state, save/load lifecycle hooks, configuration/XML/Lua integration, hooks across multiple files/subsystems, or benefits from ISO C++14 / STL containers:
-1. **Dedicated Files for New Features:** Create separate `.h` and `.cpp` files for the feature.
-2. **Class Encapsulation:** Encapsulate new data structures, evaluation logic, and state machines inside a dedicated C++ class.
-3. **Minimal Legacy Hooks:** Modify existing legacy `.cpp`/`.h` files only to inject clean hook calls into the new class. Never embed complex new feature logic directly inside large legacy procedural functions.
+### Tier 2 — File-Local `static` Helper (or Existing Domain File)
+- **When to use:**
+  - A small helper (**~15–80 lines**) reused in 2+ places *within a single legacy `.cpp` file* → define it as a file-local `static` function in that `.cpp` file (C++03 style).
+  - A small addition that naturally belongs to an **existing focused domain file** (e.g., `SoldierUtils.cpp`, `TacticalActionHandlers.cpp`, `DecideActionUtils.cpp`) → add it there rather than creating a brand-new `.h`/`.cpp` pair and editing project files.
 
-### C. Global Symbol Discipline
-- **No New Externally Visible Globals:** Do **not** introduce new global variables or externally visible (non-`static`) free global functions. Keep helpers `private` within your class, inside an anonymous `namespace` in a new `.cpp` file, or `static` (internal linkage) within a single legacy `.cpp` file.
+### Tier 3 — Separate `.h` / `.cpp` with a Named `namespace` (Preferred for Stateless / Module-Level Features)
+- **When to use:** A standalone new feature or cross-subsystem module (**~80+ lines**, hooked from multiple subsystems, or needing XML/Lua/INI/ISO C++14) whose public API is a **cohesive group of functions** with no per-instance object state.
+- **How to structure:**
+  - Expose only the minimal public API inside `namespace FeatureName { ... }` in the `.h` file.
+  - Keep all internal helpers and module-private state inside an **anonymous `namespace { ... }`** in the `.cpp` file so private implementation details never pollute the public header or force caller rebuilds.
+  - **Do NOT write all-`static` "fake classes"** (classes where every method is `static` and no instance is ever constructed)—use a `namespace` instead.
+
+### Tier 4 — Separate `.h` / `.cpp` with a Real C++ `class`
+- **When to use:** Only when the feature genuinely needs **instantiated objects**, specifically at least one of:
+  1. **Multiple live instances** (e.g., per-soldier AI plan, popup menu widget, container record).
+  2. **Scoped execution context** where 4+ phase methods share many computed variables (e.g., stack-allocated `LegacyDecideRed`/`LegacyDecideBlack` holding `m_*` state to avoid 10-parameter helper chains).
+  3. **RAII ownership / lifecycle management** (constructor acquires/initializes, destructor cleans up).
+  4. **Polymorphism / inheritance** (`virtual` interface or base/derived hierarchy).
+- **Minimal Legacy Hooks (Tiers 3 & 4):** Modify existing legacy `.cpp`/`.h` files only to inject clean hook calls into the new namespace or class. Never embed complex new feature logic directly inside large legacy procedural functions.
+
+### File Sprawl & Global Symbol Discipline
+- **Avoid Micro-File Sprawl:** Start a new feature folder (e.g., `Feature/Foo/`) with **one** `Foo.h` + `Foo.cpp` (or two if separating a substantial XML/Lua parser from runtime logic). Only split into additional `.cpp` files when a file grows past ~600–800 lines or separates genuinely independent responsibilities.
+- **No New Global-Scope Symbols:** Do **not** introduce new global variables or externally visible free functions in the global namespace. Place new cross-file functions inside a named `namespace` or `class`, private module helpers/state inside an anonymous `namespace` in a new `.cpp`, or `static` (internal linkage) within a single legacy `.cpp` file.
 
 ---
 
 ## 2. Dual-Dialect C++ Rules (MSVC v143 / VS2022)
 
 ### A. New Feature Files (`.h` / `.cpp`) — ISO C++14
-- **Target Standard:** ISO C++14 (MSVC `v143` default).
-- **Forbidden (No C++17/20):** Do not use `std::optional`, `std::string_view`, `std::clamp`, structured bindings (`auto [a, b]`), `if constexpr`, or `std::filesystem`.
-- **Encouraged for Readability & Safety:** `nullptr`, `auto` (when the type is obvious), range-based `for`, simple lambdas (e.g., for `std::sort` or `std::find_if`), `std::vector`, `std::array`, `std::unique_ptr`, `enum class`, and small plain `struct`s.
+- **Target Standard:** Full ISO C++14 (MSVC `v143` default, also compatible with `v141_xp`; legacy VS2013/`v120` workarounds are no longer required).
+- **Forbidden (No C++17/20):** Do not use `std::optional`, `std::string_view`, `std::clamp`, structured bindings (`auto [a, b]`), `if constexpr`, single-argument `static_assert(cond)`, or `std::filesystem`.
+- **Encouraged for Readability & Safety:** `nullptr`, `auto` (when the type is obvious), `constexpr`, `noexcept`, range-based `for`, simple/generic lambdas (e.g., for `std::sort` or `std::find_if`), `std::snprintf`, `std::vector`, `std::array`, `std::unique_ptr`, `std::make_unique`, `enum class`, and small plain `struct`s.
 - **Public Header Hygiene:** Keep the public interface of new `.h` files clean, minimal, and free of heavy STL template bloat so legacy files including them remain fast to compile and easy to read.
 
 ### B. Existing Legacy Files — Strict ISO C++03 Style
@@ -61,9 +74,9 @@ This codebase relies heavily on preprocessor macros, shared global arrays, and s
 
 ---
 
-## 4. Mandatory Documentation of Legacy Edits
+## 4. Documentation of Legacy Edits & AI Commits
 
-Every single modification made to an existing legacy file **must** be documented inline with a comment identifying the author/feature and purpose:
+Behavioral/logic changes, bugfixes, and feature hooks made inside existing legacy files **must** be documented inline with a comment identifying the author/feature and purpose:
 
 ```cpp
 // author: description of change
@@ -79,17 +92,22 @@ if ( CNewFeature::Evaluate( pEntity ) )
 // author: end
 ```
 
-*(Replace `author` with your contributor handle or feature tag so all legacy edits can be located via a single text search.)*
+*(Replace `author` with your contributor handle or feature tag so behavioral legacy edits can be located via a single text search.)*
+
+**Do NOT add inline comments for purely mechanical edits:**
+- Pure deletions or dead-code removal (`#if 0`, unused `extern`s, dead helpers) — never leave tombstone comments explaining what was removed; git history tracks deletions.
+- Mechanical `#include` additions/removals or moving existing `extern`/function declarations into their owning headers.
+
+**AI-Authored & AI-Assisted Commits:**
+- Whenever an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append a clear AI attribution tag to the **first line (subject)** of the commit message—for example `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI)` / `(co-authored with Claude)`—so AI-authored work from any tool or contributor is immediately identifiable in `git log`.
 
 ---
 
 ## 5. Project & Build File Rules
 
 - **Maintained Visual Studio Projects:**
-  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the main active working project.
-  - **`*_VS2013.vcxproj` / `.vcxproj.filters`** is kept in sync for legacy Windows XP compilation compatibility.
-  - When adding new `.h` / `.cpp` files, register them in both **VS2022** and **VS2013** project/filter files.
-  - Older project versions (such as **VS2005** and **VS2010**) are **not maintained**—do not update them.
+  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the sole maintained Visual Studio project set.
+  - When adding new `.h` / `.cpp` files, register them in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files.
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
 
@@ -100,3 +118,15 @@ if ( CNewFeature::Evaluate( pEntity ) )
 - **New `Feature/` Files:** Save new `.h` / `.cpp` files as **UTF-8 without BOM** (enforced automatically by `.editorconfig`). Prefer ASCII/English comments; if a file ever needs non-ASCII wide string literals (`L"..."`), it **must** use **UTF-8 with BOM** because project files do not pass `/utf-8` to MSVC.
 - **Existing Legacy Files:** Preserve the file's existing encoding and BOM state—never add a UTF-8 BOM to a BOM-less legacy file, and never mix encodings within one file. Write all edits and `// author:` comments in legacy files using plain ASCII.
 - **Localization Files (`Utils/_*Text.cpp`, `Laptop/email.cpp`):** **Never strip the UTF-8 BOM** from files containing non-ASCII `L"..."` wide string literals; MSVC requires the BOM (without `/utf-8`) to compile localized text correctly.
+
+---
+
+## 7. Savegame Format Rules (Forward Compatibility)
+
+The savegame is a sequential binary stream. New data is added through an optional **section tail** (`SaveSections`, `Feature/SaveSections/`) appended at the very end of the file, after the frozen legacy stream. The save version (`SAVE_GAME_VERSION`) is **not** bumped for section-backed data.
+
+1. **Prefer `SaveSections` for new global / campaign / squad / profile data.** A new feature registers one entry in the `SaveSections` registry with a unique id (never reused) and write/read/reset handlers. Unknown sections are skipped by the reader; missing sections leave the feature at its default.
+2. **Never insert blocks into the middle of the legacy stream or reorder existing blocks** — this breaks the frozen prefix and old-executable loading.
+3. **Bump `SAVE_GAME_VERSION` only when the base structures or sector temp-files genuinely change** (`SOLDIERTYPE`, `MERCPROFILESTRUCT`, `OBJECTTYPE`, `TacticalStatusType`, `STRUCT_AIData`, `STRUCT_Statistics`, `GAME_OPTIONS`, `SOLDIERCREATE_STRUCT`). For those cases keep using the existing version-gated read logic.
+4. **Some entities cannot be section-keyed** — `OBJECTTYPE` / `WORLDITEM` have no stable unique id, and enemies/civilians in unloaded sectors serialize as `SOLDIERCREATE_STRUCT` into `Maps\Temp\*.dat` (no `SaveGame()`/`LoadSavedGame()` call). Do not force such data into the tail; use the version-bump path instead.
+

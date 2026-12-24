@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "Language Defines.h"
-	#include "HelpScreen.h"
-	#include "GameSettings.h"
-#else
 	#include "sgp.h"
 	#include "jascreens.h"
 	#include "laptop.h"
@@ -60,13 +54,12 @@
 	#include "MilitiaSquads.h"
 	#include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 	#include "CampaignStats.h"						// added by Flugente
-#endif
 
 #include "Vehicles.h"
 #include "text.h"
-#include "connect.h"
 // travnik: ContainerLoot new-game lifecycle hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
+#include "Feature/SaveSections/SaveSections.h"
 #include "XML.h"
 #include "mercs.h"
 #include "aim.h"
@@ -80,11 +73,6 @@
 #include "Luaglobal.h"
 #include "SaveLoadScreen.h"
 
-#ifdef JA113DEMO
-#include "Merc Contract.h"
-#include "Soldier Add.h"
-#include "Map Screen Interface Bottom.h"
-#endif
 
 #include "PostalService.h"
 extern CPostalService gPostalService;
@@ -124,7 +112,6 @@ void InitNPCs( void )
 	// add the pilot at a random location!
 	pProfile = &(gMercProfiles[ SKYRIDER ]);
 
-	if (!is_networked)
 	{
 		switch( Random( 4 ) )
 		{
@@ -152,13 +139,6 @@ void InitNPCs( void )
 				AssertMsg(false, "Skyrider was not set up properly");
 		}
 	}
-	// WANNE - MP: Set Skyrider in a MP game hardcoded to 15/B
-	else
-	{
-		pProfile->sSectorX = 15;
-		pProfile->sSectorY = MAP_ROW_B;
-		pProfile->bSectorZ = 0;
-	}
 
 	#ifdef JA2TESTVERSION
 		ScreenMsg( MSG_FONT_RED, MSG_DEBUG, L"Skyrider in %c %d", 'A' + pProfile->sSectorY - 1, pProfile->sSectorX );
@@ -169,7 +149,6 @@ void InitNPCs( void )
 
 	// set up Madlab's secret lab (he'll be added when the meanwhile scene occurs)
 
-	if (!is_networked)
 	{
 		switch( Random( 4 ) )
 		{
@@ -188,17 +167,11 @@ void InitNPCs( void )
 				break;
 		}
 	}
-	// WANNE - MP: Set Madlab in a MP game hardcoded to 7/H
-	else
-	{
-		SectorInfo[ SECTOR( 7, MAP_ROW_H ) ].uiFlags |= SF_USE_ALTERNATE_MAP;
-	}
 
 	// add Micky in random location
 
 	pProfile = &(gMercProfiles[MICKY]);
 
-	if (!is_networked)
 	{
 		switch( Random( 5 ) )
 		{
@@ -228,13 +201,6 @@ void InitNPCs( void )
 				pProfile->bSectorZ = 0;
 				break;
 		}
-	}
-	// WANNE - MP: Set Micky in a MP game hardcoded to 9/G
-	else
-	{
-		pProfile->sSectorX = 9;
-		pProfile->sSectorY = MAP_ROW_G;
-		pProfile->bSectorZ = 0;
 	}
 
 	#ifdef JA2TESTVERSION
@@ -357,73 +323,6 @@ void InitBloodCatSectors()
 		SGP_THROW(L"At least one Bloodcat Lair must be defined in BloodcatPlacements.XML!");
 	}
 
-	/*
-		
-
-	INT32 i;
-	//Hard coded table of bloodcat populations.	We don't have
-	//access to the real population (if different) until we physically
-	//load the map.	If the real population is different, then an error
-	//will be reported.
-	for( i = 0; i < 255; i++ )
-	{
-		SectorInfo[ i ].bBloodCats = -1;
-	}
-	SectorInfo[ SEC_A15	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_B4	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_B16	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_C3	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_C8	].bBloodCatPlacements = 13;
-	SectorInfo[ SEC_C11	].bBloodCatPlacements = 7;
-	SectorInfo[ SEC_D4	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_D9	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_E11	].bBloodCatPlacements = 10;
-	SectorInfo[ SEC_E13	].bBloodCatPlacements = 14;
-	SectorInfo[ SEC_F3	].bBloodCatPlacements = 13;
-	SectorInfo[ SEC_F5	].bBloodCatPlacements = 7;
-	SectorInfo[ SEC_F7	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_F12	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_F14	].bBloodCatPlacements = 14;
-	SectorInfo[ SEC_F15	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_G6	].bBloodCatPlacements = 7;
-	SectorInfo[ SEC_G10	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_G12	].bBloodCatPlacements = 11;
-	SectorInfo[ SEC_H5	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_I4	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_I15	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_J6	].bBloodCatPlacements = 11;
-	SectorInfo[ SEC_K3	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_K6	].bBloodCatPlacements = 14;
-	SectorInfo[ SEC_K10	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_K14	].bBloodCatPlacements = 14;
-
-	switch( gGameOptions.ubDifficultyLevel )
-	{
-		case DIF_LEVEL_EASY: //50%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 14;
-			SectorInfo[ SEC_I16	].bBloodCats = 14;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 8;
-			SectorInfo[ SEC_N5	].bBloodCats = 8;
-			break;
-		case DIF_LEVEL_MEDIUM: //75%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 19;
-			SectorInfo[ SEC_I16	].bBloodCats = 19;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 10;
-			SectorInfo[ SEC_N5	].bBloodCats = 10;
-			break;
-		case DIF_LEVEL_HARD: //100%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 26;
-			SectorInfo[ SEC_I16	].bBloodCats = 26;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 12;
-			SectorInfo[ SEC_N5	].bBloodCats = 12;
-			break;
-		case DIF_LEVEL_INSANE: //150%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 39;
-			SectorInfo[ SEC_I16	].bBloodCats = 39;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 18;
-			SectorInfo[ SEC_N5	].bBloodCats = 18;
-			break;
-	}*/
 }
 
 
@@ -541,6 +440,9 @@ BOOLEAN InitNewGame( BOOLEAN fReset )
 	// travnik: generated container locks belong to the current campaign only.
 	ContainerLoot::Reset();
 
+	// travnik: section-backed features must not leak state across campaigns either.
+	SaveSections::ResetAll();
+
 	if( fReset )
 	{
 		gubScreenCount = 0;
@@ -583,18 +485,9 @@ fFirstTimeInMapScreen = TRUE;
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"InitNewGame: set initial inventory coords");
 	if( gubScreenCount == 0 )
 	{
-		if((UsingNewInventorySystem() == true))
-		{
-			InitNewInventorySystem();
-			InitializeSMPanelCoordsNew();
-			InitializeInvPanelCoordsNew();
-		}
-		else
-		{
-			InitOldInventorySystem();
-			InitializeSMPanelCoordsOld();
-			InitializeInvPanelCoordsOld();
-		}
+		InitNewInventorySystem();
+		InitializeSMPanelCoordsNew();
+		InitializeInvPanelCoordsNew();
 	}
 
 	if(gGameExternalOptions.fEnableInventoryPoolQ)//dnl ch51 081009
@@ -628,8 +521,7 @@ fFirstTimeInMapScreen = TRUE;
 	ClearTacticalMessageQueue( );
 
 	// clear mapscreen messages
-	if(!is_networked)
-		FreeGlobalMessageList(); //hayden
+	FreeGlobalMessageList();
 
 	// Do not hide any person names
 	if ( gGameExternalOptions.fIndividualHiddenPersonNames == FALSE )
@@ -658,17 +550,6 @@ fFirstTimeInMapScreen = TRUE;
 			gCamoFace[i].gSnowCamoface = FALSE;
 		}
 		
-		if ( !gGameOptions.fNewTraitSystem ) // SANDRO - only with old traits, we get the camo instantly
-		{
-			for(int uiLoop=0; uiLoop < NUM_PROFILES; uiLoop++)
-			{
-				if ( ProfileHasSkillTrait( uiLoop, CAMOUFLAGED_OT ) > 0 )
-				{
-					gCamoFace[uiLoop].gCamoface = TRUE;
-				}									
-			}
-		}
-
 		// sevenfm: set camo face for <wood_camo> background
 		for (int uiLoop = 0; uiLoop < NUM_PROFILES; uiLoop++)
 		{
@@ -802,37 +683,9 @@ fFirstTimeInMapScreen = TRUE;
 		gsMercArriveSectorX = gGameExternalOptions.ubDefaultArrivalSectorX;
 		gsMercArriveSectorY = gGameExternalOptions.ubDefaultArrivalSectorY;
 
-		if(is_networked)
 		{
-			SetLaptopExitScreen( MAP_SCREEN ); //hayden
-			SetPendingNewScreen( MAP_SCREEN );						
-		}
-		else
-		{
-			#ifdef JA113DEMO
-			
-			//QuickSetupOfMercProfileItems( 0,4 ); //Vicki
-			//QuickGameMemberHireMerc( 4 );
-			
-			//QuickSetupOfMercProfileItems( 0,7 ); // Ivan
-			//QuickGameMemberHireMerc( 7 );
-			
-			//QuickSetupOfMercProfileItems( 0,10 ); // Shadow
-			//QuickGameMemberHireMerc( 10 );
-			
-			//QuickSetupOfMercProfileItems( 0,33 ); // 
-			//QuickGameMemberHireMerc( 33 );
-			
-			//QuickSetupOfMercProfileItems( 0,42 ); // 
-			//QuickGameMemberHireMerc( 42 );
-			
-			SetLaptopExitScreen( MAP_SCREEN );
-			SetPendingNewScreen( MAP_SCREEN );
-			
-			#else
 			SetLaptopExitScreen( INIT_SCREEN );
 			SetPendingNewScreen(LAPTOP_SCREEN);
-			#endif
 		}
 		
 		gubScreenCount = 1;
@@ -856,9 +709,6 @@ fFirstTimeInMapScreen = TRUE;
 		//Set the fact the game is in progress
 		gTacticalStatus.fHasAGameBeenStarted = TRUE;
 			
-	#ifdef JA113DEMO
-	RequestTriggerExitFromMapscreen( MAP_EXIT_TO_TACTICAL );
-	#endif	
 
 		return( TRUE );
 	}
@@ -883,9 +733,9 @@ BOOLEAN AnyMercsHired( )
 	INT16				bLastTeamID;
 
 	// Find first guy availible in team
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// look for all mercs on the same team,
 	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pTeamSoldier++)
@@ -961,10 +811,7 @@ void QuickSetupOfMercProfileItems( UINT32 uiCount, UINT8 ubProfileIndex )
 		gMercProfiles[ ubProfileIndex ].bInvStatus[ BIGPOCK1POS ] = 100;
 		gMercProfiles[ ubProfileIndex ].bInvNumber[ BIGPOCK1POS ] = 1;
 
-		if (gGameOptions.fNewTraitSystem) // SANDRO - traits
-			gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIAL_ARTS_NT;
-		else
-			gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIALARTS_OT;
+		gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIAL_ARTS_NT;
 
 		gMercProfiles[ ubProfileIndex ].inv[ SMALLPOCK3POS ] = KEY_2;
 		gMercProfiles[ ubProfileIndex ].bInvStatus[ SMALLPOCK3POS ] = 100;
@@ -1069,9 +916,6 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 {
 	MERC_HIRE_STRUCT HireMercStruct;
 	
-	#ifdef JA113DEMO
-	INT16		sSoldierID=0;
-	#endif
 
 	memset(&HireMercStruct, 0, sizeof(MERC_HIRE_STRUCT));
 
@@ -1084,11 +928,7 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 	HireMercStruct.fCopyProfileItemsOver =	TRUE;
 	HireMercStruct.ubInsertionCode				= INSERTION_CODE_CHOPPER;
 
-	#ifdef JA113DEMO
-	HireMercStruct.iTotalContractLength = 61;
-	#else
 	HireMercStruct.iTotalContractLength = 7;
-	#endif
 
 	//specify when the merc should arrive
 	HireMercStruct.uiTimeTillMercArrives = 0;
@@ -1099,12 +939,6 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 		return(FALSE);
 	}
 	
-	#ifdef JA113DEMO
-	sSoldierID = GetSoldierIDFromMercID( ubCurrentSoldier );
-	if( sSoldierID == -1 )
-		return( FALSE );
-	Menptr[ sSoldierID ].bTypeOfLastContract = CONTRACT_EXTEND_1_WEEK;
-	#endif
 	
 
 	//add an entry in the finacial page for the hiring of the merc
@@ -1149,17 +983,6 @@ void ReStartingGame()
 			gCamoFace[i].gSnowCamoface = FALSE;
 		}
 		
-		if (!gGameOptions.fNewTraitSystem) // SANDRO - only with old traits, we get the camo instantly
-		{
-			for (int uiLoop = 0; uiLoop< NUM_PROFILES; uiLoop++)
-			{
-				if (ProfileHasSkillTrait(uiLoop, CAMOUFLAGED_OT) > 0)
-				{
-					gCamoFace[uiLoop].gCamoface = TRUE;
-				}
-			}
-		}
-
 		// sevenfm: set camo face for <wood_camo> background
 		for (int uiLoop = 0; uiLoop < NUM_PROFILES; uiLoop++)
 		{
@@ -1264,10 +1087,6 @@ void ReStartingGame()
 	// Reset timer callbacks
 	gpCustomizableTimerCallback = NULL;
 
-	// WANNE - MP: Set cheat level to 0 for mp
-	if (!is_networked)
-		gubCheatLevel = STARTING_CHEAT_LEVEL;
-	else
-		gubCheatLevel = 0;
+	gubCheatLevel = STARTING_CHEAT_LEVEL;
 
 }

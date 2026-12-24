@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "Types.h"
 	#include "SaveLoadMap.h"
 	#include "OverHead.h"
@@ -18,7 +15,6 @@
 	#include "Message.h"
 	#include "GameSettings.h"
 	#include "Smell.h"
-#endif
 
 // travnik: дополнительные типы тайлов для фортификаций
 #include "Feature/FortificationTiles/FortificationTiles.h"
@@ -26,6 +22,9 @@
 #include <vfs/Core/vfs.h>
 //SB: make size of gpRevealedMap dependable from variable tactical map dimensions
 #define			NUM_REVEALED_BYTES			(WORLD_MAX/8)
+
+// Gemini: compile-time map temp file (m_*.dat) ABI guard
+static_assert( sizeof( MODIFY_MAP ) == 12, "MODIFY_MAP ABI changed - breaks m_*.dat map temp files and older binaries" );
 
 extern BOOLEAN gfLoadingExitGrids;
 
@@ -636,12 +635,8 @@ BOOLEAN LoadAllMapChangesFromMapTempFileAndApplyThem( )
 	{
 		ReSetSectorFlag( gWorldSectorX, gWorldSectorY, gbWorldSectorZ, SF_MAP_MODIFICATIONS_TEMP_FILE_EXISTS );
 	}
-#ifndef USE_VFS
-	FileClose( hFile );
-#else
 	// FileClose( hFile );
 	// file already deleted. can't close it anymore (handle is invalid)
-#endif
 
 	//Free the memory used for the temp array
 	MemFree( pTempArrayOfMaps );

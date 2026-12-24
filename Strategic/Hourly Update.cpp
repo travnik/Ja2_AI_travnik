@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Assignments.h"
 	#include "Strategic Town Loyalty.h"
 	#include "Strategic Merc Handler.h"
@@ -22,13 +19,11 @@
 	#include "SkillCheck.h"			// added by Flugente
 	#include "Drugs And Alcohol.h"	
 	#include "boxing.h"
-#endif
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"
 #include "SaveLoadGame.h"
 #include "GameSettings.h"
-#include "connect.h"
 #include "Options Screen.h"
 #include "SaveLoadScreen.h"
 #include "Text.h"
@@ -81,8 +76,6 @@ void HandleHourlyUpdate()
 CHAR16	zString[128]; 
 	//if the game hasnt even started yet ( we havent arrived in the sector ) dont process this
 	if ( DidGameJustStart() )
-		return;
-	if(is_networked)
 		return;
 
 	// hourly update of town loyalty
@@ -257,7 +250,7 @@ void UpdateRegenCounters( void )
 {
 	UINT8	ubID;
 
-	for ( ubID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubID++ )
+	for ( ubID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubID++ )
 	{
 		if ( MercPtrs[ ubID ]->bRegenBoostersUsedToday > 0 )
 		{
@@ -492,15 +485,8 @@ void HourlyLarryUpdate()
 										// 50-100% base chance
 										bPreventChance = 50 + ( EffectiveLeadership( pOtherSoldier ) / 2 + EffectiveExpLevel( pOtherSoldier, FALSE ) * 5 ) / 2;
 
-										if (gGameOptions.fNewTraitSystem)
-										{
-											//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
-											bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
-										}
-										else
-										{
-											bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
-										}
+										//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
+										bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
 									}									
 
 									// apply min/max limits
@@ -681,15 +667,8 @@ void HourlyStealUpdate()
 								{
 									// sevenfm: base chance is 50-100%
 									bPreventChance = 50 + ( EffectiveLeadership( pOtherSoldier ) / 2 + EffectiveExpLevel( pOtherSoldier, FALSE ) * 5 ) / 2;
-									if (gGameOptions.fNewTraitSystem)
-									{
-										//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
-										bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
-									}
-									else
-									{
-										bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
-									}
+									//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
+									bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
 								}
 
 								bPreventChance = max(0, bPreventChance);

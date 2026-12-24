@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include "math.h"
 	#include <stdio.h>
@@ -45,7 +42,6 @@
 	// sevenfm
 	#include "Points.h"
 	#include "Game Clock.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -229,7 +225,8 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 	{
 		if ( ( iFaceFileID < 100 ) && ( gProfilesIMP[ usMercProfileID ].ProfilId == usMercProfileID ) )
 		{
-			sprintf(fileName, "IMPFACES\\b%02", iFaceFileID);
+			// Gemini: fix incomplete format specifier (%02 -> %02d) surfaced by -Wformat
+			sprintf(fileName, "IMPFACES\\b%02d", iFaceFileID);
 		} 
 		else if ( ( iFaceFileID > 99 ) && ( gProfilesIMP[ usMercProfileID ].ProfilId == usMercProfileID ) )
 		{			
@@ -273,38 +270,18 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 	else if ( usMercProfileID == TEX_UB )
 	{
 		// SANDRO - old/new traits check (I am not sure if this is used at all)
-		if ( gGameOptions.fNewTraitSystem )
+		if ( ProfileHasSkillTrait( TEX_UB, RANGER_NT ) > 0 )
 		{
-			if ( ProfileHasSkillTrait( TEX_UB, RANGER_NT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B%dc", TEX_UB);
-			}
-		}
-		else
-		{
-			if ( ProfileHasSkillTrait( TEX_UB, CAMOUFLAGED_OT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B%dc", TEX_UB);
-			}
+			sprintf(fileName, "FACES\\B%dc", TEX_UB);
 		}
 	}
 #else
 	else if ( usMercProfileID == TEX )
 	{
 		// SANDRO - old/new traits check (I am not sure if this is used at all)
-		if ( gGameOptions.fNewTraitSystem )
+		if ( ProfileHasSkillTrait( TEX, RANGER_NT ) > 0 )
 		{
-			if ( ProfileHasSkillTrait( TEX, RANGER_NT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B167c");
-			}
-		}
-		else
-		{
-			if ( ProfileHasSkillTrait( TEX, CAMOUFLAGED_OT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B167c");
-			}
+			sprintf(fileName, "FACES\\B167c");
 		}
 		}
 #endif
@@ -638,25 +615,12 @@ void GetFaceRelativeCoordinates( FACETYPE *pFace, UINT16 *pusEyesX, UINT16 *pusE
 	
 #ifdef JA2UB	
 
-  		if ( gGameOptions.fNewTraitSystem )
+		if( usMercProfileID == TEX_UB && ( gMercProfiles[ TEX_UB ].bSkillTraits[0] == RANGER_NT || gMercProfiles[ TEX_UB ].bSkillTraits[1] == RANGER_NT ) )
 		{
-			if( usMercProfileID == TEX_UB && ( gMercProfiles[ TEX_UB ].bSkillTraits[0] == RANGER_NT || gMercProfiles[ TEX_UB ].bSkillTraits[1] == RANGER_NT ) )
-			{
-			usEyesX				= 13;
-			usEyesY				= 34;
-			usMouthX			= 13;
-			usMouthY			= 55;
-			}
-		}
-		else
-		{
-			if( usMercProfileID == TEX_UB && ( gMercProfiles[ TEX_UB ].bSkillTraits[0] == CAMOUFLAGED_OT || gMercProfiles[ TEX_UB ].bSkillTraits[1] == CAMOUFLAGED_OT ) )
-			{
-			usEyesX				= 13;
-			usEyesY				= 34;
-			usMouthX			= 13;
-			usMouthY			= 55;
-			}
+		usEyesX				= 13;
+		usEyesY				= 34;
+		usMouthX			= 13;
+		usMouthY			= 55;
 		}
 	
 #endif
@@ -1392,102 +1356,6 @@ BOOLEAN RenderAutoFaceFromSoldier( UINT8 ubSoldierID )
 }
 
 //---------------------------------------LEGION-------------------------------
-/*
-void GetXYForIconPlacement_legion( FACETYPE *pFace, UINT16 ubIndex, INT16 sFaceX, INT16 sFaceY, INT16 *psX, INT16 *psY )
-{
-	INT16 sX, sY;
-	UINT16 usWidth, usHeight;
-	ETRLEObject						*pTrav;
-	HVOBJECT							hVObject;
-
-	// Get height, width of icon...
-	GetVideoObject( &hVObject, guiPORTRAITICONS_NV );
-	pTrav = &(hVObject->pETRLEObject[ ubIndex ] );
-	usHeight				= pTrav->usHeight;
-	usWidth					= pTrav->usWidth;
-
-	sX = sFaceX + pFace->usFaceWidth - usWidth - 1;
-	sY = sFaceY + pFace->usFaceHeight - usHeight - 1;
-	
-	*psX = sX;
-	*psY = sY;
-}
-
-
-void GetXYForRightIconPlacement_legion_NV( FACETYPE *pFace, UINT16 ubIndex, INT16 sFaceX, INT16 sFaceY, INT16 *psX, INT16 *psY, INT8 bNumIcons, BOOLEAN isIMP )
-{
-	INT16 sX, sY;
-	UINT16 usWidth, usHeight;
-	ETRLEObject						*pTrav;
-	HVOBJECT							hVObject;
-	
-	// Get height, width of icon...
-	if (isIMP)
-		GetVideoObject( &hVObject, guiPORTRAITICONS_NV_IMP );
-	else
-		GetVideoObject( &hVObject, guiPORTRAITICONS_NV );
-
-	pTrav = &(hVObject->pETRLEObject[ ubIndex ] );
-	usHeight				= pTrav->usHeight;
-	usWidth					= pTrav->usWidth;
-
-	sX = sFaceX + ( usWidth * bNumIcons ) + 1;
-	sY = sFaceY + pFace->usFaceHeight - usHeight - 1;
-
-	*psX = sX;
-	*psY = sY;
-}
-
-void DoRightIcon_legion_NV( UINT32 uiRenderBuffer, FACETYPE *pFace, INT16 sFaceX, INT16 sFaceY, INT8 bNumIcons, UINT8 sIconIndex, BOOLEAN isIMP )
-{
-	INT16						sIconX, sIconY;	
-
-	GetXYForRightIconPlacement_legion_NV( pFace, sIconIndex, sFaceX, sFaceY, &sIconX, &sIconY, bNumIcons, isIMP );
-
-	if (isIMP)
-		BltVideoObjectFromIndex( uiRenderBuffer, guiPORTRAITICONS_NV_IMP, sIconIndex, sIconX, sIconY, VO_BLT_SRCTRANSPARENCY, NULL );
-	else
-		BltVideoObjectFromIndex( uiRenderBuffer, guiPORTRAITICONS_NV, sIconIndex, sIconX, sIconY, VO_BLT_SRCTRANSPARENCY, NULL );
-
-}
-
-void GetXYForRightIconPlacement_legion_GAS_MASK( FACETYPE *pFace, UINT16 ubIndex, INT16 sFaceX, INT16 sFaceY, INT16 *psX, INT16 *psY, INT8 bNumIcons, BOOLEAN isIMP )
-{
-	INT16 sX, sY;
-	UINT16 usWidth, usHeight;
-	ETRLEObject						*pTrav;
-	HVOBJECT							hVObject;
-	
-	// Get height, width of icon...
-	if (isIMP)
-		GetVideoObject( &hVObject, guiPORTRAITICONS_GAS_MASK_IMP );
-	else
-		GetVideoObject( &hVObject, guiPORTRAITICONS_GAS_MASK );
-
-	pTrav = &(hVObject->pETRLEObject[ ubIndex ] );
-	usHeight				= pTrav->usHeight;
-	usWidth					= pTrav->usWidth;
-
-	sX = sFaceX + ( usWidth * bNumIcons ) + 1;
-	sY = sFaceY + pFace->usFaceHeight - usHeight - 1;
-
-	*psX = sX;
-	*psY = sY;
-}
-void DoRightIcon_legion_GAS_MASK( UINT32 uiRenderBuffer, FACETYPE *pFace, INT16 sFaceX, INT16 sFaceY, INT8 bNumIcons, UINT8 sIconIndex, BOOLEAN isIMP )
-{
-	INT16						sIconX, sIconY;
-
-	// Find X, y for placement	
-	GetXYForRightIconPlacement_legion_GAS_MASK( pFace, sIconIndex, sFaceX, sFaceY, &sIconX, &sIconY, bNumIcons, isIMP );
-
-	if (isIMP)
-		BltVideoObjectFromIndex( uiRenderBuffer, guiPORTRAITICONS_GAS_MASK_IMP, sIconIndex, sIconX, sIconY, VO_BLT_SRCTRANSPARENCY, NULL );
-	else
-		BltVideoObjectFromIndex( uiRenderBuffer, guiPORTRAITICONS_GAS_MASK, sIconIndex, sIconX, sIconY, VO_BLT_SRCTRANSPARENCY, NULL );
-
-}
-*/
 void GetXYForRightIconPlacement_FaceGear(FACETYPE *pFace, UINT16 ubIndex, INT16 sFaceX, INT16 sFaceY, INT16 *psX, INT16 *psY, INT8 bNumIcons, UINT32 uiFaceGearIndex, UINT32 uiFaceShade)
 {
 	INT16 sX, sY;
@@ -2288,7 +2156,6 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 				(MercPtrs[pFace->ubSoldierID]->bAssignment < ON_DUTY || MercPtrs[pFace->ubSoldierID]->bAssignment == VEHICLE && MercPtrs[pFace->ubSoldierID]->iVehicleId != iHelicopterVehicleId) &&
 				!MercPtrs[pFace->ubSoldierID]->IsVehicle() &&
 				!MercPtrs[pFace->ubSoldierID]->IsDriver() &&
-				gGameOptions.fNewTraitSystem &&
 				HasActiveBinocsInHands(MercPtrs[pFace->ubSoldierID]))
 				//!HAS_SKILL_TRAIT(MercPtrs[pFace->ubSoldierID], SCOUTING_NT) &&
 				//gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
@@ -2328,7 +2195,7 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 				WeaponReady(pSoldier) &&
 				pSoldier->inv[HANDPOS].exists() &&
 				Weapon[pSoldier->inv[HANDPOS].usItem].ubWeaponType == GUN_SN_RIFLE &&
-				gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) &&
+				HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) &&
 				HasSpotterNearby(pSoldier, pSoldier->bTeam))
 			{
 				DoRightIcon(uiRenderBuffer, pFace, sFaceX, sFaceY, bNumRightIcons, 23);

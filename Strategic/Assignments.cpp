@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "Assignments.h"
 	#include "StrategicMilitiaCall/StrategicMilitiaCall.h"
 	#include "Strategic.h"
@@ -67,7 +63,6 @@
 	#include "Tactical Save.h"		// added by Flugente
 	#include "Campaign Types.h"		// added by Flugente
 	#include "Strategic Town Loyalty.h"
-#endif
 #include <vector>
 #include <queue>
 
@@ -173,19 +168,18 @@ system increses possible locations from 12 to 30. Also added a new field so we c
 on game options. */
 typedef struct REPAIR_PASS_SLOTS_TYPE
 {
-	UINT8		ubChoices[2];						// how many valid choices there are in this pass
+	UINT8		ubChoices;						// how many valid choices there are in this pass
 	INT8		bSlot[ 30 ];					// list of slots to be repaired in this pass
 } REPAIR_PASS_SLOTS_TYPE;
 
-/* CHRISL:  Added new definitions introduced by the new inventory system.*/
 REPAIR_PASS_SLOTS_TYPE gRepairPassSlotList[ NUM_REPAIR_PASS_TYPES ] =
-{					// pass		# choices	# new choices		slots repaired in this pass
-	{ /* hands and armor */		5,			12,					HANDPOS, SECONDHANDPOS, VESTPOS, HELMETPOS, LEGPOS, VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS, GUNSLINGPOCKPOS, KNIFEPOCKPOS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-	{ /* headgear */			2,			2,					HEAD1POS, HEAD2POS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-	{ /* big pockets */			4,			7,					BIGPOCK1POS, BIGPOCK2POS, BIGPOCK3POS, BIGPOCK4POS, BIGPOCK5POS, BIGPOCK6POS, BIGPOCK7POS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-	{ /* med pockets */			0,			4,					MEDPOCK1POS, MEDPOCK2POS, MEDPOCK3POS, MEDPOCK4POS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 
-	{ /* sml pockets */			8,			30,					SMALLPOCK1POS, SMALLPOCK2POS, SMALLPOCK3POS, SMALLPOCK4POS, SMALLPOCK5POS, SMALLPOCK6POS, SMALLPOCK7POS, SMALLPOCK8POS, SMALLPOCK9POS, SMALLPOCK10POS, SMALLPOCK11POS, SMALLPOCK12POS, SMALLPOCK13POS, SMALLPOCK14POS, SMALLPOCK15POS, SMALLPOCK16POS, SMALLPOCK17POS, SMALLPOCK18POS, SMALLPOCK19POS, SMALLPOCK20POS, SMALLPOCK21POS, SMALLPOCK22POS, SMALLPOCK23POS, SMALLPOCK24POS, SMALLPOCK25POS, SMALLPOCK26POS, SMALLPOCK27POS, SMALLPOCK28POS, SMALLPOCK29POS, SMALLPOCK30POS },
-	{ /* HEADROCK HAM B2.8: LBE Slot pass */	0,		5,		VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+{					// pass		# choices	slots repaired in this pass
+	{ /* hands and armor */		12,			HANDPOS, SECONDHANDPOS, VESTPOS, HELMETPOS, LEGPOS, VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS, GUNSLINGPOCKPOS, KNIFEPOCKPOS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+	{ /* headgear */			2,			HEAD1POS, HEAD2POS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+	{ /* big pockets */			7,			BIGPOCK1POS, BIGPOCK2POS, BIGPOCK3POS, BIGPOCK4POS, BIGPOCK5POS, BIGPOCK6POS, BIGPOCK7POS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+	{ /* med pockets */			4,			MEDPOCK1POS, MEDPOCK2POS, MEDPOCK3POS, MEDPOCK4POS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, 
+	{ /* sml pockets */			30,			SMALLPOCK1POS, SMALLPOCK2POS, SMALLPOCK3POS, SMALLPOCK4POS, SMALLPOCK5POS, SMALLPOCK6POS, SMALLPOCK7POS, SMALLPOCK8POS, SMALLPOCK9POS, SMALLPOCK10POS, SMALLPOCK11POS, SMALLPOCK12POS, SMALLPOCK13POS, SMALLPOCK14POS, SMALLPOCK15POS, SMALLPOCK16POS, SMALLPOCK17POS, SMALLPOCK18POS, SMALLPOCK19POS, SMALLPOCK20POS, SMALLPOCK21POS, SMALLPOCK22POS, SMALLPOCK23POS, SMALLPOCK24POS, SMALLPOCK25POS, SMALLPOCK26POS, SMALLPOCK27POS, SMALLPOCK28POS, SMALLPOCK29POS, SMALLPOCK30POS },
+	{ /* HEADROCK HAM B2.8: LBE Slot pass */	5,		VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
 };
 
 extern STR16 sRepairsDoneString[];
@@ -211,7 +205,7 @@ INT32 ghSnitchBox = -1;
 INT32 ghSnitchToggleBox = -1;
 INT32 ghSnitchSectorBox = -1;
 
-// –ü–µ—Ä–µ–º–µ–Ω–Ω—ã–µ-–ø—Ä–æ–∫—Å–∏ –¥–ª—è —Å–æ–≤–º–µ—Å—Ç–∏–º–æ—Å—Ç–∏ —Å –æ—Ä–∏–≥–∏–Ω–∞–ª—å–Ω—ã–º–∏ —Ñ–∞–π–ª–∞–º–∏ –∏–≥—Ä—ã
+// œÂÂÏÂÌÌ˚Â-ÔÓÍÒË ‰Îˇ ÒÓ‚ÏÂÒÚËÏÓÒÚË Ò ÓË„ËÌ‡Î¸Ì˚ÏË Ù‡ÈÎ‡ÏË Ë„˚
 INT32 ghRadioBox = -1;
 INT32 ghRadioSectorBox = -1;
 INT32 ghRadioNumberBox = -1;
@@ -674,7 +668,7 @@ void BuildSectorsWithSoldiersList( void )
 	INT32 cnt = 0;
 
 	// fills array with presence of player controlled characters
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
 	{
 		if (pTeamSoldier->bActive && pTeamSoldier->bSectorZ < 4)
 		{
@@ -965,7 +959,7 @@ BOOLEAN DoesCharacterHaveAnyItemsToRepair( SOLDIERTYPE *pSoldier, INT8 bHighestP
 			{
 				return( TRUE );
 			}
-			if(UsingNewInventorySystem() == true && Item[pSoldier->inv[ bPocket ].usItem].usItemClass == IC_LBEGEAR)
+			if(Item[pSoldier->inv[ bPocket ].usItem].usItemClass == IC_LBEGEAR)
 			{
 				pObj = FindRepairableItemInLBENODE(pSoldier, &pSoldier->inv[ bPocket ], ubObjectInPocketCounter);
 				if(pObj != 0)
@@ -980,7 +974,7 @@ BOOLEAN DoesCharacterHaveAnyItemsToRepair( SOLDIERTYPE *pSoldier, INT8 bHighestP
 	if ( bHighestPass != - 1 )
 	{
 		// now look for items to repair on other mercs
-		for( bLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; bLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; bLoop++ )
+		for( bLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; bLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; bLoop++ )
 		{
 			SOLDIERTYPE* pOtherSoldier = MercPtrs[ bLoop ];
 
@@ -1354,23 +1348,10 @@ BOOLEAN CanCharacterTrainMilitia( SOLDIERTYPE *pSoldier )
 		// Read BASE leadership
 		usEffectiveLeadership = pSoldier->stats.bLeadership;
  
-		if ( gGameOptions.fNewTraitSystem ) // SANDRO - old/new traits
+		if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
 		{
-			if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
-			{
-				// bonus from Teaching trait
-				usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
-			}
-		}
-		// Apply modifier for TEACHER trait, if that feature is activated
-		else if ( gGameExternalOptions.usTeacherTraitEffectOnLeadership > 0 && gGameExternalOptions.usTeacherTraitEffectOnLeadership != 100 )
-		{
-			// Modifier applied once for each TEACHING level.
-			for (UINT8 i = 0; i < NUM_SKILL_TRAITS( pSoldier, TEACHING_OT ); i++ )
-			{
-				// This is a percentage modifier.
-				usEffectiveLeadership = (usEffectiveLeadership * gGameExternalOptions.usTeacherTraitEffectOnLeadership)/100;
-			}
+			// bonus from Teaching trait
+			usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
 		}
 		
 		usEffectiveLeadership = __min(100,usEffectiveLeadership);
@@ -1489,7 +1470,7 @@ INT8 CountMilitiaTrainersInSoldiersSector( SOLDIERTYPE * pSoldier, UINT8 ubMilit
 
 	AssertNotNIL(pSoldier);
 
-	for ( bLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; bLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; bLoop++ )
+	for ( bLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; bLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; bLoop++ )
 	{
 		SOLDIERTYPE* pOtherSoldier = MercPtrs[ bLoop ];
 		if ( pSoldier != pOtherSoldier && pOtherSoldier->bActive && pOtherSoldier->stats.bLife >= OKLIFE && pOtherSoldier->sSectorX == pSoldier->sSectorX && pOtherSoldier->sSectorY == pSoldier->sSectorY && pSoldier->bSectorZ == pOtherSoldier->bSectorZ )
@@ -2698,7 +2679,7 @@ UINT8 FindNumberInSectorWithAssignment( INT16 sX, INT16 sY, INT8 bAssignment )
 	INT8 bNumberOfPeople = 0;
 
 	// go through list of characters, find all who are on this assignment
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
 	{
 		if( pTeamSoldier->bActive )
 		{
@@ -2723,7 +2704,7 @@ UINT8 GetNumberThatCanBeDoctored( SOLDIERTYPE *pDoctor, BOOLEAN fThisHour, BOOLE
 	AssertNotNIL(pDoctor);
 
 	// go through list of characters, find all who are patients/doctors healable by this doctor
-	for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pTeamSoldier++)
+	for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pTeamSoldier++)
 	{
 		if( pTeamSoldier->bActive )
 		{
@@ -2747,7 +2728,7 @@ SOLDIERTYPE *AnyDoctorWhoCanHealThisPatient( SOLDIERTYPE *pPatient, BOOLEAN fThi
 	AssertNotNIL(pPatient);
 
 	// go through list of characters, find all who are patients/doctors healable by this doctor
-	for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pTeamSoldier++)
+	for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pTeamSoldier++)
 	{
 		// doctor?
 		if( ( pTeamSoldier->bActive ) && ( pTeamSoldier->bAssignment == DOCTOR ) )
@@ -2809,30 +2790,27 @@ UINT16 CalculateHealingPointsForDoctor(SOLDIERTYPE *pDoctor, UINT16 *pusMaxPts, 
 	*pusMaxPts = __max(0,*pusMaxPts);
 
 	// SANDRO - New Doctor Trait
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		// make normal doctoring rate slower
-		usHealPts = usHealPts * (100 + gSkillTraitValues.bSpeedModifierDoctoring) / 100;
-		*pusMaxPts = *pusMaxPts * (100 + gSkillTraitValues.bSpeedModifierDoctoring) / 100;
+	// make normal doctoring rate slower
+	usHealPts = usHealPts * (100 + gSkillTraitValues.bSpeedModifierDoctoring) / 100;
+	*pusMaxPts = *pusMaxPts * (100 + gSkillTraitValues.bSpeedModifierDoctoring) / 100;
 
-		// But with doctor make it faster. 
-		if (HAS_SKILL_TRAIT( pDoctor, DOCTOR_NT ))
-		{
-			usHealPts += usHealPts * gSkillTraitValues.usDODoctorAssignmentBonus * NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT ) / 100;
-			*pusMaxPts += *pusMaxPts * gSkillTraitValues.usDODoctorAssignmentBonus * NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT ) / 100;
-		}
-		// penalty for aggressive people
-		if ( gMercProfiles[ pDoctor->ubProfile ].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
-		{	
-			usHealPts -= usHealPts / 10;
-			*pusMaxPts -= *pusMaxPts / 10;
-		}
-		// bonus for phlegmatic people
-		else if ( gMercProfiles[ pDoctor->ubProfile ].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC )
-		{	
-			usHealPts += usHealPts / 20;
-			*pusMaxPts += *pusMaxPts / 20;
-		}
+	// But with doctor make it faster. 
+	if (HAS_SKILL_TRAIT( pDoctor, DOCTOR_NT ))
+	{
+		usHealPts += usHealPts * gSkillTraitValues.usDODoctorAssignmentBonus * NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT ) / 100;
+		*pusMaxPts += *pusMaxPts * gSkillTraitValues.usDODoctorAssignmentBonus * NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT ) / 100;
+	}
+	// penalty for aggressive people
+	if ( gMercProfiles[ pDoctor->ubProfile ].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
+	{	
+		usHealPts -= usHealPts / 10;
+		*pusMaxPts -= *pusMaxPts / 10;
+	}
+	// bonus for phlegmatic people
+	else if ( gMercProfiles[ pDoctor->ubProfile ].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC )
+	{	
+		usHealPts += usHealPts / 20;
+		*pusMaxPts += *pusMaxPts / 20;
 	}
 
 	// adjust for fatigue
@@ -2908,28 +2886,25 @@ UINT8 CalculateRepairPointsForRepairman(SOLDIERTYPE *pSoldier, UINT16 *pusMaxPts
 	//*pusMaxPts = ( pSoldier->stats.bMechanical * pSoldier->stats.bDexterity * (100 + ( 5 * pSoldier->stats.bExpLevel) ) ) / ( gGameExternalOptions.ubRepairRateDivisor * gGameExternalOptions.ubAssignmentUnitsPerDay );
 
 	// SANDRO - Technician trait gives a good bonus to repair items
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		usRepairPts = usRepairPts * (100 + gSkillTraitValues.bSpeedModifierRepairing) / 100;
-		*pusMaxPts = *pusMaxPts * (100 + gSkillTraitValues.bSpeedModifierRepairing) / 100;
+	usRepairPts = usRepairPts * (100 + gSkillTraitValues.bSpeedModifierRepairing) / 100;
+	*pusMaxPts = *pusMaxPts * (100 + gSkillTraitValues.bSpeedModifierRepairing) / 100;
 
-		if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ) )
-		{
-			usRepairPts += usRepairPts * gSkillTraitValues.usTERepairSpeedBonus * (NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )) / 100;
-			*pusMaxPts += *pusMaxPts * gSkillTraitValues.usTERepairSpeedBonus * (NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )) / 100;
-		}
-		// Penalty for aggressive people
-		if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
-		{	
-			usRepairPts -= usRepairPts / 10;	// -10%
-			*pusMaxPts -= *pusMaxPts / 10;
-		}
-		// Bonus for phlegmatic people
-		else if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC )
-		{	
-			usRepairPts += usRepairPts / 20;	// +5%
-			*pusMaxPts += *pusMaxPts / 20;
-		}
+	if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ) )
+	{
+		usRepairPts += usRepairPts * gSkillTraitValues.usTERepairSpeedBonus * (NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )) / 100;
+		*pusMaxPts += *pusMaxPts * gSkillTraitValues.usTERepairSpeedBonus * (NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )) / 100;
+	}
+	// Penalty for aggressive people
+	if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
+	{	
+		usRepairPts -= usRepairPts / 10;	// -10%
+		*pusMaxPts -= *pusMaxPts / 10;
+	}
+	// Bonus for phlegmatic people
+	else if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC )
+	{	
+		usRepairPts += usRepairPts / 20;	// +5%
+		*pusMaxPts += *pusMaxPts / 20;
 	}
 
 	// adjust for fatigue
@@ -3057,14 +3032,7 @@ UINT32 CalculatePrisonGuardValue(SOLDIERTYPE *pSoldier )
 
 	usValue = 15 * EffectiveExpLevel( pSoldier, FALSE ) + EffectiveLeadership( pSoldier ) / 2 + 2 * EffectiveStrength( pSoldier, FALSE);
 
-	if (gGameOptions.fNewTraitSystem)
-	{
-		usValue += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, MELEE_NT );
-	}
-	else
-	{
-		usValue += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIALARTS_OT ) + 25 * NUM_SKILL_TRAITS( pSoldier, HANDTOHAND_OT ) + 10 * HAS_SKILL_TRAIT( pSoldier, KNIFING_OT );
-	}
+	usValue += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, MELEE_NT );
 	
 	usValue = usValue * (100 + max(0, pSoldier->GetBackgroundValue(BG_PERC_GUARD))) / 100;
 	
@@ -3090,14 +3058,7 @@ UINT32 CalculateSnitchGuardValue(SOLDIERTYPE *pSoldier )
 	usValue = 15 * EffectiveExpLevel( pSoldier, FALSE ) + EffectiveLeadership( pSoldier ) / 2 + 2 * EffectiveWisdom( pSoldier );
 
 	// snitch trait doesn't give bonus, as it's required to take assignment anyway
-	if (gGameOptions.fNewTraitSystem)
-	{
-		usValue += 25 * NUM_SKILL_TRAITS( pSoldier, COVERT_NT ) + 10 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
-	}
-	else
-	{
-		usValue += 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
-	}
+	usValue += 25 * NUM_SKILL_TRAITS( pSoldier, COVERT_NT ) + 10 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
 		
 	if( gMercProfiles[ pSoldier->ubProfile ].bDisability == DEAF )
 	{
@@ -3219,19 +3180,13 @@ UINT32 CalculateSnitchInterrogationValue(SOLDIERTYPE *pSoldier, UINT16 *pusMaxPt
 	usInterrogationPoints = 50 + 10 * EffectiveExpLevel( pSoldier, FALSE ) + EffectiveLeadership( pSoldier ) + EffectiveWisdom( pSoldier );
 
 	// no bonuses for snitch trait, as merc has to have it to take this assignment anyway
-	if (gGameOptions.fNewTraitSystem)
-	{
-		usInterrogationPoints += 10 * NUM_SKILL_TRAITS( pSoldier, COVERT_NT );
-	}
+	usInterrogationPoints += 10 * NUM_SKILL_TRAITS( pSoldier, COVERT_NT );
 
 	// adjust for friendly value
 	INT32 friendlyvalue =  ( ( EffectiveLeadership( pSoldier ) + EffectiveWisdom( pSoldier ) ) /2 ) * gMercProfiles[pSoldier->ubProfile].usApproachFactor[0];
 
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
-			friendlyvalue += 30;
-	}
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
+		friendlyvalue += 30;
 
 	friendlyvalue = friendlyvalue * (100 + pSoldier->GetBackgroundValue(BG_PERC_APPROACH_FRIENDLY)) / 100;
 
@@ -3279,14 +3234,7 @@ BOOL HandleSnitchExposition(SOLDIERTYPE *pSoldier)
 	uiSuspicion = 10 + prisonerselite + prisonersspecial;
 
 	// no bonuses for snitch trait, as merc has to have it to take this assignment anyway
-	if (gGameOptions.fNewTraitSystem)
-	{
-		uiCoverQuality += 25 * NUM_SKILL_TRAITS( pSoldier, COVERT_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT );
-	}
-	else
-	{
-		uiCoverQuality += 10 * HAS_SKILL_TRAIT( pSoldier, STEALTHY_OT );
-	}
+	uiCoverQuality += 25 * NUM_SKILL_TRAITS( pSoldier, COVERT_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT );
 
 	// travnik: seed ËÁ ÒÓı‡ÌˇÂÏÓ„Ó ÒÓÒÚÓˇÌËˇ, ˜ÚÓ·˚ Save/Load ÌÂ ÏÂÌˇÎ ‡ÒÍ˚ÚËÂ ÒÌ‡itch-‡
 	UINT32 uiSnitchSeed = CPrisonerRng::MakeSnitchExpositionSeed( SECTOR( pSoldier->sSectorX, pSoldier->sSectorY ), GetWorldTotalMin() / NUM_MIN_IN_HOUR, pSoldier->ubID, numprisoners );
@@ -3332,16 +3280,8 @@ BOOL HandleSnitchExposition(SOLDIERTYPE *pSoldier)
 					while( ubReactionTime > 0 && usDamageTaken < pSoldier->bBreathMax )
 					{	
 						ubReactionTime--;
-						if ( gGameOptions.fNewTraitSystem )
-						{
-							if ((pSoldier->stats.bStrength + NUM_SKILL_TRAITS(pSoldier, ATHLETICS_NT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
-						else
-						{
-							if ((pSoldier->stats.bStrength + NUM_SKILL_TRAITS(pSoldier, HANDTOHAND_OT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
+						if ((pSoldier->stats.bStrength + NUM_SKILL_TRAITS(pSoldier, ATHLETICS_NT) * 20) / 2 < (INT16)Random(100))
+							usDamageTaken += snitchRng.Next(10);
 					}
 					// instead of normal damage take breath damage
 					//pSoldier->SoldierTakeDamage( 0, 0, 0, usDamageTaken, TAKE_DAMAGE_HANDTOHAND, NOBODY, NOWHERE, 0, TRUE );
@@ -3363,16 +3303,8 @@ BOOL HandleSnitchExposition(SOLDIERTYPE *pSoldier)
 					while( ubReactionTime > 0 && usDamageTaken < pSoldier->bBreathMax )
 					{			
 						ubReactionTime--;
-						if ( gGameOptions.fNewTraitSystem )
-						{
-							if (((pSoldier->stats.bAgility + pSoldier->stats.bStrength) / 2 + NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
-						else
-						{
-							if (((pSoldier->stats.bAgility + pSoldier->stats.bStrength) / 2 + NUM_SKILL_TRAITS(pSoldier, MARTIALARTS_OT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
+						if (((pSoldier->stats.bAgility + pSoldier->stats.bStrength) / 2 + NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT) * 20) / 2 < (INT16)Random(100))
+							usDamageTaken += snitchRng.Next(10);
 					}
 					// he's dead?
 					pSoldier->SoldierTakeDamage( 0, usDamageTaken, 0, usDamageTaken, TAKE_DAMAGE_HANDTOHAND, NOBODY, NOWHERE, 0, TRUE );
@@ -3390,16 +3322,8 @@ BOOL HandleSnitchExposition(SOLDIERTYPE *pSoldier)
 					while( ubReactionTime > 0 && usDamageTaken < pSoldier->stats.bLife )
 					{			
 						ubReactionTime--;
-						if ( gGameOptions.fNewTraitSystem )
-						{
-							if ((pSoldier->stats.bAgility + NUM_SKILL_TRAITS(pSoldier, MELEE_NT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
-						else
-						{
-							if ((pSoldier->stats.bAgility + NUM_SKILL_TRAITS(pSoldier, KNIFING_OT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
+						if ((pSoldier->stats.bAgility + NUM_SKILL_TRAITS(pSoldier, MELEE_NT) * 20) / 2 < (INT16)Random(100))
+							usDamageTaken += snitchRng.Next(10);
 					}
 					pSoldier->SoldierTakeDamage( 0, usDamageTaken, 0, usDamageTaken, TAKE_DAMAGE_BLADE, NOBODY, NOWHERE, 0, TRUE );
 					// he's dead?
@@ -3417,16 +3341,8 @@ BOOL HandleSnitchExposition(SOLDIERTYPE *pSoldier)
 					while( ubReactionTime > 0 && usDamageTaken < pSoldier->bBreathMax )
 					{			
 						ubReactionTime--;
-						if ( gGameOptions.fNewTraitSystem )
-						{
-							if ((pSoldier->stats.bStrength + NUM_SKILL_TRAITS(pSoldier, BODYBUILDING_NT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
-						else
-						{
-							if ((pSoldier->stats.bStrength + NUM_SKILL_TRAITS(pSoldier, HANDTOHAND_OT) * 20) / 2 < (INT16)snitchRng.Next(100))
-								usDamageTaken += snitchRng.Next(10);
-						}
+						if ((pSoldier->stats.bStrength + NUM_SKILL_TRAITS(pSoldier, BODYBUILDING_NT) * 20) / 2 < (INT16)Random(100))
+							usDamageTaken += snitchRng.Next(10);
 					}
 					// instead of normal damage take breath damage
 					//pSoldier->SoldierTakeDamage( 0, 0, 0, usDamageTaken, TAKE_DAMAGE_HANDTOHAND, NOBODY, NOWHERE, 0, TRUE );
@@ -3518,7 +3434,7 @@ void HandleDoctorsInSector( INT16 sX, INT16 sY, INT8 bZ )
 	// will handle doctor/patient relationship in sector
 
 	// go through list of characters, find all doctors in sector
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, pTeamSoldier++)
 	{
 		if(pTeamSoldier->bActive)
 		{
@@ -3559,7 +3475,7 @@ void UpdatePatientsWhoAreDoneHealing( void )
 	SOLDIERTYPE *pTeamSoldier = NULL;
 	BOOLEAN fHasDamagedStat = FALSE; // added by SANDRO
 
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, pTeamSoldier++)
 	{
 		// active soldier?
 		if( pTeamSoldier->bActive )
@@ -3615,7 +3531,7 @@ void HealCharacters( SOLDIERTYPE *pDoctor, INT16 sX, INT16 sY, INT8 bZ )
 		usEvenHealingAmount = usRemainingHealingPts / ubTotalNumberOfPatients;
 
 		// heal each of the healable mercs by this equal amount
-		for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++cnt, pTeamSoldier++)
+		for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++cnt, pTeamSoldier++)
 		{
 			if( pTeamSoldier->bActive )
 			{
@@ -3637,7 +3553,7 @@ void HealCharacters( SOLDIERTYPE *pDoctor, INT16 sX, INT16 sY, INT8 bZ )
 				// find the worst hurt patient
 				pWorstHurtSoldier = NULL;
 
-				for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++cnt, pTeamSoldier++)
+				for (cnt = 0, pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++cnt, pTeamSoldier++)
 				{
 					if( pTeamSoldier->bActive )
 					{
@@ -3763,7 +3679,7 @@ BOOLEAN CanSoldierBeHealedByDoctor( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pDoctor,
 	}
 
 	// check if having damaged stat
-	if ( gGameOptions.fNewTraitSystem && NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT) > 0 && (NumberOfDamagedStats( pSoldier ) > 0))
+	if ( NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT) > 0 && (NumberOfDamagedStats( pSoldier ) > 0))
 	{
 		fHealDamagedStat = TRUE;
 	}
@@ -3780,7 +3696,7 @@ BOOLEAN CanSoldierBeHealedByDoctor( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pDoctor,
 		if ( pSoldier->bPoisonSum )
 		{
 			// if using the new trait system, Doctor skill is needed
-			if ( gGameOptions.fNewTraitSystem && ( NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT ) == 0 ) )
+			if ( NUM_SKILL_TRAITS( pDoctor, DOCTOR_NT ) == 0 )
 			{
 				// we may have the medical stats, but we lack the skills!
 				return( FALSE );
@@ -3835,10 +3751,8 @@ UINT16 HealPatient(SOLDIERTYPE *pPatient, SOLDIERTYPE * pDoctor, UINT16 usHealAm
 
 	if (!pDoctor)
 		ubNumDoctorTraits = 2;		// healing in hospital
-	else if (gGameOptions.fNewTraitSystem)
-		ubNumDoctorTraits = NUM_SKILL_TRAITS(pDoctor, DOCTOR_NT);
 	else
-		ubNumDoctorTraits = 0;
+		ubNumDoctorTraits = NUM_SKILL_TRAITS(pDoctor, DOCTOR_NT);
 
 	// usPointsLeftToCurePoison will measure how much Hundredths will be left to cure poison
 	INT16 usPointsLeftToCurePoison = usHealAmount;
@@ -3851,7 +3765,7 @@ UINT16 HealPatient(SOLDIERTYPE *pPatient, SOLDIERTYPE * pDoctor, UINT16 usHealAm
 		sPointsToUse += ((OKLIFE - pPatient->stats.bLife)* gGameExternalOptions.ubPointCostPerHealthBelowOkLife);
 
 	// Look how much stats do we need to repair
-	if (gGameOptions.fNewTraitSystem && (ubNumDoctorTraits > 0) && (NumberOfDamagedStats(pPatient) > 0))
+	if ((ubNumDoctorTraits > 0) && (NumberOfDamagedStats(pPatient) > 0))
 	{
 		fWillRepairStats = TRUE;
 		sPointsToUse += NumberOfDamagedStats(pPatient);
@@ -3880,7 +3794,7 @@ UINT16 HealPatient(SOLDIERTYPE *pPatient, SOLDIERTYPE * pDoctor, UINT16 usHealAm
 			bMedFactor += 1;
 		}
 		// Added a penalty for not experienced mercs, they consume the bag faster
-		if (gGameOptions.fNewTraitSystem && !ubNumDoctorTraits && pDoctor && pDoctor->stats.bMedical < 50)
+		if (!ubNumDoctorTraits && pDoctor && pDoctor->stats.bMedical < 50)
 		{
 			bMedFactor += 1;
 		}
@@ -4078,7 +3992,7 @@ void CheckForAndHandleHospitalPatients( void )
 	}
 
 	// go through list of characters, find all who are on this assignment
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, pTeamSoldier++)
 	{
 		if( pTeamSoldier->bActive )
 		{
@@ -4100,106 +4014,6 @@ void HealHospitalPatient(SOLDIERTYPE *pPatient, UINT16 usHealingPtsLeft)
 	UINT16 usHundredthsHealed = HealPatient(pPatient, NULL, usHealingPtsLeft);
 }
 
-/*void HealHospitalPatient( SOLDIERTYPE *pPatient, UINT16 usHealingPtsLeft )
-{
-	INT8 bPointsToUse;
-
-	if (usHealingPtsLeft <= 0)
-	{
-		return;
-	}
-
-	// if below ok life, heal these first at double cost
-	if( pPatient->stats.bLife < OKLIFE )
-	{
-		// get points needed to heal him to OKLIFE
-		bPointsToUse = gGameExternalOptions.ubPointCostPerHealthBelowOkLife * ( OKLIFE - pPatient->stats.bLife );
-
-		// if he needs more than we have, reduce to that
-		if( bPointsToUse > usHealingPtsLeft )
-		{
-			bPointsToUse = ( INT8 )usHealingPtsLeft;
-		}
-
-		usHealingPtsLeft -= bPointsToUse;
-
-		// heal person the amount / POINT_COST_PER_HEALTH_BELOW_OKLIFE
-		pPatient->stats.bLife += ( bPointsToUse / gGameExternalOptions.ubPointCostPerHealthBelowOkLife );
-
-		// potentially increase bPoisonLife: as life points are healed, unhealed poinson points become healed poison points
-		if ( pPatient->bPoisonSum > 0 )
-		{
-			// check if there are unhealed poison points
-			if ( pPatient->bPoisonLife < pPatient->bPoisonSum ) 
-			{
-				pPatient->bPoisonLife = min( pPatient->bPoisonSum, (pPatient->bPoisonLife + ( bPointsToUse / gGameExternalOptions.ubPointCostPerHealthBelowOkLife ) ) );
-			}
-		}
-		
-		// SANDRO - doctor trait - when being healed normally, reduce insta-healable HPs value 
-		if ( gGameOptions.fNewTraitSystem && pPatient->iHealableInjury > 0 ) 
-		{
-			pPatient->iHealableInjury -= (bPointsToUse / gGameExternalOptions.ubPointCostPerHealthBelowOkLife * 100);
-			if (pPatient->iHealableInjury < 0)
-				pPatient->iHealableInjury = 0;
-		}
-	}
-
-	// critical condition handled, now solve normal healing
-
-	if ( pPatient->stats.bLife < pPatient->stats.bLifeMax )
-	{
-		bPointsToUse = ( pPatient->stats.bLifeMax - pPatient->stats.bLife );
-
-		// if guy is hurt more than points we have...heal only what we have
-		if( bPointsToUse > usHealingPtsLeft )
-		{
-			bPointsToUse = ( INT8 )usHealingPtsLeft;
-		}
-
-		usHealingPtsLeft -= bPointsToUse;
-
-		// heal person the amount
-		pPatient->stats.bLife += bPointsToUse;
-
-		// potentially increase bPoisonLife: as life points are healed, unhealed poinson points become healed poison points
-		if ( pPatient->bPoisonSum > 0 )
-		{
-			// check if there are unhealed poison points
-			if ( pPatient->bPoisonLife < pPatient->bPoisonSum ) 
-			{
-				pPatient->bPoisonLife = min( pPatient->bPoisonSum, (pPatient->bPoisonLife + bPointsToUse) );
-			}
-		}
-		
-		// SANDRO - doctor trait - when being healed normally, reduce insta-healable HPs value 
-		if ( gGameOptions.fNewTraitSystem && pPatient->iHealableInjury > 0 ) 
-		{
-			pPatient->iHealableInjury -= (bPointsToUse * 100);
-			if (pPatient->iHealableInjury < 0)
-				pPatient->iHealableInjury = 0;
-		}
-	}
-
-	// are here still points left to cure poison?
-	if ( usHealingPtsLeft > 0 )
-	{
-		UINT16 usPoisonToCure = pPatient->bPoisonSum;
-
-		if ( usPoisonToCure > usHealingPtsLeft )
-			usPoisonToCure = usHealingPtsLeft;
-
-		usHealingPtsLeft -= usPoisonToCure;
-
-		pPatient->bPoisonSum = max( 0, (pPatient->bPoisonSum - usPoisonToCure));
-	}
-
-	// if this patient is fully healed and cured
-	if ( pPatient->stats.bLife == pPatient->stats.bLifeMax && pPatient->bPoisonSum == 0 )
-	{
-		AssignmentDone( pPatient, TRUE, TRUE );
-	}
-}*/
 
 
 void HandleRepairmenInSector( INT16 sX, INT16 sY, INT8 bZ )
@@ -4210,7 +4024,7 @@ void HandleRepairmenInSector( INT16 sX, INT16 sY, INT8 bZ )
 	// will handle doctor/patient relationship in sector
 
 	// go through list of characters, find all doctors in sector
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, pTeamSoldier++)
 	{
 		if( pTeamSoldier->bActive )
 		{
@@ -4236,62 +4050,6 @@ void HandleRepairmenInSector( INT16 sX, INT16 sY, INT8 bZ )
 }
 
 
-/* No point in allowing SAM site repair any more.	Jan/13/99.	ARM
-INT8 HandleRepairOfSAMSite( SOLDIERTYPE *pSoldier, INT8 bPointsAvailable, BOOLEAN * pfNothingLeftToRepair )
-{
-	INT8 bPtsUsed = 0;
-	INT16 sStrategicSector = 0;
-
-	if( IsThisSectorASAMSector( pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ ) == FALSE )
-	{
-		return( bPtsUsed );
-	}
-	else if( ( pSoldier->sSectorX == gWorldSectorX ) && ( pSoldier->bSectorZ == gbWorldSectorZ )&&( pSoldier->sSectorY == gWorldSectorY ) )
-	{
-		if( CanSoldierRepairSAM( pSoldier, bPointsAvailable ) == FALSE )
-		{
-			return( bPtsUsed );
-		}
-	}
-
-	// repair the SAM
-
-	sStrategicSector = CALCULATE_STRATEGIC_INDEX( pSoldier->sSectorX, pSoldier->sSectorY );
-
-	// do we have more than enough?
-	if( 100 - StrategicMap[ sStrategicSector ].bSAMCondition >= bPointsAvailable / SAM_SITE_REPAIR_DIVISOR )
-	{
-		// no, use up all we have
-		StrategicMap[ sStrategicSector ].bSAMCondition += bPointsAvailable / SAM_SITE_REPAIR_DIVISOR;
-		bPtsUsed = bPointsAvailable - ( bPointsAvailable % SAM_SITE_REPAIR_DIVISOR );
-
-		// SAM site may have been put back into working order...
-		UpdateAirspaceControl( );
-	}
-	else
-	{
-		// yep
-		bPtsUsed = SAM_SITE_REPAIR_DIVISOR * ( 100 - StrategicMap[ sStrategicSector ].bSAMCondition );
-		StrategicMap[ sStrategicSector ].bSAMCondition = 100;
-
-//ARM: NOTE THAT IF THIS CODE IS EVER RE-ACTIVATED, THE SAM GRAPHICS SHOULD CHANGE NOT WHEN THE SAM SITE RETURNS TO
-// FULL STRENGTH (condition 100), but as soon as it reaches MIN_CONDITION_TO_FIX_SAM!!!
-
-		// Bring Hit points back up to full, adjust graphic to full graphic.....
-		UpdateSAMDoneRepair( pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ );
-	}
-
-	if ( StrategicMap[ sStrategicSector ].bSAMCondition == 100 )
-	{
-		*pfNothingLeftToRepair = TRUE;
-	}
-	else
-	{
-		*pfNothingLeftToRepair = FALSE;
-	}
-	return( bPtsUsed );
-}
-*/
 
 struct RepairItem {
 	const OBJECTTYPE* item;
@@ -4427,7 +4185,7 @@ OBJECTTYPE* FindRepairableItemOnOtherSoldier( SOLDIERTYPE * pSoldier, SOLDIERTYP
 	pPassList = &( gRepairPassSlotList[ ubPassType ] );
 
 	// CHRISL:
-	for ( bLoop = 0; bLoop < pPassList->ubChoices[UsingNewInventorySystem()]; bLoop++ )
+	for ( bLoop = 0; bLoop < pPassList->ubChoices; bLoop++ )
 	{
 		bSlotToCheck = pPassList->bSlot[ bLoop ];
 		AssertNE( bSlotToCheck, -1 );
@@ -4440,7 +4198,7 @@ OBJECTTYPE* FindRepairableItemOnOtherSoldier( SOLDIERTYPE * pSoldier, SOLDIERTYP
 				return( pObj );
 			}
 			//CHRISL: In NewInv, we should also repair items stored in LBENODE items
-			if(UsingNewInventorySystem() == true && Item[pOtherSoldier->inv[ bSlotToCheck ].usItem].usItemClass == IC_LBEGEAR)
+			if(Item[pOtherSoldier->inv[ bSlotToCheck ].usItem].usItemClass == IC_LBEGEAR)
 			{
 				pObj = FindRepairableItemInLBENODE(pSoldier, &pOtherSoldier->inv[ bSlotToCheck ], bLoop2);
 				if(pObj != 0)
@@ -4459,9 +4217,6 @@ OBJECTTYPE* FindRepairableItemInLBENODE(SOLDIERTYPE * pSoldier, OBJECTTYPE * pOb
 	OBJECTTYPE * pObject;
 
 	AssertNotNIL(pObj);
-
-	if(UsingNewInventorySystem() == false)
-		return( 0 );
 
 	if(pObj->IsActiveLBE(subObject) == true)
 	{
@@ -4537,15 +4292,10 @@ void DoActualRepair( SOLDIERTYPE * pSoldier, UINT16 usItem, INT16 * pbStatus, IN
 	// Technician/Electronic traits - repairing electronic items - SANDRO
 	if ( Item[ usItem ].electronic )
 	{
-		if (gGameOptions.fNewTraitSystem)
-		{
-			if (HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
-				sRepairCostAdj += (150 * max( 0, ((100 - gSkillTraitValues.ubTERepairElectronicsPenaltyReduction * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT ))/100)));
-			else 
-				sRepairCostAdj += 150; 
-		}
-		else if ( !HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT ) )
-			sRepairCostAdj *= 2; // +100% cost
+		if (HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
+			sRepairCostAdj += (150 * max( 0, ((100 - gSkillTraitValues.ubTERepairElectronicsPenaltyReduction * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT ))/100)));
+		else 
+			sRepairCostAdj += 150; 
 	}
 
 	// how many points of damage is the item down by?
@@ -4695,7 +4445,7 @@ BOOLEAN RepairObject( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pOwner, OBJECTTYPE *
 		}
 
 		//CHRISL: Now check and see if this is an LBENODE with items that need repairing
-		if(UsingNewInventorySystem() == true && Item[pObj->usItem].usItemClass == IC_LBEGEAR && pObj->IsActiveLBE(ubLoop) == true)
+		if(Item[pObj->usItem].usItemClass == IC_LBEGEAR && pObj->IsActiveLBE(ubLoop) == true)
 		{
 			LBENODE* pLBE = pObj->GetLBEPointer(ubLoop);
 
@@ -4761,29 +4511,15 @@ void HandleRepairBySoldier( SOLDIERTYPE *pSoldier )
 			// repairing the robot is very slow & difficult
 
 			// Check for new robot-repair system for Technicians - SANDRO
-			if (gGameOptions.fNewTraitSystem)
+			if (HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
 			{
-				if (HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
-				{
-					ubRepairPtsLeft = (ubRepairPtsLeft * (100 - (80 * ( 100 - gSkillTraitValues.ubTERepairRobotPenaltyReduction * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT ))/100))/100);
-					ubInitialRepairPts = (ubInitialRepairPts * (100 - (80 * ( 100 - gSkillTraitValues.ubTERepairRobotPenaltyReduction * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT ))/100))/100);
-				}
-				else 
-				{ 
-					ubRepairPtsLeft = ((ubRepairPtsLeft * 20 )/100);
-					ubInitialRepairPts = ((ubInitialRepairPts * 20 )/100);
-				}
+				ubRepairPtsLeft = (ubRepairPtsLeft * (100 - (80 * ( 100 - gSkillTraitValues.ubTERepairRobotPenaltyReduction * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT ))/100))/100);
+				ubInitialRepairPts = (ubInitialRepairPts * (100 - (80 * ( 100 - gSkillTraitValues.ubTERepairRobotPenaltyReduction * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT ))/100))/100);
 			}
-			else if ( HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT ) )
-			{
-				ubRepairPtsLeft /= 2;
-				ubInitialRepairPts /= 2;
-			}
-			else
-			{
-				// original value (just moved here)
-				ubRepairPtsLeft /= 4;
-				ubInitialRepairPts /= 4;
+			else 
+			{ 
+				ubRepairPtsLeft = ((ubRepairPtsLeft * 20 )/100);
+				ubInitialRepairPts = ((ubInitialRepairPts * 20 )/100);
 			}
 
 			// robot
@@ -4825,7 +4561,7 @@ void HandleRepairBySoldier( SOLDIERTYPE *pSoldier )
 
 			// silversurfer: Looks strange? It's not. This function now needs the guy that does the repairs and the one that owns the stuff. 
 			CollectRepairableItems(pSoldier, pSoldier, itemsToFix);
-			for(UINT8 teamIndex = gTacticalStatus.Team[gbPlayerNum].bFirstID; teamIndex <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++teamIndex) 
+			for(UINT8 teamIndex = gTacticalStatus.Team[OUR_TEAM].bFirstID; teamIndex <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++teamIndex) 
 			{
 				// Ignore self, mercs in other sectors, etc.
 				if (CanCharacterRepairAnotherSoldiersStuff(pSoldier, MercPtrs[teamIndex]))
@@ -4910,24 +4646,15 @@ void HandleRepairBySoldier( SOLDIERTYPE *pSoldier )
 				else if ( bLoop == 2 )
 				{
 					// HEADROCK: Loop stage altered to run through inventory only
-					bLoopStart = UsingNewInventorySystem() == false ? BIGPOCKSTART : GUNSLINGPOCKPOS;
+					bLoopStart = GUNSLINGPOCKPOS;
 					// CHRISL: Changed to dynamically determine max inventory locations.
 					bLoopEnd = (NUM_INV_SLOTS - 1);
 				}
 				else if ( bLoop == 3 )
 				{
-					if (UsingNewInventorySystem() == true)
-					{
-						// HEADROCK: Last loop fixes LBEs
-						bLoopStart = VESTPOCKPOS;
-						bLoopEnd = BPACKPOCKPOS;
-					}
-					else
-					{
-						// HEADROCK: In OIV, simply check everything again.
-						bLoopStart = SECONDHANDPOS;
-						bLoopEnd = (NUM_INV_SLOTS - 1);
-					}
+					// HEADROCK: Last loop fixes LBEs
+					bLoopStart = VESTPOCKPOS;
+					bLoopEnd = BPACKPOCKPOS;
 				}
 
 				// now repair objects running from left hand to small pocket
@@ -5037,7 +4764,7 @@ BOOLEAN IsItemRepairable(SOLDIERTYPE* pSoldier, UINT16 usItem, INT16 bStatus, IN
 		if (gGameExternalOptions.fAdvRepairSystem)
 		{
 			// sevenfm: need tech skill to repair electronics
-			if (Item[usItem].electronic && gGameOptions.fNewTraitSystem && !HAS_SKILL_TRAIT(pSoldier, TECHNICIAN_NT))
+			if (Item[usItem].electronic && !HAS_SKILL_TRAIT(pSoldier, TECHNICIAN_NT))
 				return FALSE;
 
 			if (gGameExternalOptions.fOnlyRepairGunsArmour)
@@ -5075,23 +4802,13 @@ void RestCharacter( SOLDIERTYPE *pSoldier )
 	// silversurfer: The code below did the complete opposite. A higher bDivisor means LESS regeneration. Fixed.
 	if (DayTime())	//if (NightTime())
 	{
-		if ( gGameOptions.fNewTraitSystem ) // SANDRO - Old/New traits
-		{
-			if ( !HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
-				bDivisor += 3;
-		}
-		else
-			bDivisor += 4-(2*NUM_SKILL_TRAITS( pSoldier, NIGHTOPS_OT ));
+		if ( !HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
+			bDivisor += 3;
 	}
 	else
 	{
-		if ( gGameOptions.fNewTraitSystem ) // SANDRO - Old/New traits
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
-				bDivisor += 3;
-		}
-		else
-			bDivisor += (2*NUM_SKILL_TRAITS( pSoldier, NIGHTOPS_OT ));
+		if ( HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
+			bDivisor += 3;
 	}
 
 	// HEADROCK HAM 3.5: Read adjustment from local sector facilities
@@ -5195,23 +4912,13 @@ void FatigueCharacter( SOLDIERTYPE *pSoldier )
 	// Night ops specialists tire faster during the day. Others tire faster during the night.
 	if (NightTime())
 	{
-		if ( gGameOptions.fNewTraitSystem ) // SANDRO - Old/New traits
-		{
-			if ( !HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
-				bDivisor -= 3;
-		}
-		else
-			bDivisor -= 4-(2*NUM_SKILL_TRAITS( pSoldier, NIGHTOPS_OT ));
+		if ( !HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
+			bDivisor -= 3;
 	}
 	else
 	{
-		if ( gGameOptions.fNewTraitSystem ) // SANDRO - Old/New traits
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
-				bDivisor -= 3;
-		}
-		else
-			bDivisor -= (2*NUM_SKILL_TRAITS( pSoldier, NIGHTOPS_OT ));
+		if ( HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ) )
+			bDivisor -= 3;
 	}
 	
 	// Re-enforce limits
@@ -5257,66 +4964,63 @@ void FatigueCharacter( SOLDIERTYPE *pSoldier )
 	}
 
 	// SANDRO - STOMP traits
-	if( gGameOptions.fNewTraitSystem )
+	// bonus for ranger traveling between sectors
+	if ( pSoldier->flags.fBetweenSectors && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
 	{
-		// bonus for ranger traveling between sectors
-		if ( pSoldier->flags.fBetweenSectors && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+		bMaxBreathLoss = (bMaxBreathLoss * (100 - gSkillTraitValues.ubRABreathForTravellingReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) ) / 100); 
+	}
+	// sevenfm: penalty for using binocs when traveling
+	if (pSoldier->flags.fBetweenSectors && HasActiveBinocsInHands(pSoldier) && !HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+	{
+		bMaxBreathLoss = bMaxBreathLoss * (100 + 25) / 100;
+	}
+	// primitive people get exhausted slower
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PRIMITIVE )
+	{	
+		switch ( pSoldier->bAssignment )
 		{
-			bMaxBreathLoss = (bMaxBreathLoss * (100 - gSkillTraitValues.ubRABreathForTravellingReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) ) / 100); 
+			case DOCTOR:
+			case REPAIR:
+			case TRAIN_TEAMMATE:
+			case TRAIN_TOWN:
+				break;
+			case TRAIN_BY_OTHER:
+			case TRAIN_SELF:
+				switch (pSoldier->bTrainStat)
+				{
+					case LEADERSHIP:
+					case MECHANICAL:
+					case MEDICAL:
+					case EXPLOSIVE_ASSIGN:
+						break;
+					default:
+						bMaxBreathLoss = (bMaxBreathLoss * 9 / 10);
+						break;
+				}
+				break;
+			default:
+				bMaxBreathLoss = (bMaxBreathLoss * 9 / 10);
+				break;
 		}
-		// sevenfm: penalty for using binocs when traveling
-		if (pSoldier->flags.fBetweenSectors && HasActiveBinocsInHands(pSoldier) && !HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+	}
+	// Picifist actually gain morale, when on peaceful assignments
+	else if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PACIFIST )
+	{
+		switch ( pSoldier->bAssignment )
 		{
-			bMaxBreathLoss = bMaxBreathLoss * (100 + 25) / 100;
-		}
-		// primitive people get exhausted slower
-		if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PRIMITIVE )
-		{	
-			switch ( pSoldier->bAssignment )
-			{
-				case DOCTOR:
-				case REPAIR:
-				case TRAIN_TEAMMATE:
-				case TRAIN_TOWN:
-					break;
-				case TRAIN_BY_OTHER:
-				case TRAIN_SELF:
-					switch (pSoldier->bTrainStat)
-					{
-						case LEADERSHIP:
-						case MECHANICAL:
-						case MEDICAL:
-						case EXPLOSIVE_ASSIGN:
-							break;
-						default:
-							bMaxBreathLoss = (bMaxBreathLoss * 9 / 10);
-							break;
-					}
-					break;
-				default:
-					bMaxBreathLoss = (bMaxBreathLoss * 9 / 10);
-					break;
-			}
-		}
-		// Picifist actually gain morale, when on peaceful assignments
-		else if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PACIFIST )
-		{
-			switch ( pSoldier->bAssignment )
-			{
-				case DOCTOR:
-				case REPAIR:
-				case TRAIN_TEAMMATE:
-					if ( Chance( 60 ) )
-						HandleMoraleEvent( pSoldier, MORALE_PACIFIST_GAIN_NONCOMBAT, pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ );
-					break;
-				case TRAIN_BY_OTHER:
-				case TRAIN_SELF:
-				case SNITCH_SPREAD_PROPAGANDA:
-				case SNITCH_GATHER_RUMOURS:
-					if ( Chance( 20 ) )
-						HandleMoraleEvent( pSoldier, MORALE_PACIFIST_GAIN_NONCOMBAT, pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ );
-					break;
-			}
+			case DOCTOR:
+			case REPAIR:
+			case TRAIN_TEAMMATE:
+				if ( Chance( 60 ) )
+					HandleMoraleEvent( pSoldier, MORALE_PACIFIST_GAIN_NONCOMBAT, pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ );
+				break;
+			case TRAIN_BY_OTHER:
+			case TRAIN_SELF:
+			case SNITCH_SPREAD_PROPAGANDA:
+			case SNITCH_GATHER_RUMOURS:
+				if ( Chance( 20 ) )
+					HandleMoraleEvent( pSoldier, MORALE_PACIFIST_GAIN_NONCOMBAT, pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ );
+				break;
 		}
 	}
 
@@ -5412,7 +5116,7 @@ void HandleTrainingInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 		sBestTrainingPts = -1;
 
 		// search team for active instructors in this sector
-		for (uiCnt = 0, pTrainer = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; uiCnt++, pTrainer++)
+		for (uiCnt = 0, pTrainer = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; uiCnt++, pTrainer++)
 		{
 			if( pTrainer->bActive && ( pTrainer->sSectorX == sMapX ) && ( pTrainer->sSectorY == sMapY ) && ( pTrainer->bSectorZ == bZ) )
 			{
@@ -5434,7 +5138,7 @@ void HandleTrainingInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 	}
 
 	// now search team for active self-trainers in this sector
-	for (uiCnt = 0, pStudent = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++uiCnt, pStudent++)
+	for (uiCnt = 0, pStudent = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++uiCnt, pStudent++)
 	{
 		// see if this merc is active and in the same sector
 		if( ( pStudent->bActive) && ( pStudent->sSectorX == sMapX ) && ( pStudent->sSectorY == sMapY ) && ( pStudent->bSectorZ == bZ ) )
@@ -5499,7 +5203,7 @@ void HandleTrainingInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 		ubTownTrainers = 0;
 
 		// build list of all the town trainers in this sector and their training pts
-		for (uiCnt = 0, pTrainer = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; uiCnt++, pTrainer++)
+		for (uiCnt = 0, pTrainer = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; uiCnt++, pTrainer++)
 		{
 			if( pTrainer->bActive && ( pTrainer->sSectorX == sMapX ) && ( pTrainer->sSectorY == sMapY ) && ( pTrainer->bSectorZ == bZ ) )
 			{
@@ -5567,7 +5271,7 @@ void HandleRadioScanInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 
 	// we will count the number of radio operators in this sector that have scanned successfully this hour. The higher this number, the higher the chance to detect enemy patrols!
 	// search team for radio operators in this sector that performed this assignemnt successfully
-	for (uiCnt = 0, pSoldier = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++uiCnt, pSoldier++)
+	for (uiCnt = 0, pSoldier = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++uiCnt, pSoldier++)
 	{
 		if( pSoldier->bActive && ( pSoldier->sSectorX == sMapX ) && ( pSoldier->sSectorY == sMapY ) && ( pSoldier->bSectorZ == bZ) )
 		{
@@ -5671,7 +5375,7 @@ void HandleRadioScanInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 	}
 
 	// award experience to all radio operators
-	for (uiCnt = 0, pSoldier = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++uiCnt, pSoldier++)
+	for (uiCnt = 0, pSoldier = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++uiCnt, pSoldier++)
 	{
 		if( pSoldier->bActive && ( pSoldier->sSectorX == sMapX ) && ( pSoldier->sSectorY == sMapY ) && ( pSoldier->bSectorZ == bZ) )
 		{
@@ -5717,7 +5421,7 @@ void HandleSpreadingPropagandaInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 
 	// we will count the number of snitches in this sector that have spread propaganda successfully this hour. The higher this number, the higher loyalty increase!
 	// search team for snitches in this sector that performed this assignment successfully
-	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; uiCnt++, pSnitch++)
+	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; uiCnt++, pSnitch++)
 	{
 		if( ( pSnitch->bActive && pSnitch->flags.fMercAsleep == FALSE && EnoughTimeOnAssignment( pSnitch ) ) &&
 			( pSnitch->bAssignment == SNITCH_SPREAD_PROPAGANDA || pSnitch->bAssignment == FACILITY_SPREAD_PROPAGANDA || pSnitch->bAssignment == FACILITY_SPREAD_PROPAGANDA_GLOBAL ) &&
@@ -5753,7 +5457,7 @@ void HandleSpreadingPropagandaInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 	IncrementTownLoyalty( ubTownId, uiPropagandaEffect );
 
 	// award experience to all snitches
-	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++uiCnt, pSnitch++)
+	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++uiCnt, pSnitch++)
 	{
 		if( pSnitch->bActive && ( pSnitch->sSectorX == sMapX ) && ( pSnitch->sSectorY == sMapY ) && ( pSnitch->bSectorZ == bZ) )
 		{
@@ -5773,7 +5477,7 @@ void HandlePropagandaCost(void)
 	UINT32 uiCnt = 0;
 
 	// check all active snitches
-	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++uiCnt, pSnitch++)
+	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++uiCnt, pSnitch++)
 	{
 		if (pSnitch->bActive && 
 			pSnitch->flags.fMercAsleep == FALSE && 
@@ -5793,7 +5497,7 @@ UINT32 HandlePropagandaBlockingBadNewsInTown( INT8 bTownId, UINT32 uiLoyaltyDecr
 	UINT32 uiNewLoyaltyDecrease = uiLoyaltyDecrease;
 
 	// search team for snitches in this sector that performed this assignment successfully
-	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++uiCnt, pSnitch++)
+	for (uiCnt = 0, pSnitch = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++uiCnt, pSnitch++)
 	{
 		if( ( pSnitch->bActive && pSnitch->flags.fMercAsleep == FALSE && EnoughTimeOnAssignment( pSnitch ) ) &&
 			( pSnitch->bAssignment == SNITCH_SPREAD_PROPAGANDA || pSnitch->bAssignment == FACILITY_SPREAD_PROPAGANDA || pSnitch->bAssignment == FACILITY_SPREAD_PROPAGANDA_GLOBAL ) &&
@@ -6089,7 +5793,7 @@ INT16 GetBonusTrainingPtsDueToInstructor( SOLDIERTYPE *pInstructor, SOLDIERTYPE 
 	// don't use natural skill - if the guy's too doped up to tell what he know, student learns nothing until sobriety returns!
 	/////////////////////////////////////////////////////////////////////////
 	// SANDRO - Teaching Skill now increases the effective skill to determine if we can instruct other mercs
-	if( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pInstructor, TEACHING_NT ))
+	if( HAS_SKILL_TRAIT( pInstructor, TEACHING_NT ))
 	{
 		if( bTraineeSkill >= (bTrainerEffSkill + (INT16)(gSkillTraitValues.ubTGEffectiveSkillValueForTeaching)) )
 			return ( 0 );
@@ -6100,46 +5804,19 @@ INT16 GetBonusTrainingPtsDueToInstructor( SOLDIERTYPE *pInstructor, SOLDIERTYPE 
 	}
 
 	// old/new teaching trait behaviour - SANDRO
-	if( gGameOptions.fNewTraitSystem )
+	// SANDRO - make difference between stats min 10, so if teaching trait is in place and instructor has lesser stat than trainee, the value doesn't go negative
+	// calculate effective training pts
+	sTrainingPts = max( 10, ( bTrainerEffSkill - bTraineeSkill )) * ( bTraineeEffWisdom + ( EffectiveWisdom( pInstructor ) + EffectiveLeadership( pInstructor ) ) / 2 ) / gGameExternalOptions.ubInstructedTrainingDivisor;
+	// calculate normal training pts - what it would be if his stats were "normal" (ignoring drugs, fatigue)
+	*pusMaxPts	= max( 10, ( bTrainerNatSkill - bTraineeSkill )) * ( bTraineeNatWisdom + ( pInstructor->stats.bWisdom + pInstructor->stats.bLeadership ) / 2 ) / gGameExternalOptions.ubInstructedTrainingDivisor;
+
+	// penalty for non-specialized mercs
+	bTrainingBonus = bTrainingBonus * (100 + gSkillTraitValues.bSpeedModifierTeachingOthers) / 100;
+
+	// check for teaching skill bonuses
+	if ( HAS_SKILL_TRAIT( pInstructor, TEACHING_NT) )
 	{
-		// SANDRO - make difference between stats min 10, so if teaching trait is in place and instructor has lesser stat than trainee, the value doesn't go negative
-		// calculate effective training pts
-		sTrainingPts = max( 10, ( bTrainerEffSkill - bTraineeSkill )) * ( bTraineeEffWisdom + ( EffectiveWisdom( pInstructor ) + EffectiveLeadership( pInstructor ) ) / 2 ) / gGameExternalOptions.ubInstructedTrainingDivisor;
-		// calculate normal training pts - what it would be if his stats were "normal" (ignoring drugs, fatigue)
-		*pusMaxPts	= max( 10, ( bTrainerNatSkill - bTraineeSkill )) * ( bTraineeNatWisdom + ( pInstructor->stats.bWisdom + pInstructor->stats.bLeadership ) / 2 ) / gGameExternalOptions.ubInstructedTrainingDivisor;
-
-		// penalty for non-specialized mercs
-		bTrainingBonus = bTrainingBonus * (100 + gSkillTraitValues.bSpeedModifierTeachingOthers) / 100;
-
-		// check for teaching skill bonuses
-		if ( HAS_SKILL_TRAIT( pInstructor, TEACHING_NT) )
-		{
-			bTrainingBonus += gSkillTraitValues.ubTGBonusToTeachOtherMercs;
-		}
-	}
-	else
-	{
-		// calculate effective training pts
-		sTrainingPts = ( bTrainerEffSkill - bTraineeSkill ) * ( bTraineeEffWisdom + ( EffectiveWisdom( pInstructor ) + EffectiveLeadership( pInstructor ) ) / 2 ) / gGameExternalOptions.ubInstructedTrainingDivisor;
-		// calculate normal training pts - what it would be if his stats were "normal" (ignoring drugs, fatigue)
-		*pusMaxPts	= ( bTrainerNatSkill - bTraineeSkill ) * ( bTraineeNatWisdom + ( pInstructor->stats.bWisdom + pInstructor->stats.bLeadership ) / 2 ) / gGameExternalOptions.ubInstructedTrainingDivisor;
-
-		// put in a minimum (that can be reduced due to instructor being tired?)
-		if (*pusMaxPts <= 0) // stay safe
-		{
-			// we know trainer is better than trainee, make sure they are at least 10 pts better
-			if ( bTrainerEffSkill > bTraineeSkill + 10 )
-			{
-				sTrainingPts = 1;
-				*pusMaxPts = 1;
-			}
-		}
-
-		// check for teaching skill bonuses
-		if ( HAS_SKILL_TRAIT( pInstructor, TEACHING_OT) )
-		{
-			bTrainingBonus += (gGameExternalOptions.ubTeachBonusToTrain * NUM_SKILL_TRAITS( pInstructor, TEACHING_OT));
-		}
+		bTrainingBonus += gSkillTraitValues.ubTGBonusToTeachOtherMercs;
 	}
 	/////////////////////////////////////////////////////////////////////////
 
@@ -6232,36 +5909,33 @@ INT16 GetSoldierTrainingPts( SOLDIERTYPE *pSoldier, INT8 bTrainStat, UINT16 *pus
 	sTrainingPts = __max( ( ( EffectiveWisdom( pSoldier ) * ( gGameExternalOptions.ubTrainingSkillMax - bSkill ) ) / gGameExternalOptions.ubSelfTrainingDivisor ), 1 );
 
 	// SANDRO - STOMP traits
-	if ( gGameOptions.fNewTraitSystem )
+	// Teaching trait helps to practice self a little
+	if ( HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ) && pSoldier->bAssignment == TRAIN_SELF )
 	{
-		// Teaching trait helps to practice self a little
-		if ( HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ) && pSoldier->bAssignment == TRAIN_SELF )
+		// +25%
+		*pusMaxPts += (*pusMaxPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
+		bTrainingBonus += gSkillTraitValues.ubTGBonusOnPractising;
+		//sTrainingPts += (sTrainingPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
+	}
+	// bonus for practising for intellectuals
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
+	{
+		// +10%
+		*pusMaxPts += (*pusMaxPts / 10);
+		bTrainingBonus += 10;
+		//sTrainingPts += (sTrainingPts / 10);
+	}
+	// bonus for practising for intellectuals
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
+	{
+		switch (bTrainStat)
 		{
-			// +25%
-			*pusMaxPts += (*pusMaxPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
-			bTrainingBonus += gSkillTraitValues.ubTGBonusOnPractising;
-			//sTrainingPts += (sTrainingPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
-		}
-		// bonus for practising for intellectuals
-		if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
-		{
-			// +10%
-			*pusMaxPts += (*pusMaxPts / 10);
-			bTrainingBonus += 10;
-			//sTrainingPts += (sTrainingPts / 10);
-		}
-		// bonus for practising for intellectuals
-		if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
-		{
-			switch (bTrainStat)
-			{
-				case MECHANICAL:
-				case MEDICAL:
-				case EXPLOSIVE_ASSIGN:
-					*pusMaxPts -= (*pusMaxPts / 20);
-					bTrainingBonus -= 5;
-					break;
-			}
+			case MECHANICAL:
+			case MEDICAL:
+			case EXPLOSIVE_ASSIGN:
+				*pusMaxPts -= (*pusMaxPts / 20);
+				bTrainingBonus -= 5;
+				break;
 		}
 	}
 
@@ -6354,36 +6028,33 @@ INT16 GetSoldierStudentPts( SOLDIERTYPE *pSoldier, INT8 bTrainStat, UINT16 *pusM
 	sTrainingPts = __max( ( ( EffectiveWisdom( pSoldier ) * ( gGameExternalOptions.ubTrainingSkillMax - bSkill ) ) / gGameExternalOptions.ubSelfTrainingDivisor ), 1 );
 
 	// SANDRO - STOMP traits
-	if ( gGameOptions.fNewTraitSystem )
+	// Teaching trait helps to practice self a little
+	if ( HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ) && pSoldier->bAssignment == TRAIN_SELF )
 	{
-		// Teaching trait helps to practice self a little
-		if ( HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ) && pSoldier->bAssignment == TRAIN_SELF )
+		// +25%
+		*pusMaxPts += (*pusMaxPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
+		bTrainingBonus += gSkillTraitValues.ubTGBonusOnPractising;
+		//sTrainingPts += (sTrainingPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
+	}
+	// bonus for practising for intellectuals
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
+	{
+		// +10%
+		*pusMaxPts += (*pusMaxPts / 10);
+		bTrainingBonus += 10;
+		//sTrainingPts += (sTrainingPts / 10);
+	}
+	// bonus for practising for intellectuals
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
+	{
+		switch (bTrainStat)
 		{
-			// +25%
-			*pusMaxPts += (*pusMaxPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
-			bTrainingBonus += gSkillTraitValues.ubTGBonusOnPractising;
-			//sTrainingPts += (sTrainingPts * gSkillTraitValues.ubTGBonusOnPractising / 100);
-		}
-		// bonus for practising for intellectuals
-		if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
-		{
-			// +10%
-			*pusMaxPts += (*pusMaxPts / 10);
-			bTrainingBonus += 10;
-			//sTrainingPts += (sTrainingPts / 10);
-		}
-		// bonus for practising for intellectuals
-		if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
-		{
-			switch (bTrainStat)
-			{
-				case MECHANICAL:
-				case MEDICAL:
-				case EXPLOSIVE_ASSIGN:
-					*pusMaxPts -= (*pusMaxPts / 20);
-					bTrainingBonus -= 5;
-					break;
-			}
+			case MECHANICAL:
+			case MEDICAL:
+			case EXPLOSIVE_ASSIGN:
+				*pusMaxPts -= (*pusMaxPts / 20);
+				bTrainingBonus -= 5;
+				break;
 		}
 	}
 
@@ -6413,7 +6084,7 @@ INT16 GetSoldierStudentPts( SOLDIERTYPE *pSoldier, INT8 bTrainStat, UINT16 *pusM
 	sBestTrainingPts = -1;
 
 	// search team for active instructors in this sector
-	for (uiCnt = 0, pTrainer = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++uiCnt, pTrainer++)
+	for (uiCnt = 0, pTrainer = MercPtrs[uiCnt]; uiCnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++uiCnt, pTrainer++)
 	{
 		if( pTrainer->bActive && ( pTrainer->sSectorX == pSoldier->sSectorX ) && ( pTrainer->sSectorY == pSoldier->sSectorY ) && ( pTrainer->bSectorZ == pSoldier->bSectorZ) )
 		{
@@ -7296,37 +6967,27 @@ INT16 GetTownTrainPtsForCharacter( SOLDIERTYPE *pTrainer, UINT16 *pusMaxPts )
 	sTotalTrainingPts = ( EffectiveWisdom( pTrainer ) + EffectiveLeadership ( pTrainer ) + ( 10 * EffectiveExpLevel ( pTrainer, FALSE ) ) ) * gGameExternalOptions.ubTownMilitiaTrainingRate;
 
 	// check for teaching bonuses
-	if( gGameOptions.fNewTraitSystem ) // old/new traits - SANDRO 
-	{
-		sTrainingBonus += gSkillTraitValues.bSpeedModifierTrainingMilitia; // penalty for untrained mercs
+	sTrainingBonus += gSkillTraitValues.bSpeedModifierTrainingMilitia; // penalty for untrained mercs
 
-		// bonus for teching trait
-		if ( HAS_SKILL_TRAIT( pTrainer, TEACHING_NT) )
-		{
-			sTrainingBonus += gSkillTraitValues.ubTGBonusToTrainMilitia;
-		}
-		// +10% for Assertive people
-		if ( gMercProfiles[pTrainer->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
-		{
-			sTrainingBonus += 10;
-		}
-		// -5% for Aggressive people
-		else if ( gMercProfiles[pTrainer->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
-		{
-			sTrainingBonus -= 5;
-		}
-		// +5% for Phlegmatic people
-		else if ( gMercProfiles[pTrainer->ubProfile].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC )
-		{
-			sTrainingBonus += 5;
-		}
-	}
-	else
+	// bonus for teching trait
+	if ( HAS_SKILL_TRAIT( pTrainer, TEACHING_NT) )
 	{
-		if ( HAS_SKILL_TRAIT( pTrainer, TEACHING_OT) )
-		{
-			sTrainingBonus += (gGameExternalOptions.ubTeachBonusToTrain * NUM_SKILL_TRAITS( pTrainer, TEACHING_OT));
-		}
+		sTrainingBonus += gSkillTraitValues.ubTGBonusToTrainMilitia;
+	}
+	// +10% for Assertive people
+	if ( gMercProfiles[pTrainer->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
+	{
+		sTrainingBonus += 10;
+	}
+	// -5% for Aggressive people
+	else if ( gMercProfiles[pTrainer->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
+	{
+		sTrainingBonus -= 5;
+	}
+	// +5% for Phlegmatic people
+	else if ( gMercProfiles[pTrainer->ubProfile].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC )
+	{
+		sTrainingBonus += 5;
 	}
 
 	// RPCs get a small training bonus for being more familiar with the locals and their customs/needs than outsiders
@@ -7533,7 +7194,7 @@ void HandleNaturalHealing( void )
 	INT32 cnt = 0;
 
 	// go through list of characters, find all who are on this assignment
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt,pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt,pTeamSoldier++)
 	{
 		if( pTeamSoldier->bActive )
 		{
@@ -7634,7 +7295,6 @@ void HandleHealingByNaturalCauses( SOLDIERTYPE *pSoldier )
 	uiPercentPoison = ( pSoldier->bPoisonSum * 100 ) / pSoldier->stats.bLifeMax;
 
 	// SANDRO - experimental - increase health regeneration of soldiers when doctors are around
-	if ( gGameOptions.fNewTraitSystem )
 	{
 		SOLDIERTYPE *	pMedic = NULL;
 		UINT8			cnt;
@@ -7667,11 +7327,6 @@ void HandleHealingByNaturalCauses( SOLDIERTYPE *pSoldier )
 			// gain that many hundredths of life points back, divided by the activity level modifier
 			pSoldier->sFractLife += ( INT16 ) ((( uiPercentHealth / bActivityLevelDivisor ) * usFacilityModifier) / 100 );
 		}
-	}
-	else // original
-	{
-		// gain that many hundredths of life points back, divided by the activity level modifier
-		pSoldier->sFractLife += ( INT16 ) ((( uiPercentHealth / bActivityLevelDivisor ) * usFacilityModifier) / 100 );
 	}
 
 	// Flugente: reduce gained life because of poison
@@ -7728,7 +7383,7 @@ void UpDateSoldierLife( SOLDIERTYPE *pSoldier )
 		AddStrategicEvent( EVENT_BANDAGE_BLEEDING_MERCS, GetWorldTotalMin() + 1, 0 );
 
 	// SANDRO - when being healed normally, reduce insta-healable HPs value 
-	if ( gGameOptions.fNewTraitSystem && pSoldier->iHealableInjury > 0 ) 
+	if ( pSoldier->iHealableInjury > 0 ) 
 	{
 		pSoldier->iHealableInjury -= sAddedLife * 100;
 
@@ -8675,7 +8330,7 @@ BOOLEAN MakeSureToolKitIsInHand( SOLDIERTYPE *pSoldier )
 	if( Item[pSoldier->inv[HANDPOS].usItem].usItemClass & (IC_WEAPON | IC_PUNCH) && !pSoldier->inv[SECONDHANDPOS].exists())
 		SwapObjs(pSoldier, HANDPOS, SECONDHANDPOS, TRUE);
 	// Else, if the gun sling slot is free, and the item can go there, it will.
-	else if( UsingNewInventorySystem() && !pSoldier->inv[GUNSLINGPOCKPOS].exists() && CanItemFitInPosition(pSoldier, &pSoldier->inv[HANDPOS], GUNSLINGPOCKPOS, FALSE) )
+	else if( !pSoldier->inv[GUNSLINGPOCKPOS].exists() && CanItemFitInPosition(pSoldier, &pSoldier->inv[HANDPOS], GUNSLINGPOCKPOS, FALSE) )
 		SwapObjs(pSoldier, HANDPOS, GUNSLINGPOCKPOS, TRUE);
 	else if(!CanItemFitInPosition(pSoldier, &pSoldier->inv[HANDPOS], bToolkitPocket, FALSE))
 		SwapObjs(pSoldier, HANDPOS, SECONDHANDPOS, TRUE);
@@ -8729,7 +8384,7 @@ BOOLEAN MakeSureMedKitIsInHand(SOLDIERTYPE *pSoldier, bool bAllow1stAidKit)
 				SwapObjs(pSoldier, HANDPOS, bPocket, TRUE);
 				return(TRUE);
 			}
-			else if (UsingNewInventorySystem())
+			else
 			{
 				// Else, if the gun sling slot is free, and the item can go there, it will.
 				if (!pSoldier->inv[GUNSLINGPOCKPOS].exists() && CanItemFitInPosition(pSoldier, &pSoldier->inv[HANDPOS], GUNSLINGPOCKPOS, FALSE))
@@ -8737,15 +8392,6 @@ BOOLEAN MakeSureMedKitIsInHand(SOLDIERTYPE *pSoldier, bool bAllow1stAidKit)
 				else if (!pSoldier->inv[GUNSLINGPOCKPOS].exists() && CanItemFitInPosition(pSoldier, &pSoldier->inv[SECONDHANDPOS], GUNSLINGPOCKPOS, FALSE))
 					SwapObjs(pSoldier, SECONDHANDPOS, GUNSLINGPOCKPOS, TRUE);
 				else if (CanItemFitInPosition(pSoldier, &pSoldier->inv[HANDPOS], bPocket, FALSE))
-					SwapObjs(pSoldier, HANDPOS, bPocket, TRUE);
-				else if (CanItemFitInPosition(pSoldier, &pSoldier->inv[SECONDHANDPOS], bPocket, FALSE))
-					SwapObjs(pSoldier, SECONDHANDPOS, bPocket, TRUE);
-				else if (!AutoPlaceObject(pSoldier, &pSoldier->inv[HANDPOS], FALSE, GUNSLINGPOCKPOS, FALSE) && !AutoPlaceObject(pSoldier, &pSoldier->inv[SECONDHANDPOS], FALSE, GUNSLINGPOCKPOS, FALSE))
-					can_swap = false;
-			}
-			else
-			{
-				if (CanItemFitInPosition(pSoldier, &pSoldier->inv[HANDPOS], bPocket, FALSE))
 					SwapObjs(pSoldier, HANDPOS, bPocket, TRUE);
 				else if (CanItemFitInPosition(pSoldier, &pSoldier->inv[SECONDHANDPOS], bPocket, FALSE))
 					SwapObjs(pSoldier, SECONDHANDPOS, bPocket, TRUE);
@@ -10578,7 +10224,7 @@ void CreateDestroyMouseRegionsForRadioMenu(void)
 
 	if ((fShowRadioMenu == TRUE) && (fCreated == FALSE) && (g_StrategicMilitiaCall.GetRadioBoxID() != -1))
 	{
-		// –ü—Ä–∏–Ω—É–¥–∏—Ç–µ–ª—å–Ω–æ –≤—ã—Å—Ç—Ä–∞–∏–≤–∞–µ–º –∫–æ–æ—Ä–¥–∏–Ω–∞—Ç—ã –ø–µ—Ä–µ–¥ —Ñ–∏–∫—Å–∞—Ü–∏–µ–π –º—ã—à–∏
+		// œËÌÛ‰ËÚÂÎ¸ÌÓ ‚˚ÒÚ‡Ë‚‡ÂÏ ÍÓÓ‰ËÌ‡Ú˚ ÔÂÂ‰ ÙËÍÒ‡ˆËÂÈ Ï˚¯Ë
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(g_StrategicMilitiaCall.GetRadioBoxID(), gRadioMenuRegion, RadioMenuMvtCallBack, RadioMenuBtnCallback);
 		fCreated = TRUE;
@@ -10597,7 +10243,7 @@ void CreateDestroyMouseRegionsForRadioSectorMenu(void)
 
 	if ((fShowRadioSectorMenu == TRUE) && (fCreated == FALSE) && (g_StrategicMilitiaCall.GetSectorBoxID() != -1))
 	{
-		// –°–∏–Ω—Ö—Ä–æ–Ω–∏–∑–∏—Ä—É–µ–º –ø–æ–ª–æ–∂–µ–Ω–∏–µ 3-–≥–æ –º–µ–Ω—é –∏ —Å—Ä–∞–∑—É –≤–µ—à–∞–µ–º –º—ã—à—å
+		// —ËÌıÓÌËÁËÛÂÏ ÔÓÎÓÊÂÌËÂ 3-„Ó ÏÂÌ˛ Ë Ò‡ÁÛ ‚Â¯‡ÂÏ Ï˚¯¸
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(g_StrategicMilitiaCall.GetSectorBoxID(), gRadioSectorMenuRegion, RadioSectorMenuMvtCallBack, RadioSectorMenuBtnCallback);
 		fCreated = TRUE;
@@ -10616,7 +10262,7 @@ void CreateDestroyMouseRegionsForRadioNumberMenu(void)
 
 	if ((fShowRadioNumberMenu == TRUE) && (fCreated == FALSE) && (g_StrategicMilitiaCall.GetNumberBoxID() != -1))
 	{
-		// –°–∏–Ω—Ö—Ä–æ–Ω–∏–∑–∏—Ä—É–µ–º –ø–æ–ª–æ–∂–µ–Ω–∏–µ 4-–≥–æ –º–µ–Ω—é –∏ –≤–µ—à–∞–µ–º –º—ã—à—å
+		// —ËÌıÓÌËÁËÛÂÏ ÔÓÎÓÊÂÌËÂ 4-„Ó ÏÂÌ˛ Ë ‚Â¯‡ÂÏ Ï˚¯¸
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(g_StrategicMilitiaCall.GetNumberBoxID(), gRadioNumberMenuRegion, RadioNumberMenuMvtCallBack, RadioNumberMenuBtnCallback);
 		fCreated = TRUE;
@@ -10703,7 +10349,7 @@ void RadioMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 			fShowRadioMenu = FALSE;
 		}
 		else if ((iValue == RADIO_MENU_SCAN) && pSoldier) {
-			// –õ–æ–≥–∏–∫–∞ —Å–∫–∞–Ω–∏—Ä–æ–≤–∞–Ω–∏—è —Ä–∞–¥–∏–æ—Å—Ç–∞–Ω—Ü–∏–µ–π...
+			// ÀÓ„ËÍ‡ ÒÍ‡ÌËÓ‚‡ÌËˇ ‡‰ËÓÒÚ‡ÌˆËÂÈ...
 		}
 		else if ((iValue == RADIO_MENU_CALL_MILITIA) && pSoldier) {
 			if (g_StrategicMilitiaCall.CanCharacterCallMilitia(pSoldier)) {
@@ -10746,28 +10392,28 @@ void RadioSectorMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 
 void RadioNumberMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 {
-	// –ò—Å–ø–æ–ª—å–∑—É–µ–º –∫–æ–Ω—Å—Ç–∞–Ω—Ç—É NUM_MENU_ALL –¥–ª—è —Ä–∞–∑–º–µ—Ä–∞ –º–∞—Å—Å–∏–≤–∞, —á—Ç–æ–±—ã –∏–∑–±–µ–∂–∞—Ç—å –ø—Ä–µ–¥—É–ø—Ä–µ–∂–¥–µ–Ω–∏–π –∫–æ–º–ø–∏–ª—è—Ç–æ—Ä–∞
+	// »ÒÔÓÎ¸ÁÛÂÏ ÍÓÌÒÚ‡ÌÚÛ NUM_MENU_ALL ‰Îˇ ‡ÁÏÂ‡ Ï‡ÒÒË‚‡, ˜ÚÓ·˚ ËÁ·ÂÊ‡Ú¸ ÔÂ‰ÛÔÂÊ‰ÂÌËÈ ÍÓÏÔËÎˇÚÓ‡
 	static const UINT16 usRadioNumbers[MilitiaCall::NUM_MENU_ALL] = { 5, 10, 15, 20, 30, 40 };
 	INT32 iValue = MSYS_GetRegionUserData(pRegion, 0);
 	SOLDIERTYPE* pSoldier = GetSelectedAssignSoldier(FALSE);
 
 	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
-		// –ò–°–ü–†–ê–í–õ–ï–ù–ò–ï: –ó–∞–º–µ–Ω–∏–ª–∏ –Ω–µ–Ω–∞–π–¥–µ–Ω–Ω—É—é RADIO_NUMBER_MENU_CANCEL –Ω–∞ –∫–æ–Ω—Å—Ç–∞–Ω—Ç—É –∏–∑ –∫–ª–∞—Å—Å–∞
+		// »—œ–¿¬À≈Õ»≈: «‡ÏÂÌËÎË ÌÂÌ‡È‰ÂÌÌÛ˛ RADIO_NUMBER_MENU_CANCEL Ì‡ ÍÓÌÒÚ‡ÌÚÛ ËÁ ÍÎ‡ÒÒ‡
 		if (iValue == MilitiaCall::NUM_MENU_CANCEL) {
 			fShowRadioNumberMenu = FALSE;
 		}
 		else if (pSoldier && g_StrategicMilitiaCall.GetRadioSelectedSector() != 0xFFFF) {
 			UINT16 usNumber = 0;
 
-			// –ò–°–ü–†–ê–í–õ–ï–ù–ò–ï: –ó–∞–º–µ–Ω–∏–ª–∏ –º–∞–≥–∏—á–µ—Å–∫–æ–µ —á–∏—Å–ª–æ 6 –Ω–∞ –∫–æ–Ω—Å—Ç–∞–Ω—Ç—É MilitiaCall::NUM_MENU_ALL
-			if (iValue == MilitiaCall::NUM_MENU_ALL) { // –ü—É–ª–ª "–í—Å–µ"
+			// »—œ–¿¬À≈Õ»≈: «‡ÏÂÌËÎË Ï‡„Ë˜ÂÒÍÓÂ ˜ËÒÎÓ 6 Ì‡ ÍÓÌÒÚ‡ÌÚÛ MilitiaCall::NUM_MENU_ALL
+			if (iValue == MilitiaCall::NUM_MENU_ALL) { // œÛÎÎ "¬ÒÂ"
 				UINT16 usSelectedSector = g_StrategicMilitiaCall.GetRadioSelectedSector();
 
-				// –í—ã–∑—ã–≤–∞–µ–º –≥–ª–æ–±–∞–ª—å–Ω—É—é —Ñ—É–Ω–∫—Ü–∏—é –¥–≤–∏–∂–∫–∞ JA2 –¥–ª—è –ø–æ–¥—Å—á–µ—Ç–∞, —Ç–∞–∫ –∫–∞–∫ –º–µ—Ç–æ–¥ –∫–ª–∞—Å—Å–∞ –ø—Ä–∏–≤–∞—Ç–Ω—ã–π
+				// ¬˚Á˚‚‡ÂÏ „ÎÓ·‡Î¸ÌÛ˛ ÙÛÌÍˆË˛ ‰‚ËÊÍ‡ JA2 ‰Îˇ ÔÓ‰Ò˜ÂÚ‡, Ú‡Í Í‡Í ÏÂÚÓ‰ ÍÎ‡ÒÒ‡ ÔË‚‡ÚÌ˚È
 				usNumber = CountAllMilitiaInSector(SECTORX(usSelectedSector), SECTORY(usSelectedSector));
 			}
-			// –ò–°–ü–†–ê–í–õ–ï–ù–ò–ï: –ë–µ–∑–æ–ø–∞—Å–Ω–∞—è –ø—Ä–æ–≤–µ—Ä–∫–∞ –¥–∏–∞–ø–∞–∑–æ–Ω–∞ —Å—Ç—Ä–æ–∫ –∫–æ–ª–∏—á–µ—Å—Ç–≤–∞
+			// »—œ–¿¬À≈Õ»≈: ¡ÂÁÓÔ‡ÒÌ‡ˇ ÔÓ‚ÂÍ‡ ‰Ë‡Ô‡ÁÓÌ‡ ÒÚÓÍ ÍÓÎË˜ÂÒÚ‚‡
 			else if (iValue >= 0 && iValue < MilitiaCall::NUM_MENU_ALL) {
 				usNumber = usRadioNumbers[iValue];
 			}
@@ -10776,7 +10422,7 @@ void RadioNumberMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 				g_StrategicMilitiaCall.ExecuteStrategicMilitiaCall(pSoldier, usNumber);
 			}
 
-			// –ó–∞–∫—Ä—ã–≤–∞–µ–º –≤—Å—é —Ü–µ–ø–æ—á–∫—É –º–µ–Ω—é (—Ñ–∏—á–∞ —É—Å–ø–µ—à–Ω–æ –æ—Ç—Ä–∞–±–æ—Ç–∞–ª–∞)
+			// «‡Í˚‚‡ÂÏ ‚Ò˛ ˆÂÔÓ˜ÍÛ ÏÂÌ˛ (ÙË˜‡ ÛÒÔÂ¯ÌÓ ÓÚ‡·ÓÚ‡Î‡)
 			fShowRadioNumberMenu = FALSE;
 			fShowRadioSectorMenu = FALSE;
 			fShowRadioMenu = FALSE;
@@ -12157,7 +11803,7 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 						/////////////////////////////////////////////////////////////////////////////////////////
 						// SANDRO - added check for surgery
 						// sevenfm: can also use surgery to heal damaged stat
-						if ((pSoldier->iHealableInjury >= MIN_HEALABLE_INJURY || NumberOfDamagedStats(pSoldier) > 0) && gGameOptions.fNewTraitSystem) // if we can heal at least one life point
+						if (pSoldier->iHealableInjury >= MIN_HEALABLE_INJURY || NumberOfDamagedStats(pSoldier) > 0) // if we can heal at least one life point
 						{
 							SOLDIERTYPE * pMedic = NULL;
 							SOLDIERTYPE * pBestMedic = NULL;
@@ -12307,7 +11953,7 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 
 						///////////////////////////////////////////////////////////////////////////////////////////////////////
 						// SANDRO - added check for surgery
-						if( gGameOptions.fNewTraitSystem && ( GetNumberThatCanBeDoctored( pSoldier, HEALABLE_EVER, FALSE, FALSE, TRUE ) > 0 ) && 
+						if( ( GetNumberThatCanBeDoctored( pSoldier, HEALABLE_EVER, FALSE, FALSE, TRUE ) > 0 ) && 
 							( NUM_SKILL_TRAITS( pSoldier, DOCTOR_NT ) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery ) )
 						{
 							CHAR16	zStr[200];
@@ -12377,7 +12023,7 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 						/////////////////////////////////////////////////////////////////////////////////////////
 						// SANDRO - added check for surgery
 						// sevenfm: can also use surgery to heal damaged stat
-						if ((pSoldier->iHealableInjury >= MIN_HEALABLE_INJURY || NumberOfDamagedStats(pSoldier) > 0) && gGameOptions.fNewTraitSystem) // if we can heal at least one life point
+						if (pSoldier->iHealableInjury >= MIN_HEALABLE_INJURY || NumberOfDamagedStats(pSoldier) > 0) // if we can heal at least one life point
 						{
 							SOLDIERTYPE * pMedic = NULL;
 							SOLDIERTYPE * pBestMedic = NULL;
@@ -14524,7 +14170,7 @@ SOLDIERTYPE * GetRobotSoldier( void )
 	INT32 cnt = 0;
 
 	// go through list of characters, find all who are on this assignment
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
 	{
 		if( pTeamSoldier->bActive )
 		{
@@ -15204,12 +14850,7 @@ void SetSoldierAssignment( SOLDIERTYPE *pSoldier, INT8 bAssignment, INT32 iParam
 BOOLEAN CanSoldierRepairSAM( SOLDIERTYPE *pSoldier )
 {
 	// Flugente: certain traits are required for this
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		if ( !HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ) )
-			return(FALSE);
-	}
-	else if ( !HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT ) )
+	if ( !HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ) )
 		return(FALSE);
 
 	//can it be fixed?
@@ -15401,7 +15042,7 @@ BOOLEAN HandleAssignmentExpansionAndHighLightForRadioSectorMenu(void)
 {
 	if (fShowRadioNumberMenu)
 	{
-		// –ò–°–ü–†–ê–í–õ–ï–ù–ò–ï: –ë–µ—Ä–µ–º ID –±–æ–∫—Å–∞ –∏ –∏–Ω–¥–µ–∫—Å –ø–æ–¥—Å–≤–µ—á–µ–Ω–Ω–æ–π —Å—Ç—Ä–æ–∫–∏ –Ω–∞–ø—Ä—è–º—É—é –∏–∑ –∫–ª–∞—Å—Å–∞ —Ñ–∏—á–∏
+		// »—œ–¿¬À≈Õ»≈: ¡ÂÂÏ ID ·ÓÍÒ‡ Ë ËÌ‰ÂÍÒ ÔÓ‰Ò‚Â˜ÂÌÌÓÈ ÒÚÓÍË Ì‡ÔˇÏÛ˛ ËÁ ÍÎ‡ÒÒ‡ ÙË˜Ë
 		INT32 hSectorBox = g_StrategicMilitiaCall.GetSectorBoxID();
 		INT32 iHighLine = g_StrategicMilitiaCall.GetSectorMenuHighLine();
 
@@ -16293,61 +15934,6 @@ void BandageBleedingDyingPatientsBeingTreated( )
 			}
 
 			// if soldier is receiving care
-			/*if( ( pSoldier->bAssignment == PATIENT ) || ( pSoldier->bAssignment == ASSIGNMENT_HOSPITAL ) || ( pSoldier->bAssignment == DOCTOR ) )
-			{
-				// if in the hospital
-				if ( pSoldier->bAssignment == ASSIGNMENT_HOSPITAL )
-				{
-					// this is instantaneous, and doesn't use up any bandages!
-
-					// stop bleeding automatically
-					pSoldier->bBleeding = 0;
-					pSoldier->bPoisonBleeding = 0;
-
-					if ( pSoldier->stats.bLife < OKLIFE )
-					{
-						// SANDRO - added to alter the value of insta-healable injuries for doctors
-						if (pSoldier->iHealableInjury > 0)
-						{
-							pSoldier->iHealableInjury -= ((OKLIFE - pSoldier->stats.bLife) * 100);
-						}
-
-						// convert poison points to poison life points
-						INT8 oldlife = pSoldier->stats.bLife;
-
-						pSoldier->stats.bLife = OKLIFE;
-
-						INT8 lifegained = OKLIFE - oldlife;
-						pSoldier->bPoisonLife = min(pSoldier->bPoisonSum, pSoldier->bPoisonLife + lifegained); 
-					}
-				}
-				else	// assigned to DOCTOR/PATIENT
-				{
-					// see if there's a doctor around who can help him
-					pDoctor = AnyDoctorWhoCanHealThisPatient( pSoldier, HEALABLE_EVER );
-					if ( pDoctor != NULL )
-					{
-						iKitSlot = FindObjClass( pDoctor, IC_MEDKIT );
-						if( iKitSlot != NO_SLOT )
-						{
-							pKit = &( pDoctor->inv[ iKitSlot ] );
-
-							usKitPts = TotalPoints( pKit );
-							if( usKitPts )
-							{
-								uiKitPtsUsed = VirtualSoldierDressWound( pDoctor, pSoldier, pKit, usKitPts, usKitPts, FALSE ); // SANDRO - added variable
-								UseKitPoints( pKit, (UINT16)uiKitPtsUsed, pDoctor );
-
-								// if he is STILL bleeding or dying
-								if( ( pSoldier->bBleeding ) || ( pSoldier->stats.bLife < OKLIFE ) )
-								{
-									fSomeoneStillBleedingDying = TRUE;
-								}
-							}
-						}
-					}
-				}
-			}*/
 
 		}
 	}
@@ -17194,23 +16780,11 @@ UINT8 CalcSoldierNeedForSleep( SOLDIERTYPE *pSoldier )
 
 	// reduce for Night Ops trait	
 	// SANDRO - new traits
-	if (gGameOptions.fNewTraitSystem)
-	{
-		if (HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ))
-			ubNeedForSleep -= gSkillTraitValues.ubNONeedForSleepReduction;
+	if (HAS_SKILL_TRAIT( pSoldier, NIGHT_OPS_NT ))
+		ubNeedForSleep -= gSkillTraitValues.ubNONeedForSleepReduction;
 
-		if ( ubNeedForSleep < 3 )
-			ubNeedForSleep = 3;
-	}
-	else
-	{
-		// HEADROCK HAM 3.6: This is now split and applied depending on whether the merc is resting or working.
-		//ubNeedForSleep -= NUM_SKILL_TRAITS( pSoldier, NIGHTOPS );
-		ubNeedForSleep -= NUM_SKILL_TRAITS( pSoldier, MARTIALARTS_OT );
-
-		if ( ubNeedForSleep < 3 )
-			ubNeedForSleep = 3;
-	}
+	if ( ubNeedForSleep < 3 )
+		ubNeedForSleep = 3;
 
 	// Flugente: ubNeedForSleep can now be influenced by our food situation
 	if ( gGameOptions.fFoodSystem )
@@ -17353,7 +16927,7 @@ void RepairItemsOnOthers( SOLDIERTYPE *pSoldier, UINT8 *pubRepairPtsLeft )
 		fSomethingWasRepairedThisPass = FALSE;
 
 		// look for jammed guns on other soldiers in sector and unjam them
-		for( bLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; bLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; bLoop++ )
+		for( bLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; bLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; bLoop++ )
 		{
 			pOtherSoldier = MercPtrs[ bLoop ];
 
@@ -17374,7 +16948,7 @@ void RepairItemsOnOthers( SOLDIERTYPE *pSoldier, UINT8 *pubRepairPtsLeft )
 			pBestOtherSoldier = NULL;
 
 			// now look for items to repair on other mercs
-			for( bLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; bLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; bLoop++ )
+			for( bLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; bLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; bLoop++ )
 			{
 				pOtherSoldier = MercPtrs[ bLoop ];
 
@@ -18004,22 +17578,10 @@ BOOLEAN CanCharacterTrainMobileMilitia( SOLDIERTYPE *pSoldier )
 			// Read BASE leadership
 			usEffectiveLeadership = pSoldier->stats.bLeadership;
 	 
-			if ( gGameOptions.fNewTraitSystem ) // SANDRO - old/new traits
+			if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
 			{
-				if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
-				{
-					// bonus from Teaching trait
-					usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
-				}
-			}
-			else
-			{
-				// Modifier applied once for each TEACHING level.
-				for (UINT8 i = 0; i < NUM_SKILL_TRAITS( pSoldier, TEACHING_OT ); i++ )
-				{
-					// This is a percentage modifier.
-					usEffectiveLeadership = (usEffectiveLeadership * gGameExternalOptions.usTeacherTraitEffectOnLeadership)/100;
-				}
+				// bonus from Teaching trait
+				usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
 			}
 		}
 		
@@ -18167,22 +17729,10 @@ BOOLEAN CanCharacterTrainMilitiaWithErrorReport( SOLDIERTYPE *pSoldier )
 	// Apply modifier for TEACHER trait, if that feature is activated
 	if ( gGameExternalOptions.usTeacherTraitEffectOnLeadership > 0 && gGameExternalOptions.usTeacherTraitEffectOnLeadership != 100 )
 	{
-		if ( gGameOptions.fNewTraitSystem ) // SANDRO - old/new traits
+		if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
 		{
-			if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
-			{
-				// bonus from Teaching trait
-				usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
-			}
-		}
-		else
-		{
-			// Modifier applied once for each TEACHING level.
-			for (UINT8 i = 0; i < NUM_SKILL_TRAITS( pSoldier, TEACHING_OT ); i++ )
-			{
-				// This is a percentage modifier.
-				usEffectiveLeadership = (usEffectiveLeadership * gGameExternalOptions.usTeacherTraitEffectOnLeadership)/100;
-			}
+			// bonus from Teaching trait
+			usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
 		}
 		usEffectiveLeadership = __min(100,usEffectiveLeadership);
 	}
@@ -18313,22 +17863,10 @@ BOOLEAN CanCharacterTrainMobileMilitiaWithErrorReport( SOLDIERTYPE *pSoldier )
 	// Apply modifier for TEACHER trait, if that feature is activated
 	if ( gGameExternalOptions.usTeacherTraitEffectOnLeadership > 0 && gGameExternalOptions.usTeacherTraitEffectOnLeadership != 100 )
 	{
-		if ( gGameOptions.fNewTraitSystem ) // SANDRO - old/new traits
+		if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
 		{
-			if (HAS_SKILL_TRAIT( pSoldier, TEACHING_NT ))
-			{
-				// bonus from Teaching trait
-				usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
-			}
-		}
-		else
-		{
-			// Modifier applied once for each TEACHING level.
-			for (UINT8 i = 0; i < NUM_SKILL_TRAITS( pSoldier, TEACHING_OT ); i++ )
-			{
-				// This is a percentage modifier.
-				usEffectiveLeadership = (usEffectiveLeadership * gGameExternalOptions.usTeacherTraitEffectOnLeadership)/100;
-			}
+			// bonus from Teaching trait
+			usEffectiveLeadership = (usEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 );
 		}
 		usEffectiveLeadership = __min(100,usEffectiveLeadership);
 	}
@@ -18375,57 +17913,6 @@ BOOLEAN CanCharacterTrainMobileMilitiaWithErrorReport( SOLDIERTYPE *pSoldier )
 
 	// HEADROCK HAM 4: This check is no longer necessary. We can manually restrict mobiles from moving into a city
 	// in-game, so you can train mobiles straight away if you need them.
-	/*
-
-	INT8 bTownId = GetTownIdForSector( pSoldier->sSectorX, pSoldier->sSectorY );
-	SECTORINFO *pSectorInfo = &( SectorInfo[ SECTOR(pSoldier->sSectorX, pSoldier->sSectorY) ] );
-	UINT8 ubUnfullSectorsFound = 0;
-
-	if ( CountMilitia( pSectorInfo ) < gGameExternalOptions.iMaxMilitiaPerSector )
-	{
-		ubUnfullSectorsFound++;
-	}
-	else
-	{
-		iCounter = 0;
-		while( pTownNamesList[ iCounter ] != 0 )
-		{
-			// Are we in this city?
-			if( pTownNamesList[ iCounter] == bTownId )
-			{
-				INT16 sCurrentX = GET_X_FROM_STRATEGIC_INDEX( pTownLocationsList[ iCounter ] );
-				INT16 sCurrentY = GET_Y_FROM_STRATEGIC_INDEX( pTownLocationsList[ iCounter ] );
-
-				pSectorInfo = &( SectorInfo[ SECTOR(sCurrentX, sCurrentY) ] );
-				// if sector has enemies or hasn't already been taken at least once, then
-				if ( !SectorInfo[ SECTOR(sCurrentX, sCurrentY) ].fSurfaceWasEverPlayerControlled || 
-					NumEnemiesInSector( sCurrentX, sCurrentY ) > 0 )
-				{
-					// skip the rest. This sector cannot generate militia anyway. 
-					iCounter++;
-					continue;
-				}
-				else
-				{
-					if (CountMilitia(pSectorInfo) < gGameExternalOptions.iMaxMilitiaPerSector )
-					{
-						// Found a controlled city sector that does not yet have a full garrison
-						ubUnfullSectorsFound++;
-					}
-				}
-			}
-			iCounter++;
-		}
-	}
-	if (ubUnfullSectorsFound)
-	{
-		// At least one city sector is controlled but not full of garrison militia. Can't train mobiles!
-		swprintf(sString, New113HAMMessage[9], gGameExternalOptions.iMaxMilitiaPerSector, pTownNames[bTownId]);
-		DoScreenIndependantMessageBox( sString, MSG_BOX_FLAG_OK, NULL );
-		return (FALSE);
-	}
-
-	*/
 
 	//////////////////////////////////////////
 	// Capacity and Garrison checks in nearby sectors
@@ -20670,32 +20157,20 @@ void RecordNumMilitiaTrainedForMercs( INT16 sX, INT16 sY, INT8 bZ, UINT8 ubMilit
 	UINT8 usTrainerEffectiveLeadership = 0;
 
 	// First, get total leadership value of all trainers
-	for ( pTrainer = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pTrainer++)
+	for ( pTrainer = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pTrainer++)
 	{
 		if (pTrainer->bActive && pTrainer->stats.bLife >= OKLIFE && pTrainer->sSectorX == sX && pTrainer->sSectorY == sY && pTrainer->bSectorZ == bZ &&
 			( (!fMobile && pTrainer->bAssignment == TRAIN_TOWN) || (fMobile && pTrainer->bAssignment == TRAIN_MOBILE) ) )
 		{
 			usTrainerEffectiveLeadership = EffectiveLeadership( pTrainer );
 
-			if ( gGameOptions.fNewTraitSystem ) //old/new traits
-			{
-				// -10% penalty for untrained mercs
-				usTrainerEffectiveLeadership = (usTrainerEffectiveLeadership * (100 + gSkillTraitValues.bSpeedModifierTrainingMilitia) / 100);
+			// -10% penalty for untrained mercs
+			usTrainerEffectiveLeadership = (usTrainerEffectiveLeadership * (100 + gSkillTraitValues.bSpeedModifierTrainingMilitia) / 100);
 
-				if (HAS_SKILL_TRAIT( pTrainer, TEACHING_NT ))
-				{
-					// bonus from Teaching trait
-					usTrainerEffectiveLeadership = __min(100,(usTrainerEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 ));
-				}
-			}
-			// Effective leadership is modified by an INI-based percentage, once for every TEACHING trait level.
-			else if ( gGameExternalOptions.usTeacherTraitEffectOnLeadership > 0 && gGameExternalOptions.usTeacherTraitEffectOnLeadership != 100 )
+			if (HAS_SKILL_TRAIT( pTrainer, TEACHING_NT ))
 			{
-				for (UINT8 i = 0; i < NUM_SKILL_TRAITS( pTrainer, TEACHING_OT ); i++ )
-				{
-					// percentage-based.
-					usTrainerEffectiveLeadership = __min(100,((usTrainerEffectiveLeadership * gGameExternalOptions.usTeacherTraitEffectOnLeadership)/100));
-				}
+				// bonus from Teaching trait
+				usTrainerEffectiveLeadership = __min(100,(usTrainerEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 ));
 			}
 			
 			if (gGameExternalOptions.fLeadershipAffectsMilitiaQuantity)
@@ -20713,32 +20188,20 @@ void RecordNumMilitiaTrainedForMercs( INT16 sX, INT16 sY, INT8 bZ, UINT8 ubMilit
 	}
 	// Now we have to run again and percentually award points towards militia trained
 	cnt = 0;
-	for ( pTrainer = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pTrainer++)
+	for ( pTrainer = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pTrainer++)
 	{
 		if (pTrainer->bActive && pTrainer->stats.bLife >= OKLIFE && pTrainer->sSectorX == sX && pTrainer->sSectorY == sY && pTrainer->bSectorZ == bZ &&
 			( (!fMobile && pTrainer->bAssignment == TRAIN_TOWN) || (fMobile && pTrainer->bAssignment == TRAIN_MOBILE) ) )
 		{
 			usTrainerEffectiveLeadership = EffectiveLeadership( pTrainer );
 
-			if ( gGameOptions.fNewTraitSystem ) //old/new traits
-			{
-				// -10% penalty for untrained mercs
-				usTrainerEffectiveLeadership = (usTrainerEffectiveLeadership * (100 + gSkillTraitValues.bSpeedModifierTrainingMilitia) / 100);
+			// -10% penalty for untrained mercs
+			usTrainerEffectiveLeadership = (usTrainerEffectiveLeadership * (100 + gSkillTraitValues.bSpeedModifierTrainingMilitia) / 100);
 
-				if (HAS_SKILL_TRAIT( pTrainer, TEACHING_NT ))
-				{
-					// bonus from Teaching trait
-					usTrainerEffectiveLeadership = __min(100,(usTrainerEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 ));
-				}
-			}
-			// Effective leadership is modified by an INI-based percentage, once for every TEACHING trait level.
-			else if ( gGameExternalOptions.usTeacherTraitEffectOnLeadership > 0 && gGameExternalOptions.usTeacherTraitEffectOnLeadership != 100 )
+			if (HAS_SKILL_TRAIT( pTrainer, TEACHING_NT ))
 			{
-				for (UINT8 i = 0; i < NUM_SKILL_TRAITS( pTrainer, TEACHING_OT ); i++ )
-				{
-					// percentage-based.
-					usTrainerEffectiveLeadership = __min(100,((usTrainerEffectiveLeadership * gGameExternalOptions.usTeacherTraitEffectOnLeadership)/100));
-				}
+				// bonus from Teaching trait
+				usTrainerEffectiveLeadership = __min(100,(usTrainerEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 ));
 			}
 			
 			if (gGameExternalOptions.fLeadershipAffectsMilitiaQuantity)

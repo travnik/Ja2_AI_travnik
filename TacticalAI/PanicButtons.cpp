@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "AIInternals.h"
 #include "ai.h"
 #include "pathai.h"
@@ -13,7 +10,7 @@
 // sevenfm
 #include "message.h"
 #include "Font Control.h"
-#endif
+#include "GameSettings.h"
 
 #include "Queen Command.h"
 

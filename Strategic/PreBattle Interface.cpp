@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "PreBattle Interface.h"
@@ -49,7 +46,6 @@
 	#include "message.h"
 	#include "CampaignStats.h"				// added by Flugente
 	#include "SkillCheck.h"					// added by Flugente
-#endif
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -66,7 +62,6 @@ extern BOOLEAN gfExitViewer;
 
 extern BOOLEAN fMapScreenBottomDirty;
 
-#include "connect.h"
 
 BOOLEAN gfTacticalTraversal = FALSE;
 GROUP *gpTacticalTraversalGroup = NULL;
@@ -549,8 +544,7 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 
 				// SANDRO - added check if we have a scout in group, needed later
 				// sevenfm: merc with binocs in inventory can prevent ambush during day in good weather
-				if (gGameOptions.fNewTraitSystem &&
-					gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
+				if (gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
 					(HAS_SKILL_TRAIT(MercPtrs[i], SCOUTING_NT) || HasActiveBinocsInHands(MercPtrs[i]) && EnoughTimeOnAssignment(MercPtrs[i], 15)))
 				{
 					fScoutPresent = TRUE;
@@ -814,7 +808,7 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 		if( gfAutomaticallyStartAutoResolve || !fRetreatAnOption ||
 				gubEnemyEncounterCode == ENEMY_AMBUSH_CODE ||
 				gubEnemyEncounterCode == BLOODCAT_AMBUSH_CODE ||
-				gubEnemyEncounterCode == CREATURE_ATTACK_CODE || is_client)
+				gubEnemyEncounterCode == CREATURE_ATTACK_CODE )
 		{
 			DisableButton( iPBButton[ 2 ] );
 			SetButtonFastHelpText( iPBButton[ 2 ], gzNonPersistantPBIText[ 9 ] );
@@ -1537,7 +1531,7 @@ void RetreatMercsCallback( GUI_BUTTON *btn, INT32 reason )
 		{
 			/////////////////////////////////////////////////////////////////////////////////
 			// SANDRO - merc records - times retreated counter
-			for( UINT8 i = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; i <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; i++ )
+			for( UINT8 i = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; i <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; i++ )
 			{
 				if ( MercPtrs[i]->bActive && MercPtrs[i]->stats.bLife >= OKLIFE )
 				{
@@ -1622,139 +1616,6 @@ void GetSoldierConditionInfo( SOLDIERTYPE *pSoldier, STR16 szCondition, UINT8 *p
 	}
 }
 
-/*
-void InvolvedMoveCallback( MOUSE_REGION *reg, INT32 reason )
-{
-	gfRenderPBInterface = TRUE;
-	if( reason & MSYS_CALLBACK_REASON_LOST_MOUSE )
-	{
-		giHilitedInvolved = giHilitedUninvolved = -1;
-		return;
-	}
-	giHilitedInvolved = reg->RelativeYPos / 10;
-	giHilitedUninvolved = -1;
-}
-
-void InvolvedClickCallback( MOUSE_REGION *reg, INT32 reason )
-{
-	if( reason & MSYS_CALLBACK_REASON_LBUTTON_DWN )
-	{
-		SOLDIERTYPE *pSoldier;
-		INT16 y;
-		pSoldier = InvolvedSoldier( giHilitedInvolved );
-		if( !pSoldier )
-			return;
-		y = (INT16)(reg->RegionTopLeftY + giHilitedUninvolved * ROW_HEIGHT + 5);
-		if( y + 102 >= 360 )
-			y -= 102;
-		if( gusMouseXPos >= 76 && gusMouseXPos <= 129 )
-			ActivateSoldierPopup( pSoldier, ASSIGNMENT_POPUP, 102, y );
-		gfRenderPBInterface = TRUE;
-	}
-}
-
-void UninvolvedMoveCallback( MOUSE_REGION *reg, INT32 reason )
-{
-	gfRenderPBInterface = TRUE;
-	if( reason & MSYS_CALLBACK_REASON_LOST_MOUSE )
-	{
-		giHilitedInvolved = giHilitedUninvolved = -1;
-		return;
-	}
-	giHilitedUninvolved = reg->RelativeYPos / 10;
-	giHilitedInvolved = -1;
-}
-
-void UninvolvedClickCallback( MOUSE_REGION *reg, INT32 reason )
-{
-	if( reason & MSYS_CALLBACK_REASON_LBUTTON_DWN )
-	{
-		SOLDIERTYPE *pSoldier;
-		INT16 y;
-		pSoldier = UninvolvedSoldier( giHilitedUninvolved );
-		if( !pSoldier )
-			return;
-		y = (INT16)(reg->RegionTopLeftY + giHilitedUninvolved * ROW_HEIGHT + 5);
-		if( y + 102 >= 360 )
-			y -= 102;
-		if( gusMouseXPos >= 76 && gusMouseXPos <= 129 )
-		{
-			ActivateSoldierPopup( pSoldier, ASSIGNMENT_POPUP, 102, y );
-		}
-		else if( gusMouseXPos >= 169 && gusMouseXPos <= 204 )
-		{
-			ActivateSoldierPopup( pSoldier, DESTINATION_POPUP, 186, y );
-		}
-		else if( gusMouseXPos >= 208 && gusMouseXPos <= 236 )
-		{
-			ActivateSoldierPopup( pSoldier, CONTRACT_POPUP, 172, y );
-		}
-		gfRenderPBInterface = TRUE;
-	}
-}
-
-SOLDIERTYPE* InvolvedSoldier( INT32 index )
-{
-	GROUP *pGroup;
-	PLAYERGROUP *pPlayer=NULL;
-	BOOLEAN fFound = FALSE;
-	if( index < 0 || index > 19 )
-		return NULL;
-	pGroup = gpGroupList;
-	while( pGroup && !fFound )
-	{
-		if ( PlayerGroupInvolvedInThisCombat( pGroup ) )
-		{
-			pPlayer = pGroup->pPlayerList;
-			while( pPlayer )
-			{
-				index--;
-				if( index <= 0 )
-				{
-					fFound = TRUE;
-					break;
-				}
-				pPlayer = pPlayer->next;
-			}
-		}
-		pGroup = pGroup->next;
-	}
-	if( !fFound )
-		return NULL;
-	return pPlayer->pSoldier;
-}
-
-SOLDIERTYPE* UninvolvedSoldier( INT32 index )
-{
-	GROUP *pGroup;
-	PLAYERGROUP *pPlayer=NULL;
-	BOOLEAN fFound = FALSE;
-	if( index < 0 || index > 19 )
-		return NULL;
-	pGroup = gpGroupList;
-	while( pGroup && !fFound )
-	{
-		if ( pGroup->fPlayer && !PlayerGroupInvolvedInThisCombat( pGroup ) )
-		{
-			pPlayer = pGroup->pPlayerList;
-			while( pPlayer )
-			{
-				index--;
-				if( index <= 0 )
-				{
-					fFound = TRUE;
-					break;
-				}
-				pPlayer = pPlayer->next;
-			}
-		}
-		pGroup = pGroup->next;
-	}
-	if( !fFound )
-		return NULL;
-	return pPlayer->pSoldier;
-}
-*/
 
 
 

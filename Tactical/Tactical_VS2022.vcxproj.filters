@@ -28,6 +28,15 @@
     <Filter Include="SquadBivouac">
       <UniqueIdentifier>{2B9C1F75-6D3A-4C21-9E88-B5A0F1C2D7E1}</UniqueIdentifier>
     </Filter>
+    <Filter Include="SaveSections">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556605}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -252,9 +261,6 @@
     <ClInclude Include="Structure Wrap.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Tactical All.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Tactical Save.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -268,6 +274,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Vehicles.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="NCTH.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="OCTH.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Weapons.h">
@@ -289,6 +301,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="SkillMenu.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="TacticalActionHandlers.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ArtillerySAM.h">
@@ -375,6 +390,12 @@
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
       <Filter>SaveSections\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp">
@@ -440,6 +461,9 @@
     <ClCompile Include="GAP.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="GunFire.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Handle Doors.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -450,6 +474,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Handle UI.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="HandToHand.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Interface Control.cpp">
@@ -548,6 +575,21 @@
     <ClCompile Include="Soldier Control.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SoldierUtils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierSkillsRadio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TacticalActionHandlers.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierDamage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Merc Profile Gear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Soldier Create.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -594,6 +636,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Vehicles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="NCTH.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="OCTH.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Weapons.cpp">
@@ -723,6 +771,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_Vehicles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Weapons.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Ja25_Tactical.cpp">
@@ -856,6 +907,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacXml.cpp">
       <Filter>SquadBivouac</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
+      <Filter>SaveSections\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

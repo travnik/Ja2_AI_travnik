@@ -199,6 +199,17 @@ BOOLEAN SaveSections::SkipBytes(HWFILE hFile, UINT32 uiSize)
 	if (uiSize == 0)
 		return TRUE;
 
+	// travnik: самозащита: не пропускаем больше лимита секции и не уходим за EOF.
+	// travnik: Иначе повреждённый размер подблока (>= 0x80000000) снова дал бы
+	// travnik: знаковое приведение INT32 в FileSeek и отрицательное смещение.
+	if (uiSize > SAVE_SECTION_MAX_SIZE)
+		return FALSE;
+
+	const INT32 iPos = FileGetPos(hFile);
+	const UINT32 uiFileSize = FileGetSize(hFile);
+	if (iPos < 0 || (UINT32)iPos > uiFileSize || uiSize > uiFileSize - (UINT32)iPos)
+		return FALSE;
+
 	return FileSeek(hFile, uiSize, FILE_SEEK_FROM_CURRENT);
 }
 
@@ -333,6 +344,7 @@ BOOLEAN SaveSections::ReadAll(HWFILE hFile)
 			return FALSE;
 
 		const UINT32 uiRemaining = uiFileSize - (UINT32)iCurPos;
+
 		if (header.uiSize > uiRemaining || header.uiSize > SAVE_SECTION_MAX_SIZE)
 			return FALSE;
 

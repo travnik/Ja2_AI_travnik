@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric utils.h"
@@ -42,28 +39,12 @@
 #include "Explosion Control.h"
 #include "Structure Wrap.h"
 #include "Campaign.h"
-#endif
 
-#include "connect.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
 //			On the bottom here, there are these functions made
 //////////////////////////////////////////////////////////////////////
-
-extern BOOLEAN gfHiddenInterrupt;
-extern BOOLEAN gfUseAlternateQueenPosition;
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-//extern void IncrementWatchedLoc( UINT8 ubID, INT32 sGridNo, INT8 bLevel, BOOLEAN fCommunicate );
-extern void BeginMultiPurposeLocator( INT32 sGridNo, INT8 bLevel, BOOLEAN fSlideTo );
-
-extern STR8 gStr8AlertStatus[];
-extern STR8 gStr8Attitude[];
-extern STR8 gStr8Orders[];
-extern STR8 gStr8Team[];
-extern STR8 gStr8Class[];
-
-extern STR szAction[];
 
 INT8 TankDecideActionGreen(SOLDIERTYPE *pSoldier)
 {

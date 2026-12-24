@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Town Militia.h"
 	#include "Militia Control.h"
 	#include "Campaign Types.h"
@@ -24,9 +21,7 @@
 	#include "Inventory Choosing.h"
 	// sevenfm
 	#include "Map Screen Interface Map.h"
-#endif
 
-#include "connect.h"
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
 
@@ -436,15 +431,6 @@ void AddPossiblePendingMilitiaToBattle()
 	// Check if no world is loaded, and is not underground level
 	if(!(gWorldSectorX > 0 && gWorldSectorY > 0 && gbWorldSectorZ == 0))//dnl ch57 161009
 		return;
-
-	// Haydent
-	if (is_networked)
-	{
-		if ((is_client && !is_server) || gMilitiaEnabled == 0)
-		{
-			return;
-		}
-	}
 
 	// check if we are not in combat or don't want militia reinforcements
 	if ((PlayerMercsInSector( (UINT8)gWorldSectorX, (UINT8)gWorldSectorY, 0 ) == 0) ||

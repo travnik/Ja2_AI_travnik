@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <stdio.h>
 #include <memory.h>
@@ -47,9 +44,7 @@
 #include "screenids.h"
 #include "SaveLoadScreen.h"
 #include "Rotting Corpses.h"
-#endif
 
-#include "connect.h"
 #include "Map Edgepoints.h"
 #include "Queen Command.h"
 
@@ -924,8 +919,6 @@ BOOLEAN AddPlacementToWorld( SOLDIERINITNODE *curr, GROUP *pGroup = NULL )
 
 	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("AddPlacementToWorld: create soldier"));
 	
-	if(is_networked && (tempDetailedPlacement.bBodyType==23 || tempDetailedPlacement.bBodyType==24 || tempDetailedPlacement.fOnRoof==1))return TRUE;
-	
 	pSoldier = TacticalCreateSoldier( &tempDetailedPlacement, &ubID );
 
 	if( pSoldier )
@@ -1003,7 +996,6 @@ BOOLEAN AddPlacementToWorld( SOLDIERINITNODE *curr, GROUP *pGroup = NULL )
 	}
 
 	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("AddPlacementToWorld: return false"));
-	if(is_server)	ScreenMsg( FONT_YELLOW, MSG_MPSYSTEM, L"report this MP error (AddPlacementToWorld-FAIL!)");
 	return FALSE;
 }
 
@@ -3078,7 +3070,7 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 		}
 		
 		// Flugente: campaign stats
-		if ( IsOurSoldier(pSoldier) )
+		if ( pSoldier->bTeam == OUR_TEAM )
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_PLAYERSIDE;
 		else
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_ENEMY;
@@ -3091,7 +3083,7 @@ extern UINT32 GetWorldTotalMin( );
 void SectorAddAssassins( INT16 sMapX, INT16 sMapY, INT16 sMapZ )
 {
 	// this needs to be turned on on, and new trait system needs to be active
-	if ( !gGameExternalOptions.fEnemyAssassins || !gGameOptions.fNewTraitSystem )
+	if ( !gGameExternalOptions.fEnemyAssassins )
 		return;
 
 	// only possible if a certain progress has been reached - the queen only sends out assassins after a while

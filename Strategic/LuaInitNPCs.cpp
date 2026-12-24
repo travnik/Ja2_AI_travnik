@@ -5,13 +5,11 @@
 #include "Strategic Mines.h"
 #include "BobbyRMailOrder.h"
 #include "Tactical Save.h"
-#include "connect.h"
 #include "FileMan.h"
 #include "GameSettings.h"
 #include "Game Init.h"
 #include "interface Dialogue.h"
 #include "opplist.h"
-#include "Strategic All.h"
 #include "pits.h"
 #include  "Game Event Hook.h"
 #include "Creature Spreading.h"
@@ -40,6 +38,12 @@
 #include "soldier profile type.h"
 #include "history.h"
 #include "Merc Hiring.h"
+#include "Game Events.h"
+#include "email.h"
+#include "worldman.h"
+#include "text.h"
+#include "Dialogue Control.h"
+#include "Boxing.h"
 
 #include "LOS.h"
 #include "Music Control.h"
@@ -72,6 +76,23 @@ extern "C" {
 #include "Encrypted File.h"
 
 #include "BriefingRoom_Data.h"
+#include "Campaign.h"
+#include "strategic.h"
+#include "PreBattle Interface.h"
+#include "Strategic Event Handler.h"
+#include "files.h"
+#include "finances.h"
+#include "Sound Control.h"
+#include "SaveLoadMap.h"
+#include "renderworld.h"
+#include "Keys.h"
+#include "Render Fun.h"
+#include "Soldier Add.h"
+#include "gameloop.h"
+#include "Merc Contract.h"
+#include "message.h"
+#include "Town Militia.h"
+#include "environment.h"
 extern UINT8	gubWaitingForAllMercsToExitCode;
 
 //-------------------------- UB ------------------------------
@@ -874,6 +895,7 @@ static int l_AddWaypointToGroup(lua_State *L);
 static int l_SendGroupToSectorNow(lua_State *L);
 static int l_SetGroupFlag(lua_State *L);
 static int l_GetGroupFlag(lua_State *L);
+static int l_RemoveGroup(lua_State *L);	// travnik: night ambush support
 
 using namespace std;
 
@@ -2389,16 +2411,17 @@ static int l_SetMercProfiles(lua_State *L)
 		if (z <= 3)
 			pProfile->bSectorZ = z;
 
-		if (usEyesX != -1)
+		// Gemini: compare unsigned locals against (UINT16)-1 / (UINT8)-1 so omitted Lua keys do not overwrite profile data
+		if (usEyesX != (UINT16)-1)
 			pProfile->usEyesX = usEyesX;
 
-		if (usEyesY != -1)
+		if (usEyesY != (UINT16)-1)
 			pProfile->usEyesY = usEyesY;
 
-		if (usMouthX != -1)
+		if (usMouthX != (UINT16)-1)
 			pProfile->usMouthX = usMouthX;
 
-		if (usMouthY != -1)
+		if (usMouthY != (UINT16)-1)
 			pProfile->usMouthY = usMouthY;
 
 		if (uiEyeDelay != -1)
@@ -2416,217 +2439,13 @@ static int l_SetMercProfiles(lua_State *L)
 		if (sSalary != -1)
 			pProfile->sSalary = sSalary;
 
-		if (ubBodyType != -1)
+		if (ubBodyType != (UINT8)-1)
 			pProfile->ubBodyType = ubBodyType;
 	}
 
 
 	return 0;
 }
-/*
-BOOLEAN LuaCheckFact ( UINT16 usFact, UINT8 ubProfileID , UINT32 Init )
-{
-char * filename = "scripts\\Quests.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "CheckFact");
-lua_pushnumber (L, usFact );
-lua_pushnumber (L, ubProfileID );
-lua_call(L,2,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-
-BOOLEAN LuaCheckForKingpinsMoneyMissing( BOOLEAN fFirstCheck, UINT8 Init)
-{
-char * filename = "scripts\\strategicmap.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "CheckForKingpinsMoneyMissing");
-lua_pushboolean (L, fFirstCheck );
-lua_call(L,1,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-
-BOOLEAN LuaHandleDelayedItemsArrival( UINT32 uiReason, UINT8 Init)
-{
-char * filename = "scripts\\strategicmap.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "HandleDelayedItemsArrival");
-lua_pushnumber (L, uiReason );
-lua_call(L,1,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-
-BOOLEAN LuaHandleQuestCodeOnSectorEntry( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, UINT8 Init)
-{
-char * filename = "scripts\\strategicmap.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "HandleQuestCodeOnSectorEntry");
-lua_pushnumber (L, sSectorX );
-lua_pushnumber (L, sSectorY );
-lua_pushnumber (L, bSectorZ );
-lua_call(L,3,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-*/
 
 BOOLEAN LuaHandleQuestCodeOnSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, UINT8 Init)
 {
@@ -3069,6 +2888,7 @@ BOOLEAN LetLuaHourlyQuestUpdate(UINT8 Init)
 	lua_register(_LS.L(), "SendGroupToSectorNow", l_SendGroupToSectorNow);
 	lua_register(_LS.L(), "SetGroupFlag", l_SetGroupFlag);
 	lua_register(_LS.L(), "GetGroupFlag", l_GetGroupFlag);
+	lua_register(_LS.L(), "RemoveGroup", l_RemoveGroup);	// travnik: night ambush support
 
 		// travnik: load localized message strings (Messages.lua / Russian.Messages.lua / ...), same scheme as undergroundsectornames
 		try
@@ -7204,7 +7024,7 @@ static int l_ACTION_ITEM_SEX(lua_State *L)
 				return 0;
 
 			ubID = WhoIsThere2(sGridNo, 0);
-			if ((ubID != NOBODY) && (MercPtrs[ubID]->bTeam == gbPlayerNum))
+			if ((ubID != NOBODY) && (MercPtrs[ubID]->bTeam == OUR_TEAM))
 			{
 				if (InARoom(sGridNo, &usRoom) && InARoom(MercPtrs[ubID]->sOldGridNo, &usOldRoom) && usOldRoom != usRoom)
 				{
@@ -8439,58 +8259,6 @@ BOOLEAN LetLuaHandleEarlyMorningEvents(UINT8 Init)
 	return true;
 }
 
-/*
-BOOLEAN LetLuaHandleNPCSystemEvent( UINT32 uiEvent, UINT8 Init)
-{
-char * filename = "scripts\\StrategicEventHandler.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "HandleNPCSystemEvent");
-lua_pushnumber(L, uiEvent);
-lua_call(L,1,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-return true;
-
-}
-*/
 //---------------
 
 static int l_FindItem2Soldier(lua_State *L)
@@ -11358,70 +11126,6 @@ static int l_ubMiscFlags1Check(lua_State *L)
 }
 
 //check character MiscFlags1 
-/*static int l_ubMiscFlags1Check (lua_State *L)
-{
-UINT32 set = 0;
-UINT8 Profile = 0;
-UINT8 n = lua_gettop(L);
-
-UINT8 Flag = 0;
-int i = 0;
-
-for (i= 1; i<=n; i++ )
-{
-if (i == 1 ) Profile = lua_tointeger(L,i);
-if (i == 2 ) set = lua_tointeger(L,i);
-}
-
-if (set == 1)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_RECRUITED)
-Flag = 1;
-}
-else  if (set == 2)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_HAVESEENCREATURE)
-Flag = 1;
-}
-else  if (set == 4)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_FORCENPCQUOTE)
-Flag = 1;
-}
-else  if (set == 8)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_WOUNDEDBYPLAYER)
-Flag = 1;
-}
-else  if (set == 16)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_TEMP_NPC_QUOTE_DATA_EXISTS)
-Flag = 1;
-}
-else  if (set == 32)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_SAID_HOSTILE_QUOTE)
-Flag = 1;
-}
-else  if (set == 64 )
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_EPCACTIVE)
-Flag = 1;
-}
-else  if (set == 128 )
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_ALREADY_USED_ITEMS)
-Flag = 1;
-}
-
-//Flag = (gMercProfiles[Profile].ubMiscFlags & set);
-
-
-lua_pushinteger(L, Flag);
-
-return 1;
-
-}*/
 
 //set character MiscFlags1
 static int l_ubMiscFlags1Set(lua_State *L)
@@ -12954,22 +12658,7 @@ static bool locationStringToCoordinates_AltSector(std::string loc, UINT8* x, UIN
 	}
 
 	// gather column
-#if 0
-	loc = loc.substr(1);
-	stringstream ss = stringstream();
-	if (loc[0] >= '0' && loc[0] <= '9')
-	{
-		ss << loc[0];
-		loc = loc.substr(1);
-	}
-	if (loc[0] >= '0' && loc[0] <= '9')
-	{
-		ss << loc[0];
-		loc = loc.substr(1);
-	}
-#else
 	stringstream ss(loc.substr(1));
-#endif
 	int col = 0;
 	ss >> col;
 	if (col >= 1 && col <= 16)
@@ -13008,22 +12697,7 @@ static bool locationStringToCoordinates(std::string loc, UINT8* x, UINT8* y, UIN
 	}
 
 	// gather column
-#if 0
-	loc = loc.substr(1);
-	stringstream ss = stringstream();
-	if (loc[0] >= '0' && loc[0] <= '9')
-	{
-		ss << loc[0];
-		loc = loc.substr(1);
-	}
-	if (loc[0] >= '0' && loc[0] <= '9')
-	{
-		ss << loc[0];
-		loc = loc.substr(1);
-	}
-#else
 	stringstream ss(loc);
-#endif
 	int col = 0;
 	ss >> col;
 	if (col >= 1 && col <= 16)
@@ -13715,6 +13389,34 @@ static int l_GetGroupFlag(lua_State* L)
 	return 1;
 }
 
+// RemoveGroup( groupID ) - remove a strategic group from the group list and free it.
+// Returns TRUE on success, FALSE if the group does not exist.
+// travnik: used by the night ambush script to clean up a raid group that could not be dispatched.
+static int l_RemoveGroup(lua_State* L)
+{
+	UINT8 n = lua_gettop(L);
+	BOOLEAN fResult = FALSE;
+
+	if (n >= 1)
+	{
+		UINT8 ubGroupID = (UINT8)lua_tointeger(L, 1);
+
+		GROUP* pGroup = GetGroup( ubGroupID );
+
+		// travnik: only enemy groups may be removed through this binding. For a player group RemovePGroup()
+		// would either assert (persistent group with CancelEmptyPersistentGroupMovement) or leave the
+		// soldiers with a dangling ubGroupID, so reject player groups here.
+		if ( pGroup && !pGroup->fPlayer )
+		{
+			RemovePGroup( pGroup );
+			fResult = TRUE;
+		}
+	}
+
+	lua_pushboolean( L, fResult );
+	return 1;
+}
+
 // AddWaypointToGroup( groupID, sectorX, sectorY ) - add a waypoint to a group, sector coords are 1..16
 static int l_AddWaypointToGroup(lua_State* L)
 {
@@ -13735,7 +13437,7 @@ static int l_AddWaypointToGroup(lua_State* L)
 // SendGroupToSectorNow( groupID, sectorX, sectorY, delayMinutes ) - send a group to the target sector immediately,
 // overriding the normal travel time. The group arrives delayMinutes after the current game time (0 = instantly).
 // Used by the night ambush script so that the raiding party arrives within the same game hour.
-// Returns TRUE on success, FALSE if the group does not exist.
+// travnik: Returns TRUE on success, FALSE if the group does not exist or the move is impossible.
 static int l_SendGroupToSectorNow(lua_State* L)
 {
 	UINT8 n = lua_gettop(L);
@@ -13752,35 +13454,121 @@ static int l_SendGroupToSectorNow(lua_State* L)
 
 		GROUP* pGroup = GetGroup( ubGroupID );
 
-		if ( pGroup )
+		// travnik: validate the target sector BEFORE touching any group state, otherwise
+		// AddWaypointToPGroup() would fire an AssertMsg on out-of-range coordinates
+		if ( pGroup && ubSectorX >= 1 && ubSectorX <= 16 && ubSectorY >= 1 && ubSectorY <= 16 )
 		{
-			// replace any existing path with the single target waypoint
-			RemoveGroupWaypoints( ubGroupID );
+			// travnik: a group that is already travelling cannot be safely re-routed through this helper.
+			// RemoveGroupWaypoints() would leave fBetweenSectors == TRUE and a stale EVENT_GROUP_ARRIVAL
+			// (duplicate event or a reverse via GroupReversingDirectionsBetweenSectors). Reject such a
+			// player group before any mutation; enemy groups are handled by SetEnemyGroupSector() below.
+			if ( pGroup->fPlayer && pGroup->fBetweenSectors )
+			{
+				// travnik: nothing to do, fResult stays FALSE
+			}
+			else
+			{
+				// travnik: compute and validate the first step of the move BEFORE mutating the group.
+				// If the target is the current sector, diagonal, or the immediate edge is impassable,
+				// the group's existing route and arrival event must be left untouched.
+				INT32 iDX = (INT32)ubSectorX - (INT32)pGroup->ubSectorX;
+				INT32 iDY = (INT32)ubSectorY - (INT32)pGroup->ubSectorY;
+				UINT8 ubStepDir = 0xFF;
+				BOOLEAN fStepLegal = TRUE;
 
-			// travnik: this is a one-way trip to a single sector, not a patrol.
-			// CreateNewEnemyGroupDepartingFromSector defaults ubMoveType to CIRCULAR; with a single
-			// waypoint CIRCULAR would wrap the route back onto itself after arrival, so that
-			// CalculateNextMoveIntention/InitiateGroupMovementToNextSector would try to move to the
-			// sector the group is already in ("Attempting to move to waypoint ... that you are already at!").
-			pGroup->ubMoveType = ONE_WAY;
+				if ( iDX == 0 && iDY == 0 )
+				{
+					// travnik: already at the target sector - do nothing. Calling AddWaypointToGroup()
+					// here would print "Invalid DIAGONAL waypoint being added for groupID ...".
+					fStepLegal = FALSE;
+				}
+				else if ( iDX != 0 && iDY != 0 )
+				{
+					// travnik: diagonal move - the engine rejects it, no valid first step direction
+					fStepLegal = FALSE;
+				}
+				else if ( iDY < 0 )
+					ubStepDir = NORTH_STRATEGIC_MOVE;
+				else if ( iDX > 0 )
+					ubStepDir = EAST_STRATEGIC_MOVE;
+				else if ( iDY > 0 )
+					ubStepDir = SOUTH_STRATEGIC_MOVE;
+				else
+					ubStepDir = WEST_STRATEGIC_MOVE;
 
-			AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY );
-			// travnik: AddWaypointToGroup() already initiates movement and posts the arrival event
-			// for the first waypoint, so there is no need to call InitiateGroupMovementToNextSector()
-			// again here (that would post a duplicate EVENT_GROUP_ARRIVAL for the same group).
+				// travnik: use the engine's own legality test (transport-type and underground-level aware)
+				// instead of a manual terrain check, so this exactly matches the check inside
+				// InitiateGroupMovementToNextSector() (GetSectorMvtTimeForGroup() == 0xffffffff).
+				if ( fStepLegal && ubStepDir != 0xFF && pGroup->ubSectorZ == 0 &&
+						GetSectorMvtTimeForGroup( (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ), ubStepDir, pGroup ) == (INT32)0xffffffff )
+				{
+					fStepLegal = FALSE;
+				}
 
-			// shorten the trip: clamp the arrival event to (now + delayMinutes)
-			UINT32 uiArrivalTime = GetWorldTotalMin() + uiDelayMinutes;
+				if ( fStepLegal )
+				{
+					// travnik: this is a one-way trip to a single sector, not a patrol.
+					// CreateNewEnemyGroupDepartingFromSector defaults ubMoveType to CIRCULAR; with a single
+					// waypoint CIRCULAR would wrap the route back onto itself after arrival, so that
+					// CalculateNextMoveIntention/InitiateGroupMovementToNextSector would try to move to the
+					// sector the group is already in ("Attempting to move to waypoint ... that you are already at!").
+					pGroup->ubMoveType = ONE_WAY;
 
-			// remove the previously posted arrival event and repost it with the new time
-			DeleteStrategicEvent( EVENT_GROUP_ARRIVAL, ubGroupID );
-			AddStrategicEvent( EVENT_GROUP_ARRIVAL, uiArrivalTime, ubGroupID );
+					// travnik: clear any previous active movement cleanly. RemoveGroupWaypoints() only frees the
+					// waypoint list; it neither cancels the pending EVENT_GROUP_ARRIVAL nor clears fBetweenSectors,
+					// so re-issuing a move to a group that is already travelling would leave a stale event or even
+					// reverse its direction. For an enemy group between sectors, teleport it back to its current
+					// sector first (SetEnemyGroupSector also removes the old arrival event and waypoints).
+					if ( pGroup->fBetweenSectors && !pGroup->fPlayer )
+					{
+						SetEnemyGroupSector( pGroup, (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ) );
+					}
+					else
+					{
+						RemoveGroupWaypoints( ubGroupID );
+					}
 
-			// keep group data consistent
-			pGroup->uiTraverseTime = uiArrivalTime - GetWorldTotalMin();
-			SetGroupArrivalTime( pGroup, uiArrivalTime );
+					// travnik: a freshly created enemy group has ubIntention == NO_INTENTIONS; one-shot moving
+					// groups elsewhere in the engine use ASSAULT. Without it the AI Viewer asserts on intent 0.
+					if ( !pGroup->fPlayer && pGroup->pEnemyGroup && pGroup->pEnemyGroup->ubIntention == NO_INTENTIONS )
+					{
+						pGroup->pEnemyGroup->ubIntention = ASSAULT;
+					}
 
-			fResult = TRUE;
+					// travnik: AddWaypointToGroup() initiates movement and posts the arrival event for the first
+					// waypoint. If it fails (target == current sector, diagonal, or blocked edge) nothing is
+					// scheduled, so we must not repost an arrival event or return success.
+					if ( AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY ) )
+					{
+						// remove the previously posted arrival event(s) and repost with the new time
+						DeleteStrategicEvent( EVENT_GROUP_ARRIVAL, ubGroupID );
+						if ( pGroup->fPlayer )
+						{
+							DeleteStrategicEvent( EVENT_GROUP_ABOUT_TO_ARRIVE, ubGroupID );
+						}
+
+						if ( uiDelayMinutes == 0 )
+						{
+							// travnik: "instantly" must be scheduled in the future relative to the currently
+							// processed event, otherwise the new node is inserted before the current one and
+							// ProcessPendingGameEvents() crashes on the head-insertion path.
+							AddStrategicEventUsingSeconds( EVENT_GROUP_ARRIVAL, GetWorldTotalSeconds() + 1, ubGroupID );
+						}
+						else
+						{
+							AddStrategicEvent( EVENT_GROUP_ARRIVAL, GetWorldTotalMin() + uiDelayMinutes, ubGroupID );
+						}
+
+						// travnik: keep group data consistent. uiTraverseTime must stay > 0 for a group that is
+						// between sectors (Tactical/Vehicles.cpp divides by it and asserts uiTraverseTime > 0).
+						UINT32 uiTraverseMin = ( uiDelayMinutes > 0 ) ? uiDelayMinutes : 1;
+						pGroup->uiTraverseTime = uiTraverseMin;
+						SetGroupArrivalTime( pGroup, GetWorldTotalMin() + uiTraverseMin );
+
+						fResult = TRUE;
+					}
+				}
+			}
 		}
 	}
 

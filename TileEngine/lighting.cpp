@@ -16,9 +16,6 @@
 * Written by Derek Beland, April 14, 1997
 *
 ***************************************************************************************/
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include "math.h"
 	//#include <stdio.h>
 	//#include <errno.h>
@@ -48,7 +45,7 @@
 	//#include "Fileman.h"
 	#include "environment.h"
 	#include "PATHAI.H"
-#endif
+	#include "GameSettings.h"
 
 #define LVL1_L1_PER			(50)
 #define LVL1_L2_PER			(50)
@@ -717,6 +714,11 @@ UINT8 LightTrueLevel( INT32 sGridNo, INT16 bLevel )
 {
 	LEVELNODE * pNode;
 	INT32 iSum;
+
+	// Gemini: guard against out-of-bounds gridNo before indexing gpWorldLevelData (upstream 1.13 de2b2cb71)
+	if ( (UINT32)sGridNo == NOWHERE || (UINT32)sGridNo >= WORLD_MAX )
+		return( ubAmbientLightLevel );
+
 	BOOLEAN fRoofShadow = RoofShadow(sGridNo, bLevel);
 	INT8 bShadowBonus = 0;
 
@@ -1359,70 +1361,6 @@ INT16 iCountY, iCountX;
 ***************************************************************************************/
 BOOLEAN LightSetTile(INT16 iX, INT16 iY, UINT8 ubShade, UINT32 uiLightType)
 {
-/*LEVELNODE *pLand, *pStruct, *pObject, *pRoof, *pOnRoof, *pTopmost, *pFog;
-UINT32 uiIndex;
-
-	ubShade=__max(SHADE_MAX, ubShade);
-	ubShade=__min(SHADE_MIN, ubShade);
-
-	uiIndex = MAPROWCOLTOPOS( iY, iX );
-	pLand = gpWorldLevelData[ uiIndex ].pLandHead;
-
-	while(pLand!=NULL)
-	{
-		pLand->sSumLights[uiLightType]= ubShade-SHADE_MAX;
-		pLand->ubShadeLevel = ubShade;
-		pLand=pLand->pNext;
-	}
-
-	pStruct = gpWorldLevelData[ uiIndex ].pStructHead;
-
-	while(pStruct!=NULL)
-	{
-		pStruct->sSumLights[uiLightType]= ubShade-SHADE_MAX;
-		pStruct->ubShadeLevel = ubShade;
-		pStruct=pStruct->pNext;
-	}
-
-	pObject = gpWorldLevelData[ uiIndex ].pObjectHead;
-	while(pObject!=NULL)
-	{
-		pObject->sSumLights[uiLightType]= ubShade-SHADE_MAX;
-		pObject->ubShadeLevel = ubShade;
-		pObject=pObject->pNext;
-	}
-
-	pRoof = gpWorldLevelData[ uiIndex ].pRoofHead;
-	while(pRoof!=NULL)
-	{
-		pRoof->sSumLights[uiLightType]= ubShade-SHADE_MAX;
-		pRoof->ubShadeLevel = ubShade;
-		pRoof=pRoof->pNext;
-	}
-
-	pOnRoof = gpWorldLevelData[ uiIndex ].pOnRoofHead;
-	while(pOnRoof!=NULL)
-	{
-		pOnRoof->sSumLights[uiLightType]= ubShade-SHADE_MAX;
-		pOnRoof->ubShadeLevel = ubShade;
-		pOnRoof=pOnRoof->pNext;
-	}
-
-	pFog = gpWorldLevelData[ uiIndex ].pFogHead;
-	while(pFog!=NULL)
-	{
-		pFog->sSumLights[uiLightType]= ubShade-SHADE_MAX;
-		pFog->ubShadeLevel = ubShade;
-		pFog=pFog->pNext;
-	}
-
-	pTopmost = gpWorldLevelData[ uiIndex ].pTopmostHead;
-	while(pTopmost!=NULL)
-	{
-		pTopmost->sSumLights[uiLightType]= ubShade-SHADE_MAX;
-		pTopmost->ubShadeLevel = ubShade;
-		pTopmost=pTopmost->pNext;
-	} */
 	return(TRUE);
 }
 
@@ -2033,7 +1971,7 @@ BOOLEAN LightSetBaseLevel(UINT8 iIntensity)
 
 			if ( pSoldier != NULL )
 			{
-				if ( pSoldier->bTeam == gbPlayerNum )
+				if ( pSoldier->bTeam == OUR_TEAM )
 				{
 					// Re-create soldier lights
 					pSoldier->ReCreateSoldierLight( );
@@ -2200,28 +2138,6 @@ BOOLEAN LightIlluminateWall(INT16 iSourceX, INT16 iSourceY, INT16 iTileX, INT16 
 
 //	return( LightTileHasWall( iSourceX, iSourceY, iTileX, iTileY ) );
 
-#if 0
-UINT16 usWallOrientation;
-
-	GetWallOrientation(pStruct->usIndex, &usWallOrientation);
-
-	switch(usWallOrientation)
-	{
-		case NO_ORIENTATION:
-			return(TRUE);
-
-		case INSIDE_TOP_RIGHT:
-		case OUTSIDE_TOP_RIGHT:
-			return(iSourceX >= iTileX);
-
-		case INSIDE_TOP_LEFT:
-		case OUTSIDE_TOP_LEFT:
-			return(iSourceY >= iTileY);
-
-	}
-	return(FALSE);
-
-#endif
 
 	return( TRUE );
 }

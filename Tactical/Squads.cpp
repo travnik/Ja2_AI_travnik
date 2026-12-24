@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Types.h"
 	#include "Squads.h"
 	#include "Strategic Pathing.h"
@@ -21,7 +18,7 @@
 	#include "Feature/SquadBivouac/SquadBivouacManager.h"
 	#include "SaveLoadGame.h"
 	#include "GameVersion.h"
-#endif
+
 #include <vector>
 
 
@@ -109,23 +106,7 @@ BOOLEAN IsThisSquadFull( INT8 bSquadValue )
 
 	return ( false );
 
-/*
-	INT32 iCounter = 0;
 
-	// run through entries in the squad list, make sure there is a free entry
-	for( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
-	{
-		// check this slot
-		if( Squad[ bSquadValue ][ iCounter ] == NULL )
-		{
-			// a free slot found - not full
-			return( FALSE );
-		}
-	}
-
-	// no free slots - it's full
-	return( TRUE );
-*/
 }
 
 INT8 GetFirstEmptySquad( void )
@@ -1033,8 +1014,8 @@ void ExamineCurrentSquadLights( void )
 	UINT8 ubLoop;
 
 	// OK, we should add lights for any guy currently bInSector who is not bad OKLIFE...
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( ; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++)
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( ; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++)
 	{
 		if ( MercPtrs[ ubLoop ]->bInSector && MercPtrs[ ubLoop ]->stats.bLife >= OKLIFE )
 		{

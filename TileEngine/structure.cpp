@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "TileEngine All.h"
-#else
 #include <string.h>
 #include "types.h"
 #include "wcheck.h"
@@ -33,6 +30,7 @@
 #endif
 
 #include "explosion control.h"
+#include "GameSettings.h"
 #include "Sound Control.h"
 
 #include "Buildings.h"
@@ -51,7 +49,6 @@
 #include "Animation Control.h"
 #include "Soldier Ani.h"
 #include "renderworld.h"		// added by Flugente for SetRenderFlags( RENDER_FLAG_FULL );
-#endif
 
 #ifdef COUNT_PATHS
 extern UINT32 guiSuccessfulPathChecks;
@@ -739,7 +736,7 @@ BOOLEAN OkayToAddStructureToTile(INT32 sBaseGridNo, INT16 sCubeOffset, DB_STRUCT
 						if (!(pSoldier->flags.uiStatusFlags & (SOLDIER_VEHICLE | SOLDIER_ROBOT | SOLDIER_MONSTER)) &&
 							((!TANK(MercPtrs[sSoldierID]) && gGameExternalOptions.fAllowCarsDrivingOverPeople) ||
 							(TANK(MercPtrs[sSoldierID]) && gGameExternalOptions.fAllowTanksDrivingOverPeople)) &&
-							(MercPtrs[sSoldierID]->bTeam == gbPlayerNum || MercPtrs[sSoldierID]->bTeam != pSoldier->bTeam))
+							(MercPtrs[sSoldierID]->bTeam == OUR_TEAM || MercPtrs[sSoldierID]->bTeam != pSoldier->bTeam))
 						{
 							pExistingStructure = pExistingStructure->pNext;
 							// damage people when driving on them

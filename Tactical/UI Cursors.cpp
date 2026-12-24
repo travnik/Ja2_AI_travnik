@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "items.h"
 	#include "weapons.h"
 	#include "Interface Cursors.h"
@@ -33,7 +30,6 @@
 	#include "message.H" //ddd
 	#include "english.h"		// added by Flugente
 	//#include "ai.h"				// sevenfm for CheckWindow, AIDirection
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -3038,10 +3034,7 @@ UINT32 ChanceToHitApproximation( SOLDIERTYPE * pSoldier, UINT32 uiChance )
 
 	if ( pSoldier->ubProfile != NO_PROFILE )
 	{
-		if ( gGameOptions.fNewTraitSystem ) // old/new traits - SANDRO
-			iSniper = NUM_SKILL_TRAITS( pSoldier, SNIPER_NT );
-		else
-			iSniper = NUM_SKILL_TRAITS( pSoldier, PROF_SNIPER_OT );
+		iSniper = NUM_SKILL_TRAITS( pSoldier, SNIPER_NT );
 	}
 	else
 	{

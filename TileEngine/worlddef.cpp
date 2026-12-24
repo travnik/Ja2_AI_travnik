@@ -1,9 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-	#include "PreBattle Interface.h"
-#else
 	#include "worlddef.h"
 	#include "worlddat.h"
 	//#include <stdio.h>
@@ -70,7 +66,6 @@
 	#include "editscreen.h"
 	//#include "Button Defines.h"
 	#include "Editor Taskbar Utils.h"
-#endif
 
 #ifdef JA2EDITOR
 #include "Summary Info.h"
@@ -2340,15 +2335,6 @@ BOOLEAN SaveWorld(const STR8 puiFilename, FLOAT dMajorMapVersion, UINT8 ubMinorM
 	{
 		SaveMapLights( hfile );
 	}
-#if 0//dnl ch74 191013 from 050611 Scheinworld reported problem with basement levels and similar maps which doesn't need entry points so decide to remove this check completely
-	if(gMapInformation.sCenterGridNo == -1 || gMapInformation.ubEditorSmoothingType == SMOOTHING_NORMAL && (gMapInformation.sNorthGridNo == -1 && gMapInformation.sEastGridNo == -1 && gMapInformation.sSouthGridNo == -1 && gMapInformation.sWestGridNo == -1))//dnl ch17 290909
-	{
-		swprintf(gzErrorCatchString, L"SAVE ABORTED! Center and at least one of (N,S,E,W) entry point should be set.");
-		gfErrorCatch = TRUE;
-		FileClose(hfile);
-		return(FALSE);
-	}
-#endif
 	gMapInformation.ubMapVersion = ubMinorMapVersion;//dnl ch74 241013 all this years MapInfo saves incorrect version :-(
 	SaveMapInformation(hfile, dMajorMapVersion, ubMinorMapVersion);//dnl ch33 150909
 
@@ -2513,14 +2499,10 @@ BOOLEAN EvaluateWorld(STR8 pSector, UINT8 ubLevel)
 	if(ValidMapFileName(szFileName))
 		strcpy(szFilename, pSector);
 	sprintf(szDirFilename, "MAPS\\%s", szFilename);
-#ifdef USE_VFS//dnl ch81 021213
 	if(guiCurrentScreen == LOADSAVE_SCREEN)
 		hfile = FileOpen(szDirFilename, FILE_ACCESS_READ, FALSE, gzProfileName);
 	else
 		hfile = FileOpen(szDirFilename, FILE_ACCESS_READ);
-#else
-	hfile = FileOpen(szDirFilename, FILE_ACCESS_READ, FALSE);
-#endif
 	if(!hfile)
 		return(FALSE);
 	uiFileSize = FileGetSize(hfile);
@@ -2938,7 +2920,6 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	else
 		sprintf(aFilename, "MAPS\\%s", puiFilename);
 	// Open file
-#ifdef USE_VFS//dnl ch81 021213
 #ifdef JA2EDITOR
 	if(guiCurrentScreen == LOADSAVE_SCREEN)
 		hfile = FileOpen(aFilename, FILE_ACCESS_READ, FALSE, gzProfileName);
@@ -2946,9 +2927,6 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 		hfile = FileOpen(aFilename, FILE_ACCESS_READ);
 #else
 	hfile = FileOpen(aFilename, FILE_ACCESS_READ);
-#endif
-#else
-	hfile = FileOpen(aFilename, FILE_ACCESS_READ, FALSE);
 #endif
 	if(!hfile)
 	{
@@ -3915,14 +3893,14 @@ void TrashWorld( void )
 
 	// Set soldiers to not active!
 	//ATE: FOR NOW, ONLY TRASH FROM NPC UP!!!!
-	//cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID + 1;
+	//cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID + 1;
 	cnt = 0;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt < MAX_NUM_SOLDIERS; pSoldier++, cnt++ )
 	{
 		if ( pSoldier->bActive )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				// Just delete levelnode
 				pSoldier->pLevelNode = NULL;

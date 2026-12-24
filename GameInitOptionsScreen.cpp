@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "Intro.h"
-#else
 	#include "Types.h"
 	#include "GameInitOptionsScreen.h"
 	#include "GameSettings.h"
@@ -22,10 +18,8 @@
 	#include "Text.h"
 	#include "_Ja25EnglishText.h"
 	#include "Soldier Profile.h"
-#endif
 
 #include "gameloop.h"
-#include "connect.h"
 #include "saveloadscreen.h"
 
 #ifdef JA2UB
@@ -639,38 +633,12 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Progress Speed of Item Choices (Default: Normal)
 	gGameOptions.ubProgressSpeedOfItemsChoices =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_PROGRESS_SPEED_OF_ITEM_CHOICES, ITEM_PROGRESS_NORMAL);
 
-	// Skill Traits
-	UINT8 ubTraitSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SKILL_TRAITS, 0);
-	if (!gGameExternalOptions.fReadProfileDataFromXML)
-		ubTraitSystem = 0;
+	// Skill Traits (always new trait system)
+	gGameOptions.fNewTraitSystem = TRUE;
 
-	gGameOptions.fNewTraitSystem = ubTraitSystem;
-
-	// Inventory Attachments (Default: New/New = 2)
-	UINT8 ubInventoryAttachmentSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_INVENTORY_ATTACHMENTS, 0);
-	
-	// NIV is not allowed
-	if (!IsNIVModeValid(true))
-		ubInventoryAttachmentSystem = 0;
-
-	switch (ubInventoryAttachmentSystem)
-	{
-		// Old / Old
-		case 0:
-			gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-			break;
-		// New / Old
-		case 1:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-			break;
-		// New / New
-		case 2:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-			break;
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem	= INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Game Style (Default: Sci Fi = 1)
 	gGameOptions.ubGameStyle =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_GAME_STYLE, STYLE_SCIFI);
@@ -694,8 +662,6 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Squad size (Default: 6)
 	UINT8 ubSquadSize = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SQUAD_SIZE, 6);
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		ubSquadSize = 6;
 
 	gGameOptions.ubSquadSize = ubSquadSize;
 
@@ -786,9 +752,7 @@ BOOLEAN		EnterGIOScreen()
 	// load the Main trade screen backgroiund image
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		FilenameForBPP("INTERFACE\\OptionsScreenBackGround.sti", VObjectDesc.ImageFile);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_800x600.sti", VObjectDesc.ImageFile);
 	else
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_1024x768.sti", VObjectDesc.ImageFile);
@@ -889,10 +853,8 @@ BOOLEAN		EnterGIOScreen()
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_OLD ],0, 0 );
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_NEW ],0, 1 );
 
-	if( gGameOptions.fNewTraitSystem )
-		ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_NEW ] ]->uiFlags |= BUTTON_CLICKED_ON;
-	else
-		ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_OLD ] ]->uiFlags |= BUTTON_CLICKED_ON;
+	ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_NEW ] ]->uiFlags |= BUTTON_CLICKED_ON;
+	ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_OLD ] ]->uiFlags &= ~BUTTON_ENABLED;
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// GAME SETTING ( realistic, sci fi )
@@ -1048,47 +1010,7 @@ BOOLEAN		EnterGIOScreen()
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// OLD/NEW INVENTORY SETTING
 
-	if (IsNIVModeValid(true) == TRUE )
-	{		
-		/*giGIOInventorySettingButtonImage[ 0 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 0 ],-1,0,-1,1,-1 );
-		giGIOInventorySettingButtonImage[ 1 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 1 ],-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOInventorySettingButton[ 0 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 0 ], GIO_INV_SETTING_X + 39, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOInventorySettingButton[ 1 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 1 ], GIO_INV_SETTING_X + 158, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingRightCallback );
-
-
-		// set user data
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[1],0, 1 );
-
-		if (UsingNewInventorySystem()==true &&
-			UsingNewAttachmentSystem()==true)
-		{
-			iCurrentInventorySetting = GIO_INV_NEW_NAS;
-		}
-		else
-		{
-			// set initial value
-			switch ( gGameOptions.ubInventorySystem )
-			{
-				case INVENTORY_OLD:
-					iCurrentInventorySetting = GIO_INV_OLD;
-					break;
-				case INVENTORY_NEW:
-					iCurrentInventorySetting = GIO_INV_NEW;
-					break;
-			}
-		}*/
-
-		iCurrentInventorySetting = GIO_INV_NEW_NAS;
-	}
+	iCurrentInventorySetting = GIO_INV_NEW_NAS;
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// DROP ALL ON/OFF SETTING
@@ -1150,37 +1072,34 @@ BOOLEAN		EnterGIOScreen()
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// SQUAD SIZE
-	if (iResolution > _640x480)
+	giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
+	giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
+
+	// left button - decrement difficulty level
+	giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
+
+	// right button - increment difficulty level
+	giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
+	
+	// set user data
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
+	
+	switch (gGameOptions.ubSquadSize)
 	{
-		giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
-		giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
-		
-		// set user data
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
-		
-		switch (gGameOptions.ubSquadSize)
-		{
-			case 6:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_6;
-				break;
-			case 8:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_8;
-				break;
-			case 10:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_10;
-				break;
-		}
+		case 6:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_6;
+			break;
+		case 8:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_8;
+			break;
+		case 10:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_10;
+			break;
 	}
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2431,13 +2350,10 @@ BOOLEAN		ExitGIOScreen()
 	}
 
 	// Destroy Squad size setting buttons
-	if (iResolution > _640x480)
-	{
-		RemoveButton( giGIOSquadSizeButton[0] );
-		RemoveButton( giGIOSquadSizeButton[1] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
-	}
+	RemoveButton( giGIOSquadSizeButton[0] );
+	RemoveButton( giGIOSquadSizeButton[1] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
 
 	// Destroy Inventory AP Cost setting buttons
 	for( cnt=0; cnt<GIO_NUM_ONOFF_BUTTONS; cnt++)
@@ -2562,14 +2478,14 @@ BOOLEAN		RenderGIOScreen()
 	//Display the Dif Settings Title Text
 	RenderGIOSmallSelectionFrame( (GIO_DIF_SETTING_X + 36), (GIO_DIF_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_DIF_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (UINT16)(GIO_DIF_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_DIF_LEVEL_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	DisplayWrappedString( (UINT16)(GIO_DIF_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_DIF_SETTING_Y+6), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentDifficulty + 9 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+	DisplayWrappedString( (UINT16)(GIO_DIF_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_DIF_SETTING_Y+6), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentDifficulty + GIO_EASY_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 
 	//Display the IMP number Title Text
 	RenderGIOSmallSelectionFrame( (GIO_IMP_SETTING_X + 36), (GIO_IMP_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_IMP_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (UINT16)(GIO_IMP_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_IMP_NUMBER_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 	if ( iCurrentIMPNumberSetting <= 6 )
 	{
-		DisplayWrappedString( (UINT16)(GIO_IMP_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_IMP_SETTING_Y+6), GIO_IMP_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentIMPNumberSetting + 32 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+		DisplayWrappedString( (UINT16)(GIO_IMP_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_IMP_SETTING_Y+6), GIO_IMP_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentIMPNumberSetting + GIO_IMP_NUMBER_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 	}
 	else
 	{
@@ -2610,7 +2526,7 @@ BOOLEAN		RenderGIOScreen()
 	// Display Progress Setting texts
 	RenderGIOSmallSelectionFrame( (GIO_PROGRESS_SETTING_X + 36), (GIO_PROGRESS_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_PROGRESS_SETTING_X+GIO_OFFSET_TO_TEXT - 6), (UINT16)(GIO_PROGRESS_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_PROGRESS_SETTING_WIDTH + 14, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_PROGRESS_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	DisplayWrappedString( (UINT16)(GIO_PROGRESS_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_PROGRESS_SETTING_Y+6), GIO_PROGRESS_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentProgressSetting + 49 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+	DisplayWrappedString( (UINT16)(GIO_PROGRESS_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_PROGRESS_SETTING_Y+6), GIO_PROGRESS_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentProgressSetting + GIO_PROGRESS_VERY_SLOW_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 
 	// Old/new traits system
 	DisplayWrappedString( (GIO_TRAITS_SETTING_X - 6), (UINT16)(GIO_TRAITS_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE), GIO_TRAITS_SETTING_WIDTH + 14, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_TRAITS_TEXT], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
@@ -2627,7 +2543,7 @@ BOOLEAN		RenderGIOScreen()
 	// Display Inventory Settings text
 	RenderGIOSmallSelectionFrame( (GIO_INV_SETTING_X + 36), (GIO_INV_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_INV_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (UINT16)(GIO_INV_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_INV_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_INV_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	DisplayWrappedString( (UINT16)(GIO_INV_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_INV_SETTING_Y+5), GIO_INV_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentInventorySetting + 54 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );	
+	DisplayWrappedString( (UINT16)(GIO_INV_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_INV_SETTING_Y+5), GIO_INV_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentInventorySetting + GIO_INV_SETTING_OLD_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );	
 
 	//Display the Drop All Settings Title Text
 	DisplayWrappedString( (GIO_DROPALL_SETTING_X - 6), (UINT16)(GIO_DROPALL_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE), GIO_DROPALL_SETTING_WIDTH + 14, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_DROPALL_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
@@ -2933,24 +2849,9 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 	gGameOptions.ubBobbyRayQuality = iCurrentBRQualitySetting;
 	gGameOptions.ubBobbyRayQuantity = iCurrentBRQuantitySetting;
 
-	// CHRISL:
-	if(IsNIVModeValid(true) == TRUE)
-	{
-		switch ( iCurrentInventorySetting)				
-		{
-			case GIO_INV_OLD:
-				gGameOptions.ubInventorySystem = INVENTORY_OLD;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-				break;
-			case GIO_INV_NEW:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-				break;
-			case GIO_INV_NEW_NAS:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-		}
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem = INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Squad size
 	switch (iCurrentSquadSize)
@@ -2973,7 +2874,7 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 
 	// SANDRO - added following:
 	gGameOptions.ubMaxIMPCharacters = min( (gGameExternalOptions.iIMPMaleCharacterCount + gGameExternalOptions.iIMPFemaleCharacterCount), ( max( 1, iCurrentIMPNumberSetting) ));
-	gGameOptions.fNewTraitSystem = GetCurrentTraitsOptionButtonSetting();
+	gGameOptions.fNewTraitSystem = TRUE;
 		
 	gGameUBOptions.fTexAndJohn = GetCurrentTexAndJohnButtonSetting();
 	
@@ -3599,41 +3500,11 @@ UINT32	GameInitOptionsScreenInit( void )
 	gGameOptions.ubProgressSpeedOfItemsChoices =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_PROGRESS_SPEED_OF_ITEM_CHOICES, ITEM_PROGRESS_NORMAL);
 
 	// Skill Traits
-	/*UINT8 ubTraitSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SKILL_TRAITS, 1);
-	if (!gGameExternalOptions.fReadProfileDataFromXML)
-		ubTraitSystem = 0;*/
-
-	//gGameOptions.fNewTraitSystem = ubTraitSystem;
 	gGameOptions.fNewTraitSystem = TRUE;
 
-	// Inventory Attachments (Default: New/New = 2)
-	UINT8 ubInventoryAttachmentSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_INVENTORY_ATTACHMENTS, 2);
-	
-	// NIV is not allowed
-	if (!IsNIVModeValid(true))
-		ubInventoryAttachmentSystem = 0;
-	else
-		// sevenfm: set default
-		ubInventoryAttachmentSystem = 2;
-
-	switch (ubInventoryAttachmentSystem)
-	{
-		// Old / Old
-		case 0:
-			gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-			break;
-		// New / Old
-		case 1:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-			break;
-		// New / New
-		case 2:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-			break;
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem	= INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Game Style (Default: Sci Fi = 0)
 	gGameOptions.ubGameStyle =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_GAME_STYLE, STYLE_SCIFI);
@@ -3653,8 +3524,6 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Squad size (Default: 8)
 	UINT8 ubSquadSize = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SQUAD_SIZE, 8);
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		ubSquadSize = 6;
 
 	gGameOptions.ubSquadSize = ubSquadSize;
 
@@ -3746,9 +3615,7 @@ BOOLEAN		EnterGIOScreen()
 	ColorFillVideoSurfaceArea( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Get16BPPColor( FROMRGB( 0, 0, 0 ) ) );
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		FilenameForBPP("INTERFACE\\OptionsScreenBackGround.sti", VObjectDesc.ImageFile);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_800x600.sti", VObjectDesc.ImageFile);
 	else
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_1024x768.sti", VObjectDesc.ImageFile);
@@ -3848,11 +3715,6 @@ BOOLEAN		EnterGIOScreen()
 	SpecifyButtonSoundScheme( guiTraitsOptionToggles[ GIO_TRAITS_NEW ], BUTTON_SOUND_SCHEME_BIGSWITCH3 );
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_OLD ],0, 0 );
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_NEW ],0, 1 );
-
-	//if( gGameOptions.fNewTraitSystem )
-		//ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_NEW ] ]->uiFlags |= BUTTON_CLICKED_ON;
-	//else
-		//ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_OLD ] ]->uiFlags |= BUTTON_CLICKED_ON;
 
 	ButtonList[guiTraitsOptionToggles[GIO_TRAITS_NEW]]->uiFlags |= BUTTON_CLICKED_ON;
 	//ButtonList[guiTraitsOptionToggles[GIO_TRAITS_NEW]]->uiFlags &= ~BUTTON_ENABLED;
@@ -3980,47 +3842,7 @@ BOOLEAN		EnterGIOScreen()
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// OLD/NEW INVENTORY SETTING
 
-	if (IsNIVModeValid(true) == TRUE )
-	{		
-		/*giGIOInventorySettingButtonImage[ 0 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 0 ],-1,0,-1,1,-1 );
-		giGIOInventorySettingButtonImage[ 1 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 1 ],-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOInventorySettingButton[ 0 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 0 ], GIO_INV_SETTING_X + 39, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOInventorySettingButton[ 1 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 1 ], GIO_INV_SETTING_X + 158, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingRightCallback );
-
-
-		// set user data
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[1],0, 1 );
-
-		if (UsingNewInventorySystem()==true &&
-			UsingNewAttachmentSystem()==true)
-		{
-			iCurrentInventorySetting = GIO_INV_NEW_NAS;
-		}
-		else
-		{
-			// set initial value
-			switch ( gGameOptions.ubInventorySystem )
-			{
-				case INVENTORY_OLD:
-					iCurrentInventorySetting = GIO_INV_OLD;
-					break;
-				case INVENTORY_NEW:
-					iCurrentInventorySetting = GIO_INV_NEW;
-					break;
-			}
-		}*/
-
-		iCurrentInventorySetting = GIO_INV_NEW_NAS;
-	}
+	iCurrentInventorySetting = GIO_INV_NEW_NAS;
 
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -4115,62 +3937,36 @@ BOOLEAN		EnterGIOScreen()
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// SQUAD SIZE
-	if (iResolution > _640x480)
+	giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
+	giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
+
+	// left button - decrement difficulty level
+	giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
+
+	// right button - increment difficulty level
+	giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
+	
+	// set user data
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
+	
+	switch (gGameOptions.ubSquadSize)
 	{
-		giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
-		giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
-		
-		// set user data
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
-		
-		switch (gGameOptions.ubSquadSize)
-		{
-			case 6:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_6;
-				break;
-			case 8:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_8;
-				break;
-			case 10:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_10;
-				break;
-		}
+		case 6:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_6;
+			break;
+		case 8:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_8;
+			break;
+		case 10:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_10;
+			break;
 	}
 
-	#ifdef JA113DEMO
-		DisableButton (giGIOSquadSizeButton[ 0 ]);
-		DisableButton (giGIOSquadSizeButton[ 1 ]);
-		
-		DisableButton (giGIOIMPNumberButton[ 0 ]);
-		DisableButton (giGIOIMPNumberButton[ 1 ]);
-		
-		DisableButton (giGIOBRQualitySettingButton[ 0 ]);
-		DisableButton (giGIOBRQualitySettingButton[ 1 ]);
-		
-		DisableButton (giGIOBRQuantitySettingButton[ 0 ]);
-		DisableButton (giGIOBRQuantitySettingButton[ 1 ]);
-
-		//DisableButton (guiFastBROptionToggles[ 0 ]);
-		//DisableButton (guiFastBROptionToggles[ 1 ]);
-		
-		//DisableButton (guiWeaponCachesOptionToggles[ 0 ]);
-		//DisableButton (guiWeaponCachesOptionToggles[ 1 ]);
-		
-		//DisableButton (guiTerroristsOptionToggles[ 0 ]);
-		//DisableButton (guiTerroristsOptionToggles[ 1 ]);
-	
-	#endif
 	
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// NCTH ON/OFF SETTING
@@ -5350,13 +5146,10 @@ BOOLEAN		ExitGIOScreen()
 	}
 
 	// Destroy Squad size setting buttons
-	if (iResolution > _640x480)
-	{
-		RemoveButton( giGIOSquadSizeButton[0] );
-		RemoveButton( giGIOSquadSizeButton[1] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
-	}
+	RemoveButton( giGIOSquadSizeButton[0] );
+	RemoveButton( giGIOSquadSizeButton[1] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
 
 	// Destroy Fast Bobby Ray setting buttons
 	//for( cnt=0; cnt<NUM_FAST_BR_OPTIONS; cnt++)
@@ -5488,14 +5281,14 @@ BOOLEAN		RenderGIOScreen()
 	//Display the Dif Settings Title Text
 	RenderGIOSmallSelectionFrame( (GIO_DIF_SETTING_X + 36), (GIO_DIF_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_DIF_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (UINT16)(GIO_DIF_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_DIF_LEVEL_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	DisplayWrappedString( (UINT16)(GIO_DIF_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_DIF_SETTING_Y+6), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentDifficulty + 9 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+	DisplayWrappedString( (UINT16)(GIO_DIF_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_DIF_SETTING_Y+6), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentDifficulty + GIO_EASY_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 
 	//Display the IMP number Title Text
 	RenderGIOSmallSelectionFrame( (GIO_IMP_SETTING_X + 36), (GIO_IMP_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_IMP_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (UINT16)(GIO_IMP_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_DIF_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_IMP_NUMBER_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 	if ( iCurrentIMPNumberSetting <= 6 )
 	{
-		DisplayWrappedString( (UINT16)(GIO_IMP_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_IMP_SETTING_Y+6), GIO_IMP_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentIMPNumberSetting + 32 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+		DisplayWrappedString( (UINT16)(GIO_IMP_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_IMP_SETTING_Y+6), GIO_IMP_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentIMPNumberSetting + GIO_IMP_NUMBER_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 	}
 	else
 	{
@@ -5536,7 +5329,7 @@ BOOLEAN		RenderGIOScreen()
 	// Display Progress Setting texts
 	RenderGIOSmallSelectionFrame( (GIO_PROGRESS_SETTING_X + 36), (GIO_PROGRESS_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_PROGRESS_SETTING_X+GIO_OFFSET_TO_TEXT - 6), (UINT16)(GIO_PROGRESS_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_PROGRESS_SETTING_WIDTH + 14, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_PROGRESS_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	DisplayWrappedString( (UINT16)(GIO_PROGRESS_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_PROGRESS_SETTING_Y+6), GIO_PROGRESS_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentProgressSetting + 49 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+	DisplayWrappedString( (UINT16)(GIO_PROGRESS_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_PROGRESS_SETTING_Y+6), GIO_PROGRESS_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentProgressSetting + GIO_PROGRESS_VERY_SLOW_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 
 	// Old/new traits system
 	DisplayWrappedString( (GIO_TRAITS_SETTING_X - 6), (UINT16)(GIO_TRAITS_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE), GIO_TRAITS_SETTING_WIDTH + 14, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_TRAITS_TEXT], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
@@ -5550,7 +5343,7 @@ BOOLEAN		RenderGIOScreen()
 	// Display Inventory Settings text
 	RenderGIOSmallSelectionFrame( (GIO_INV_SETTING_X + 36), (GIO_INV_SETTING_Y - 3) );
 	DisplayWrappedString( (UINT16)(GIO_INV_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (UINT16)(GIO_INV_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE - 12), GIO_INV_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_INV_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	DisplayWrappedString( (UINT16)(GIO_INV_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_INV_SETTING_Y+5), GIO_INV_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentInventorySetting + 54 ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );	
+	DisplayWrappedString( (UINT16)(GIO_INV_SETTING_X+GIO_OFFSET_TO_TEXT + 1), (GIO_INV_SETTING_Y+5), GIO_INV_SETTING_WIDTH, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ iCurrentInventorySetting + GIO_INV_SETTING_OLD_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );	
 
 	//Display the Drop All Settings Title Text
 	DisplayWrappedString( (GIO_DROPALL_SETTING_X - 6), (UINT16)(GIO_DROPALL_SETTING_Y-GIO_GAP_BN_SETTINGS + GIO_TITLE_DISTANCE), GIO_DROPALL_SETTING_WIDTH + 14, 2, GIO_TOGGLE_TEXT_FONT, GIO_TOGGLE_TEXT_COLOR, gzGIOScreenText[ GIO_DROPALL_TITLE_TEXT ], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
@@ -5843,24 +5636,9 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 	gGameOptions.ubBobbyRayQuality = iCurrentBRQualitySetting;
 	gGameOptions.ubBobbyRayQuantity = iCurrentBRQuantitySetting;
 
-	// CHRISL:
-	if(IsNIVModeValid(true) == TRUE)
-	{
-		switch ( iCurrentInventorySetting)				
-		{
-			case GIO_INV_OLD:
-				gGameOptions.ubInventorySystem = INVENTORY_OLD;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-				break;
-			case GIO_INV_NEW:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-				break;
-			case GIO_INV_NEW_NAS:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-		}
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem = INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Squad size
 	switch (iCurrentSquadSize)
@@ -5879,7 +5657,7 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 	
 	// SANDRO - added following:
 	gGameOptions.ubMaxIMPCharacters = min( (gGameExternalOptions.iIMPMaleCharacterCount + gGameExternalOptions.iIMPFemaleCharacterCount), ( max( 1, iCurrentIMPNumberSetting) ));
-	gGameOptions.fNewTraitSystem = GetCurrentTraitsOptionButtonSetting();
+	gGameOptions.fNewTraitSystem = TRUE;
 	gGameOptions.fEnemiesDropAllItems = GetCurrentDropAllButtonSetting();
 	gGameOptions.ubProgressSpeedOfItemsChoices = min( GIO_PROGRESS_VERY_FAST, iCurrentProgressSetting );
 	gGameOptions.fInventoryCostsAP = GetCurrentInventoryAPButtonSetting();

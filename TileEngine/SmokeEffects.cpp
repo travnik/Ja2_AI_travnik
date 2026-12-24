@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include <stdio.h>
 	#include <string.h>
 	#include "stdlib.h"
@@ -28,12 +25,10 @@
 	// sevenfm
 	#include "environment.h"
 	#include "Render Fun.h"
-#endif
 
 #include "SaveLoadGame.h"
 #include "debug control.h"
 
-#include "connect.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -211,33 +206,6 @@ INT32 NewSmokeEffect( INT32 sGridNo, UINT16 usItem, INT8 bLevel, UINT8 ubOwner, 
 		fRain = FALSE;
 	}
 
-	// OJW - 20091027 - Synchronizing smoke effect start for multiplayer
-	if (is_networked && is_client)
-	{
-		SOLDIERTYPE* pSoldier = MercPtrs[ubOwner];
-		if (pSoldier != NULL)
-		{
-			if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-			{
-				// let all the other clients know we are spawning this effect
-				// and align them with our random number generator
-				send_newsmokeeffect(sGridNo,usItem,ubOwner,bLevel,iSmokeIndex);
-			}
-			else if (!fFromRemoteClient)
-			{
-				// skip executing locally because we want the random number generator to be aligned
-				// with the client that spawns set off the smoke effect
-				return -1;
-			}
-		}
-#ifdef JA2BETAVERSION
-		CHAR tmpMPDbgString[512];
-		sprintf(tmpMPDbgString,"NewSmokeEffect ( sGridNo : %i ,  usItem : %i , ubOwner : %i , bLevel : %i , iSmokeEffectID : %i )\n",sGridNo, usItem , ubOwner , bLevel , iSmokeIndex );
-		MPDebugMsg(tmpMPDbgString);
-		gfMPDebugOutputRandoms = true;
-#endif
-	}
-
 	memset( &gSmokeEffectData[ iSmokeIndex ], 0, sizeof( SMOKEEFFECT ) );
 
 	pSmoke = &gSmokeEffectData[ iSmokeIndex ];
@@ -349,12 +317,6 @@ INT32 NewSmokeEffect( INT32 sGridNo, UINT16 usItem, INT8 bLevel, UINT8 ubOwner, 
 // ( Replacement algorithm uses distance away )
 void AddSmokeEffectToTile( INT32 iSmokeEffectID, INT8 bType, INT32 sGridNo, INT8 bLevel )
 {
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"AddSmokeEffectToTile ( iSmokeEffectID : %i , bType : %i , sGridNo : %i , bLevel : %i )\n", iSmokeEffectID, bType , sGridNo , bLevel );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-
 	ANITILE_PARAMS	AniParams;
 	ANITILE					*pAniTile;
 	SMOKEEFFECT	 *pSmoke;
@@ -486,12 +448,6 @@ void AddSmokeEffectToTile( INT32 iSmokeEffectID, INT8 bType, INT32 sGridNo, INT8
 
 void RemoveSmokeEffectFromTile( INT32 sGridNo, INT8 bLevel )
 {
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"RemoveSmokeEffectFromTile ( sGridNo : %i , bLevel : %i  )\n", sGridNo, bLevel );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-
 	ANITILE *pAniTile;
 	UINT8		ubLevelID;
 
@@ -675,7 +631,9 @@ void DecaySmokeEffects( UINT32 uiTime )
 
 	DebugAI(String("DecaySmokeEffects: finished"));
 
-	AllTeamsLookForAll( TRUE );
+	// Do not trigger turn-based interrupts during between-turns smoke decay
+	// (in realtime, AllTeamsLookForAll(FALSE) still resolves sightings and enters combat).
+	AllTeamsLookForAll( FALSE );
 }
 
 

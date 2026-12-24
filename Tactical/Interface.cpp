@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <stdarg.h>
@@ -70,7 +67,7 @@
 	#include "Drugs And Alcohol.h"
 	#include "Cheats.h"
 	#include "Auto Resolve.h"
-#endif
+#include "TacticalActionHandlers.h"
 
 #include "InterfaceItemImages.h"
 #ifdef JA2UB
@@ -84,7 +81,6 @@
 #include "ub_config.h"
 #endif
 
-#include "connect.h"
 //const UINT32 INTERFACE_START_X			= 0;
 //const UINT32 INTERFACE_START_Y			= ( SCREEN_HEIGHT - INTERFACE_HEIGHT );
 //const UINT32 INV_INTERFACE_START_Y		= ( SCREEN_HEIGHT - INV_INTERFACE_HEIGHT );
@@ -127,8 +123,6 @@ INT32		giMenuAnchorX, giMenuAnchorY;
 // sevenfm
 extern UINT8 gubLastInterruptedGuy;
 extern void SoldierTooltip(SOLDIERTYPE*);
-extern UINT8 FindNextSmartSelectMerc(BOOLEAN fAll);
-extern UINT8 FindNextUnusedMerc(void);
 
 //*ddd
 //#define PROG_BAR_START_Y			2
@@ -471,16 +465,8 @@ BOOLEAN InitializeTacticalInterface(	)
 	//UINT32 iCounter2;
 	
 	// CHRISL: Setup default interface coords based on inventory system in use
-	if((UsingNewInventorySystem() == true))
-	{
-		InitNewInventorySystem();
-		InitializeSMPanelCoordsNew();
-	}
-	else
-	{
-		InitOldInventorySystem();
-		InitializeSMPanelCoordsOld();
-	}
+	InitNewInventorySystem();
+	InitializeSMPanelCoordsNew();
 
 //*ddd{ 
 	if( gGameExternalOptions.fSmallSizeProgressbar )
@@ -2118,7 +2104,7 @@ void DrawLocatorAboveGuy( UINT16 usSoldierID )
 				SetBackgroundRectFilled( iBack );
 			}
 
-			if ( !pSoldier->aiData.bNeutral && ( pSoldier->bSide != gbPlayerNum ) )
+			if ( !pSoldier->aiData.bNeutral && ( pSoldier->bSide != OUR_TEAM ) )
 			{
 				BltVideoObjectFromIndex(	FRAME_BUFFER, guiRADIO2, pSoldier->sLocatorFrame, sXPos, sYPos, VO_BLT_SRCTRANSPARENCY, NULL );
 			}
@@ -2230,7 +2216,7 @@ void DrawSelectedUIAboveGuy( UINT16 usSoldierID )
 					SetBackgroundRectFilled( iBack );
 				}
 
-				if (!pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum))
+				if (!pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM))
 				{
 					BltVideoObjectFromIndex(FRAME_BUFFER, guiRADIO2, pSoldier->sLocatorFrame, sXPos, sYPos, VO_BLT_SRCTRANSPARENCY, NULL);
 				}
@@ -2301,7 +2287,7 @@ void DrawSelectedUIAboveGuy( UINT16 usSoldierID )
 	if (pSoldier->IsSoldierPC() &&
 		gusSelectedSoldier != NOBODY &&
 		MercPtrs[gusSelectedSoldier] &&
-		gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+		gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 		gGameSettings.fOptions[TOPTION_SMART_MERC_SELECT] &&
 		OK_CONTROLLABLE_MERC(pSoldier) &&
 		OK_INTERRUPT_MERC(pSoldier))
@@ -2516,7 +2502,7 @@ void DrawSelectedUIAboveGuy( UINT16 usSoldierID )
 			mprintf( sX, sY, NameStr );
 			fRaiseName = TRUE;
 		}
-		else if ( pSoldier->bTeam == gbPlayerNum &&	pSoldier->bAssignment < ON_DUTY && pSoldier->bAssignment != CurrentSquad() && !( pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED ) )
+		else if ( pSoldier->bTeam == OUR_TEAM &&	pSoldier->bAssignment < ON_DUTY && pSoldier->bAssignment != CurrentSquad() && !( pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED ) )
 		{
 			if ( gGameExternalOptions.fUseXMLSquadNames )
 				swprintf( NameStr, SquadNames[ pSoldier->bAssignment ].squadname );
@@ -4464,7 +4450,7 @@ void BlitPopupText( VIDEO_OVERLAY *pBlitter )
 void DirtyMercPanelInterface( SOLDIERTYPE *pSoldier, UINT8 ubDirtyLevel )
 {
 	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("DirtyMercPanelInterface"));
-	if ( pSoldier->bTeam == gbPlayerNum )
+	if ( pSoldier->bTeam == OUR_TEAM )
 	{
 		// ONly set to a higher level!
 		if ( fInterfacePanelDirty < ubDirtyLevel )
@@ -5344,8 +5330,7 @@ void EndUIMessage( )
 
 #define PLAYER_TEAM_TIMER_INTTERUPT_GRACE		( 15000 / PLAYER_TEAM_TIMER_SEC_PER_TICKS )
 #define PLAYER_TEAM_TIMER_GRACE_PERIOD			1000
-//#define PLAYER_TEAM_TIMER_SEC_PER_TICKS			100
-int PLAYER_TEAM_TIMER_SEC_PER_TICKS = 100;//hayden
+#define PLAYER_TEAM_TIMER_SEC_PER_TICKS			100
 #define PLAYER_TEAM_TIMER_TICKS_PER_OK_MERC								( 15000 / PLAYER_TEAM_TIMER_SEC_PER_TICKS )
 #define PLAYER_TEAM_TIMER_TICKS_PER_NOTOK_MERC						( 5000 / PLAYER_TEAM_TIMER_SEC_PER_TICKS )
 #define PLAYER_TEAM_TIMER_TICKS_FROM_END_TO_START_BEEP		( (5000 / PLAYER_TEAM_TIMER_SEC_PER_TICKS)*1.15 )
@@ -5407,15 +5392,7 @@ void CreateTopMessage( UINT32 uiSurface, UINT8 ubType, STR16 psString )
 	memset( &VObjectDesc, 0, sizeof( VObjectDesc ) );
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		iProgBarLength = 640 - 13;
-		if (gGameExternalOptions.fSmallSizeProgressbar)
-			fn = "INTERFACE\\rect_Thin.sti";
-		else
-			fn = "INTERFACE\\rect.sti";		
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		iProgBarLength = 800 - 13;
 		if (gGameExternalOptions.fSmallSizeProgressbar)
@@ -5442,14 +5419,7 @@ void CreateTopMessage( UINT32 uiSurface, UINT8 ubType, STR16 psString )
 		AssertMsg(0, msg );
 	}
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		if (gGameExternalOptions.fSmallSizeProgressbar)
-			fn = "INTERFACE\\timebargreen_Thin.sti";
-		else
-			fn = "INTERFACE\\timebargreen.sti";
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		if (gGameExternalOptions.fSmallSizeProgressbar)
 			fn = "INTERFACE\\timebargreen_800x600Thin.sti";
@@ -5473,14 +5443,7 @@ void CreateTopMessage( UINT32 uiSurface, UINT8 ubType, STR16 psString )
 		AssertMsg(0, msg );	
 	}
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		if (gGameExternalOptions.fSmallSizeProgressbar)
-			fn = "INTERFACE\\timebaryellow_Thin.sti";
-		else
-			fn = "INTERFACE\\timebaryellow.sti";
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		if (gGameExternalOptions.fSmallSizeProgressbar)
 			fn = "INTERFACE\\timebaryellow_800x600Thin.sti";
@@ -5683,8 +5646,6 @@ void HandleTopMessages( )
 			if ( TIMECOUNTERDONE( giTimerTeamTurnUpdate, PLAYER_TEAM_TIMER_SEC_PER_TICKS ) )
 			{
 				RESETTIMECOUNTER( giTimerTeamTurnUpdate, PLAYER_TEAM_TIMER_SEC_PER_TICKS );
-				if(!is_networked)//hayden - stop clients from updating enemy progress bar...  //could have another param in here when get coop going
-				{
 				// Update counter....
 				if ( gTacticalStatus.usTactialTurnLimitCounter < gTacticalStatus.usTactialTurnLimitMax )
 				{
@@ -5695,8 +5656,6 @@ void HandleTopMessages( )
 				if ( gTacticalStatus.usTactialTurnLimitCounter >= ( ( gubProgCurEnemy	) * PLAYER_TEAM_TIMER_TICKS_PER_ENEMY ) )
 				{
 					gTacticalStatus.usTactialTurnLimitCounter = ( ( gubProgCurEnemy ) * PLAYER_TEAM_TIMER_TICKS_PER_ENEMY );
-				}
-				
 				}
 
 				CreateTopMessage( gTopMessage.uiSurface, gTacticalStatus.ubTopMessageType, gTacticalStatus.zTopMessageString );
@@ -5955,19 +5914,16 @@ void InitPlayerUIBar( BOOLEAN fInterrupt )
 		return;
 	}
 
-	if (is_networked)
-		gTacticalStatus.usTactialTurnLimitMax = 0;//hayden , cheap hack, always calc time...
-	
 	// OK, calculate time....
 	if ( !fInterrupt || gTacticalStatus.usTactialTurnLimitMax == 0 )
 	{
 		gTacticalStatus.usTactialTurnLimitCounter = 0;
 
 		// IF IT'S THE SELECTED GUY, MAKE ANOTHER SELECTED!
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 		// look for all mercs on the same team,
-		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
 		{
 			// Are we active and in sector.....
 			if ( pTeamSoldier->bActive && pTeamSoldier->bInSector )
@@ -6616,7 +6572,7 @@ void HandleEnemyLocations(void)
 {
 	if (gGameSettings.fOptions[TOPTION_SHOW_ENEMY_LOCATION] &&
 		InTurnbasedCombat() &&
-		gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+		gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 		_KeyDown(SHIFT) &&
 		//gCurrentUIMode == LOOKCURSOR_MODE &&
 		gusSelectedSoldier != NOBODY)
@@ -6770,7 +6726,7 @@ void RenderBombLocator( INT32 sLocatorGridNo, INT8 bLocatorLevel )
 void RenderTopmostNoiseLocator( void )
 {
 	if (!gGameSettings.fOptions[TOPTION_SHOW_ENEMY_LOCATION] ||
-		gTacticalStatus.ubCurrentTeam != gbPlayerNum ||
+		gTacticalStatus.ubCurrentTeam != OUR_TEAM ||
 		!_KeyDown(SHIFT) ||
 		gusSelectedSoldier == NOBODY ||
 		gTacticalStatus.fAtLeastOneGuyOnMultiSelect )
@@ -7668,347 +7624,3 @@ void NCTHDrawScopeModeIcon(SOLDIERTYPE* pSoldier, INT16 sNewX, INT16 sNewY, UINT
 	}
 }
 
-
-extern void GetMercClimbDirection(UINT8 ubSoldierID, BOOLEAN *pfGoDown, BOOLEAN *pfGoUp);
-
-BOOLEAN CheckCanClimb(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		!AM_A_ROBOT(pSoldier) &&
-		IsValidStance(pSoldier, ANIM_CROUCH) &&
-		!(pSoldier->bCollapsed && pSoldier->bBreath < OKBREATH))
-	{
-		BOOLEAN	fNearHeigherLevel;
-		BOOLEAN	fNearLowerLevel;
-		INT8 bDirection;
-
-		GetMercClimbDirection(pSoldier->ubID, &fNearLowerLevel, &fNearHeigherLevel);
-
-		if ((fNearLowerLevel && (!fAPCheck || EnoughPoints(pSoldier, GetAPsToClimbRoof(pSoldier, TRUE), GetBPsToClimbRoof(pSoldier, TRUE), FALSE)) ||
-			fNearHeigherLevel && (!fAPCheck || EnoughPoints(pSoldier, GetAPsToClimbRoof(pSoldier, FALSE), GetBPsToClimbRoof(pSoldier, FALSE), FALSE))))
-		{
-			return TRUE;
-		}
-
-		if (gGameExternalOptions.fCanClimbOnWalls == TRUE)
-		{
-			if (FindWallJumpDirection(pSoldier, pSoldier->sGridNo, pSoldier->ubDirection, &bDirection))
-			{
-				if (!fAPCheck || EnoughPoints(pSoldier, GetAPsToJumpWall(pSoldier, FALSE), GetBPsToJumpWall(pSoldier, FALSE), FALSE))
-				{
-					return TRUE;
-				}
-			}
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanJumpWindow(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-	INT8 bDirection;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		!AM_A_ROBOT(pSoldier) &&
-		FindWindowJumpDirection(pSoldier, pSoldier->sGridNo, pSoldier->ubDirection, &bDirection))
-	{
-		INT16 sAPCost, sBPCost;
-		if ((UsingNewInventorySystem() == true) && pSoldier->inv[BPACKPOCKPOS].exists() == true)
-		{
-			sAPCost = GetAPsToJumpFence(pSoldier, TRUE);
-			sBPCost = GetBPsToJumpFence(pSoldier, TRUE);
-		}
-		else
-		{
-			sAPCost = GetAPsToJumpFence(pSoldier, FALSE);
-			sBPCost = GetBPsToJumpFence(pSoldier, FALSE);
-		}
-
-		if ((!fAPCheck || EnoughPoints(pSoldier, sAPCost, sBPCost, FALSE)))
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanBreakWindow(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;	
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) && 
-		pSoldier->CanBreakWindow() &&
-		(!fAPCheck || EnoughPoints(pSoldier, GetAPsToBreakWindow(pSoldier, TRUE), BP_USE_CROWBAR, FALSE)))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanStartDrag(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->CanStartDrag() &&
-		(!fAPCheck || EnoughPoints(pSoldier, GetAPsToStartDrag(pSoldier, TRUE), 0, FALSE)))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanStopDrag(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->IsDragging())
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanStartCower(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->IsMercBodyType() &&
-		!pSoldier->MercInWater() &&
-		!pSoldier->bCollapsed &&
-		!pSoldier->bBreathCollapsed &&
-		!pSoldier->IsCowering() &&
-		(!fAPCheck || EnoughPoints(pSoldier, APBPConstants[MAX_AP_CARRIED], 0, FALSE)))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanStopCower(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->IsMercBodyType() &&
-		!pSoldier->MercInWater() &&
-		!pSoldier->bCollapsed &&
-		!pSoldier->bBreathCollapsed &&
-		pSoldier->IsCowering() &&
-		(!fAPCheck || pSoldier->bActionPoints > 0))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanDropBackpack(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	INT16	sAPCost = APBPConstants[AP_BACK_PACK];
-	INT32	iBPCost = APBPConstants[BP_BACK_PACK];
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->inv[BPACKPOCKPOS].exists() == true && 
-		!pSoldier->flags.DropPackFlag &&
-		!pSoldier->flags.ZipperFlag &&
-		(!fAPCheck || EnoughPoints(pSoldier, sAPCost, iBPCost, FALSE)))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanPickupBackpack(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	INT16	sAPCost = APBPConstants[AP_BACK_PACK];
-	INT32	iBPCost = APBPConstants[BP_BACK_PACK];
-
-	// don't allow when in combat
-	if ((gTacticalStatus.uiFlags & INCOMBAT) || (gTacticalStatus.fEnemyInSector))
-	{
-		return FALSE;
-	}
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->inv[BPACKPOCKPOS].exists() == false && 
-		pSoldier->flags.DropPackFlag &&
-		(!fAPCheck || EnoughPoints(pSoldier, sAPCost, iBPCost, FALSE)))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanSwitchFireMode(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->inv[HANDPOS].exists() &&		
-		Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_GUN &&
-		FindAnotherWeaponMode(pSoldier))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanSwitchScopeMode(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (gGameExternalOptions.fScopeModes &&
-		GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->inv[HANDPOS].exists() &&		
-		(Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_GUN || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_LAUNCHER) &&
-		!Item[pSoldier->inv[HANDPOS].usItem].mortar &&
-		(pSoldier->bWeaponMode == WM_NORMAL || pSoldier->bWeaponMode == WM_BURST || pSoldier->bWeaponMode == WM_AUTOFIRE) &&
-		(FindInterfaceScopeMode(pSoldier, INTERFACE_SCOPE_MODE_ALT) || FindInterfaceScopeMode(pSoldier, INTERFACE_SCOPE_MODE_IRON) || FindInterfaceScopeMode(pSoldier, INTERFACE_SCOPE_MODE_REFLEX) || FindInterfaceScopeMode(pSoldier, INTERFACE_SCOPE_MODE_SCOPE)))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanReload(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier) &&
-		pSoldier->inv[HANDPOS].exists() &&
-		(Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_GUN || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_LAUNCHER) &&
-		pSoldier->bActionPoints > 0)
-	{
-		INT16 bAPs = 0;
-
-		bAPs = GetAPsToAutoReload(pSoldier);
-
-		if (!fAPCheck || EnoughPoints(pSoldier, bAPs, 0, FALSE))
-		{
-			// check that we have ammo to reload
-			if (CanAutoReload(pSoldier))
-			{
-				return TRUE;
-			}
-		}		
-	}
-
-	return FALSE;
-}
-
-BOOLEAN CheckCanUnjam(BOOLEAN fAPCheck)
-{
-	SOLDIERTYPE *pSoldier;
-
-	if (GetSoldier(&pSoldier, gusSelectedSoldier))
-	{
-		OBJECTTYPE* pObj;
-
-		// check main hand
-		if (pSoldier->inv[HANDPOS].exists())
-		{
-			pObj = pSoldier->GetUsedWeapon(&pSoldier->inv[HANDPOS]);
-			if (pObj->exists() &&
-				Item[pObj->usItem].usItemClass == IC_GUN &&
-				!EXPLOSIVE_GUN(pObj->usItem))
-			{
-				INT16 sAP = GetAPsToUnjamGun(pSoldier, pObj);
-
-				if ((*pObj)[0]->data.gun.bGunAmmoStatus < 0 && (!fAPCheck || EnoughPoints(pSoldier, sAP, APBPConstants[BP_UNJAM], FALSE)) ||
-					Weapon[Item[(pObj)->usItem].ubClassIndex].APsToReloadManually &&
-					(*pObj)[0]->data.gun.ubGunShotsLeft &&
-					!((*pObj)[0]->data.gun.ubGunState & GS_CARTRIDGE_IN_CHAMBER) &&
-					(!fAPCheck || EnoughPoints(pSoldier, sAP, APBPConstants[BP_UNJAM], FALSE)))
-				{
-					return TRUE;
-				}
-			}
-		}
-	}
-
-	return FALSE;
-}
-
-extern BOOLEAN HandleTBCheckTransformItem(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformLaser(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformScope(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformFlashlight(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformStock(BOOLEAN fAPCheck);
-
-BOOLEAN CheckCanTransform(BOOLEAN fAPCheck)
-{
-	return HandleTBCheckTransformItem(fAPCheck);
-}
-
-BOOLEAN CheckCanSwitchLaser(BOOLEAN fAPCheck)
-{
-	return HandleTBCheckTransformLaser(fAPCheck);
-}
-
-BOOLEAN CheckCanSwitchFlashlight(BOOLEAN fAPCheck)
-{
-	return HandleTBCheckTransformFlashlight(fAPCheck);
-}
-
-BOOLEAN CheckCanSwithScope(BOOLEAN fAPCheck)
-{
-	return HandleTBCheckTransformScope(fAPCheck);
-}
-
-BOOLEAN CheckCanSwitchStock(BOOLEAN fAPCheck)
-{
-	return HandleTBCheckTransformStock(fAPCheck);
-}
-
-BOOLEAN CheckCanSquadToggleStealth(void)
-{
-	SOLDIERTYPE				*pTeamSoldier;
-	INT8					bLoop;
-	BOOLEAN					fStealthOn = FALSE;
-
-	// Check if at least one guy is controllable
-	for (bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
-	{
-		if (OK_CONTROLLABLE_MERC(pTeamSoldier) && 
-			!AM_A_ROBOT(pTeamSoldier) &&
-			pTeamSoldier->bAssignment == CurrentSquad())
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-extern BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll);
-
-BOOLEAN CheckCanSquadDropBackpacks(void)
-{
-	return HandleTBCheckDropBackpacks(FALSE);
-}
-
-BOOLEAN CheckCanSquadPickupBackpacks(void)
-{
-	return HandleTBCheckPickUpBackpacks(FALSE);
-}

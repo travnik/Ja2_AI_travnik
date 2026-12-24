@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Utils All.h"
-	#include "interface control.h"
-#else
 	#include <windows.h>
 	#include <mmsystem.h>
 	#include <string.h>
@@ -14,14 +10,12 @@
 	#include "renderworld.h"
 	#include "interface control.h"
 	#include "keymap.h"
-#endif
 
 #ifndef WIN32_LEAN_AND_MEAN
 	#define WIN32_LEAN_AND_MEAN
 #endif
 
 #include "Soldier Control.h"
-#include "connect.h"
 
 // Base resolution of callback timer
 static INT32 BASETIMESLICE = 10;
@@ -239,13 +233,12 @@ void CALLBACK TimeProc( UINT uID,	UINT uMsg, DWORD dwUser, DWORD dw1,	DWORD dw2	
 					timerDone |= UpdateTimeCounter( giTimerCustomizable, iTimeLeft );
 				}
 
-#ifndef BOUNDS_CHECKER
 
 				// If mapscreen...
 				if( guiTacticalInterfaceFlags & INTERFACE_MAPSCREEN )
 				{
 					// IN Mapscreen, loop through player's team.....
-					for ( gCNT = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; gCNT <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; gCNT++ )
+					for ( gCNT = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; gCNT <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; gCNT++ )
 					{
 						gPSOLDIER = MercPtrs[ gCNT ];
 						timerDone |= UpdateTimeCounter( gPSOLDIER->timeCounters.PortraitFlashCounter, iTimeLeft );
@@ -278,7 +271,6 @@ void CALLBACK TimeProc( UINT uID,	UINT uMsg, DWORD dwUser, DWORD dw1,	DWORD dw2	
 						}
 					}
 				}
-#endif
 			}
 		}
 
@@ -628,16 +620,6 @@ void SetFastForwardKey(INT32 key)
 
 BOOLEAN IsFastForwardKeyPressed()
 {
-	// WANNE: In a multiplayer game it is not allowed for the "pure" client to do fast forward
-	// Only the server is allowed to do, because the AI is generated on the server
-	if (is_networked)
-	{
-		if (!is_server)				// It is not allowed when we are not the server
-			return false;
-		else if (gTacticalStatus.ubCurrentTeam != 1)	// It is not allowed, when it is not the enemy turn!
-			return false;
-	}
-
 	return giFastForwardKey && IsKeyPressed(giFastForwardKey);
 }
 

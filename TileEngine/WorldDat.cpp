@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include <string.h>
 	//#include <wchar.h>
@@ -13,7 +10,7 @@
 	#include "tile surface.h"
 	//#include "fileMan.h"
 	#include "Debug.h"
-#endif
+	#include "GameSettings.h"
 
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/vfs_file_raii.h>
@@ -149,7 +146,6 @@ void InitEngineTilesets( )
 	#endif
 }
 
-#ifdef USE_VFS
 void ExportTilesets(vfs::Path const& filename)
 {
 	UINT32	uiNumBytesRead = 0;
@@ -228,7 +224,6 @@ void ExportTilesets(vfs::Path const& filename)
 	xmlw.closeNode();
 	xmlw.writeToFile(filename);
 }
-#endif
 
 void SetTilesetOneTerrainValues( )
 {

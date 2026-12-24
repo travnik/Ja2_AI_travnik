@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <stdio.h>
 	#include "debug.h"
 	#include "worlddef.h"
@@ -15,7 +12,7 @@
 	#include "Render Fun.h"
 	// sevenfm
 	#include "Environment.h"
-#endif
+	#include "GameSettings.h"
 
 extern BOOLEAN DoesSAMExistHere( INT16 sSectorX, INT16 sSectorY, INT16 sSectorZ, INT32 sGridNo );
 

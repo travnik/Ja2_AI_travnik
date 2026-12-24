@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <stdio.h>
 	#include <string.h>
 	#include "stdlib.h"
@@ -11,7 +8,6 @@
 
 	#include "Random.h"
 	#include "Campaign.h"
-#endif
 
 #include "XML.h"
 
@@ -440,7 +436,8 @@ INVTYPE* GearGetRandomLBE(INT8 min_coolness = -1, INT8 max_coolness = -1, UINT8 
 
 		if (min_coolness > -1 && (*it)->ubCoolness < min_coolness) continue;
 		if (max_coolness > -1 && (*it)->ubCoolness > max_coolness) continue;
-		if (lbe_type != -1 && lbe->lbeClass	!= lbe_type) continue;
+		// Gemini: compare UINT8 lbe_type against (UINT8)-1 so default parameter does not reject all LBE items
+		if (lbe_type != (UINT8)-1 && lbe->lbeClass	!= lbe_type) continue;
 
 		candidates.push_back(*it);
 	}
