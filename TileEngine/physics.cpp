@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-#include "TileEngine All.h"
-#else
 #include "physics.h"
 #include "wcheck.h"
 #include "isometric utils.h"
@@ -26,11 +23,11 @@
 // sevenfm:
 #include "english.h"
 #include "ai.h"
-#endif
+#include "GameSettings.h"
 
 //#include "Campaign.h"
 //#include "SkillCheck.h"
-#include "connect.h"
+#include "event pump.h"
 #include "PATHAI.H"
 
 //forward declarations of common classes to eliminate includes
@@ -2251,6 +2248,36 @@ FLOAT CalculateForceFromRange(UINT16 usItem, INT16 sRange, FLOAT dDegrees, INT32
 	INT32 sSrcGridNo, sDestGridNo;
 	INT32 sFinalGridNo;
 
+	// Buggler: impact explosives requiring larger force to reach desired range due to no bounce
+	// Please change the if conditions too when definition of OBJECT_DETONATE_ON_IMPACT( object ) changes
+	BOOLEAN fImpactOrWater = ((Item[usItem].usItemClass == IC_BOMB) || 
+		((Item[usItem].usItemClass & IC_EXPLOSV) && Explosive[Item[usItem].ubClassIndex].fExplodeOnImpact) ||
+		Water(sTargetSpot, ubTargetLevel));
+
+	// sevenfm_AI: cache collisionless 45-degree force lookup by (fImpactOrWater, sRange) so repeated trajectory checks avoid redundant physics binary searches
+	static INT32 siForceCacheCols = 0;
+	static INT32 siForceCacheRows = 0;
+	static BOOLEAN sfForceCacheDamping = FALSE;
+	static FLOAT safForceCache[2][256];
+	static BOOLEAN safForceCached[2][256];
+
+	BOOLEAN fCanCache = (dDegrees == (FLOAT)(PI / 4) && sRange >= 0 && sRange < 256);
+	INT32 iImpactIdx = fImpactOrWater ? 1 : 0;
+	if (fCanCache)
+	{
+		if (siForceCacheCols != WORLD_COLS || siForceCacheRows != WORLD_ROWS || sfForceCacheDamping != fDampingActive)
+		{
+			memset(safForceCached, 0, sizeof(safForceCached));
+			siForceCacheCols = WORLD_COLS;
+			siForceCacheRows = WORLD_ROWS;
+			sfForceCacheDamping = fDampingActive;
+		}
+		else if (safForceCached[iImpactIdx][sRange])
+		{
+			return safForceCache[iImpactIdx][sRange];
+		}
+	}
+
 	// WANNE: This does not work, so I reverted back!
 	// SB: Now this works on all map sizes, I've tested it!
 	// OK, use a fake gridno, find the new gridno based on range, use height of merc, end height of ground,
@@ -2261,11 +2288,7 @@ FLOAT CalculateForceFromRange(UINT16 usItem, INT16 sRange, FLOAT dDegrees, INT32
 //	sSrcGridNo	= 4408;
 //	sDestGridNo = 4408 + ( sRange * WORLD_COLS );
 
-	// Buggler: impact explosives requiring larger force to reach desired range due to no bounce
-	// Please change the if conditions too when definition of OBJECT_DETONATE_ON_IMPACT( object ) changes
-	if ((Item[usItem].usItemClass == IC_BOMB) || 
-		((Item[usItem].usItemClass & IC_EXPLOSV) && Explosive[Item[usItem].ubClassIndex].fExplodeOnImpact) ||
-		Water(sTargetSpot, ubTargetLevel))
+	if (fImpactOrWater)
 		// Use a mortar shell objecttype to simulate impact explosives
 		CreateItem( MORTAR_SHELL, 100, &gTempObject );
 	else
@@ -2273,6 +2296,12 @@ FLOAT CalculateForceFromRange(UINT16 usItem, INT16 sRange, FLOAT dDegrees, INT32
 		CreateItem( HAND_GRENADE, 100, &gTempObject );
 
 	FindBestForceForTrajectory( sSrcGridNo, sDestGridNo, GET_SOLDIER_THROW_HEIGHT( 0 ), 0, dDegrees, &gTempObject, &sFinalGridNo, &dMagForce );
+
+	if (fCanCache && dMagForce > 0.0f)
+	{
+		safForceCache[iImpactIdx][sRange] = dMagForce;
+		safForceCached[iImpactIdx][sRange] = TRUE;
+	}
 
 	// WANNE: Problem is the FORCE!!
 	// dMagForce = 460.00;
@@ -2691,13 +2720,6 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 	BOOLEAN		fGoodStatus = FALSE;
 	BOOLEAN		fDelayedExplosion = FALSE;
 
-	if (is_networked && is_client)
-	{
-		if (pObject->mpIsFromRemoteClient && !pObject->mpHaveClientResult)
-		{
-			return;
-		}
-	}	
 
 	// Calculate pixel position of z
 	sZ = (INT16)CONVERT_HEIGHTUNITS_TO_PIXELS( (INT16)( pObject->Position.z ) ) - gpWorldLevelData[ pObject->sGridNo ].ubHeight;
@@ -2744,27 +2766,19 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 			fGoodStatus = TRUE;
 		}
 
-		// OJW - 20021002 - MP Explosives
-		if (is_networked && is_client && pObject->mpIsFromRemoteClient && pObject->mpHaveClientResult)
+		// sevenfm: r8382
+		// Flugente: explosions on the roof do work...
+		if ( //sZ != 0 ||
+			pObject->fInWater ||
+			!fCanDelayExplosion ||
+			fGoodStatus && !gGameSettings.fOptions[TOPTION_DELAYED_GRENADE_EXPLOSION] && !fDelayedExplosion)
 		{
-			fIsDud = pObject->mpWasDud;
+			fDoImpact = TRUE;
+			fIsDud = false;
 		}
-		else
+		else	// didn't go off!
 		{
-			// sevenfm: r8382
-			// Flugente: explosions on the roof do work...			
-			if ( //sZ != 0 ||
-				pObject->fInWater ||
-				!fCanDelayExplosion ||
-				fGoodStatus && !gGameSettings.fOptions[TOPTION_DELAYED_GRENADE_EXPLOSION] && !fDelayedExplosion)
-			{
-				fDoImpact = TRUE;
-				fIsDud = false;
-			}
-			else	// didn't go off!
-			{
-				fIsDud = true;
-			}
+			fIsDud = true;
 		}
 
 		if (fIsDud)
@@ -2782,7 +2796,7 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 				(*pObj)[0]->data.misc.bDelay = 1;
 
 				// for non-player grenades, add turn so player could disarm grenade or run away
-				if ( pObject->ubOwner != NOBODY && MercPtrs[pObject->ubOwner]->bTeam != gbPlayerNum )
+				if ( pObject->ubOwner != NOBODY && MercPtrs[pObject->ubOwner]->bTeam != OUR_TEAM )
 				{
 					(*pObj)[0]->data.misc.bDelay++;
 				}
@@ -2855,13 +2869,6 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 
 			IgniteExplosion( pObject->ubOwner, (INT16)pObject->Position.x, (INT16)pObject->Position.y, sZ, pObject->sGridNo, pObject->Obj.usItem, GET_OBJECT_LEVEL( pObject->Position.z - CONVERT_PIXELS_TO_HEIGHTUNITS( gpWorldLevelData[ pObject->sGridNo ].ubHeight ) ) );
 		}
-	}
-
-	// OJW - 20021002 - MP Explosives
-	if (is_networked && is_client && !pObject->mpIsFromRemoteClient)
-	{
-		// send results to other clients
-		send_grenade_result( (INT16)pObject->Position.x, (INT16)pObject->Position.y, sZ , pObject->sGridNo , pObject->ubOwner, pObject->iID, fIsDud);
 	}
 
 }

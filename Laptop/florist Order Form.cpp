@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "laptop.h"
 	#include "florist.h"
 	#include "florist Order Form.h"
@@ -20,7 +17,6 @@
 	#include "LaptopSave.h"
 	#include "Random.h"
 	#include "postalservice.h"
-#endif
 
 #include "meanwhile.h"
 
@@ -653,6 +649,14 @@ void BtnFlowerOrderSendButtonCallback(GUI_BUTTON *btn,INT32 reason)
 		if (btn->uiFlags & BUTTON_CLICKED_ON)
 		{
 			btn->uiFlags &= (~BUTTON_CLICKED_ON );
+
+			// sevenfm_AI: check player balance before allowing flower purchase (1dot13 c110e67ec)
+			if ( LaptopSaveInfo.iCurrentBalance < (INT32)guiFlowerPrice )
+			{
+				DoLapTopMessageBox( MSG_BOX_LAPTOP_DEFAULT, BobbyROrderFormText[ BOBBYR_CANT_AFFORD_PURCHASE ], LAPTOP_SCREEN, MSG_BOX_FLAG_OK, NULL );
+				InvalidateRegion(btn->Area.RegionTopLeftX, btn->Area.RegionTopLeftY, btn->Area.RegionBottomRightX, btn->Area.RegionBottomRightY);
+				return;
+			}
 
 			//add an entry in the finacial page for the medical deposit
 			AddTransactionToPlayersBook(	PURCHASED_FLOWERS, 0, GetWorldTotalMin(), -(INT32)(guiFlowerPrice) );

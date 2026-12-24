@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "sgp.h"
@@ -21,7 +18,6 @@
 	#include "GameSettings.h"
 	// sevenfm: r7845 fix
 	#include "Utilities.h"	// added by Flugente
-#endif
 
 #define			LIFE_BAR_SHADOW							FROMRGB( 108, 12, 12 )
 #define			LIFE_BAR							FROMRGB( 200, 0, 0 )
@@ -491,7 +487,7 @@ void DrawMoraleUIBarEx( SOLDIERTYPE *pSoldier, INT16 sXPos, INT16 sYPos, INT16 s
 
 	if (pSoldier->aiData.bMorale > MIN_INSPIRE_MORALE &&
 		(pSoldier->HasStunningLooks() ||	// Fox can inspire
-		gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SQUADLEADER_NT) ||	// squadleader can rally
+		HAS_SKILL_TRAIT(pSoldier, SQUADLEADER_NT) ||	// squadleader can rally
 		gfUIFullTargetFound && gusUIFullTargetID != NOBODY && MercPtrs[gusUIFullTargetID] &&	// buddies can boost morale
 		SoldierRelation(pSoldier, MercPtrs[gusUIFullTargetID]) >= BUDDY_OPINION && SoldierRelation(MercPtrs[gusUIFullTargetID], pSoldier) >= BUDDY_OPINION))
 	{

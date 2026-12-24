@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "IMP Skill Trait.h"
-	#include "GameSettings.h"
-#else
 	#include "laptop.h"
 	#include "CharProfile.h"
 	#include "Utilities.h"
@@ -27,7 +22,6 @@
 	#include "IMP Disability Trait.h"
 	#include "IMP Color Choosing.h"
 	#include "IMP Minor Trait.h"
-#endif
 
 #include "IMP Confirm.h"
 
@@ -170,10 +164,7 @@ void CreateACharacterFromPlayerEnteredStats( void )
 
 	// attitude
 	// SANDRO - decide here, if we use the default attitude or the new so called Character Trait for new traits
-	if ( gGameOptions.fNewTraitSystem)
-		gMercProfiles[ LaptopSaveInfo.iIMPIndex ].bCharacterTrait = ( INT8 )iAttitude;
-	else
-		gMercProfiles[ LaptopSaveInfo.iIMPIndex ].bAttitude = ( INT8 )iAttitude;
+	gMercProfiles[ LaptopSaveInfo.iIMPIndex ].bCharacterTrait = ( INT8 )iAttitude;
 
 	// Flugente: background
 	gMercProfiles[ LaptopSaveInfo.iIMPIndex ].usBackground = usBackground;
@@ -399,27 +390,14 @@ void ValidateSkillsList( void )
 	{
 		// without mechanical, electronics is useless
 		// Electronics/Technician check - SANDRO
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			iIndex = FindSkillInSkillsList( TECHNICIAN_NT ); 
-			if ( iIndex != -1 )
-				pProfile->bMechanical = 1;
-		}
-		else
-		{
-			iIndex = FindSkillInSkillsList( ELECTRONICS_OT );
-			if ( iIndex != -1 )
-				pProfile->bMechanical = 1;
-			
-			iIndex = FindSkillInSkillsList( LOCKPICKING_OT );
-			if ( iIndex != -1 )
-				pProfile->bMechanical = 1;
-		}
+		iIndex = FindSkillInSkillsList( TECHNICIAN_NT ); 
+		if ( iIndex != -1 )
+			pProfile->bMechanical = 1;
 
 	}
 
 	// SANDRO - added to give 1 medical skill to doctors
-	if ( pProfile->bMedical == 0 && gGameOptions.fNewTraitSystem )
+	if ( pProfile->bMedical == 0 )
 	{
 		// without medical, Doctor trait is useless
 		iIndex = FindSkillInSkillsList( DOCTOR_NT ); 
@@ -428,7 +406,7 @@ void ValidateSkillsList( void )
 	}
 
 	// SANDRO - added to give 1 explosive skill to dmolitions
-	if ( pProfile->bExplosive == 0 && gGameOptions.fNewTraitSystem )
+	if ( pProfile->bExplosive == 0 )
 	{
 		iIndex = FindSkillInSkillsList( DEMOLITIONS_NT ); 
 		if ( iIndex != -1 )
@@ -436,7 +414,7 @@ void ValidateSkillsList( void )
 	}
 
 	// SANDRO - added to give 1 Leadership skill to Squadleaders
-	if ( pProfile->bLeadership == 0 && gGameOptions.fNewTraitSystem )
+	if ( pProfile->bLeadership == 0 )
 	{
 		// without medical, Doctor trait is useless
 		iIndex = FindSkillInSkillsList( SQUADLEADER_NT ); 
@@ -449,45 +427,25 @@ void ValidateSkillsList( void )
 		// without marksmanship, the following traits are useless:
 		// auto weapons, heavy weapons, sniper, ranger, gunslinger
 
-		if ( gGameOptions.fNewTraitSystem ) // old/new traits - SANDRO 
-		{
-			iIndex = FindSkillInSkillsList( AUTO_WEAPONS_NT );
-			if( iIndex != -1 )
-				pProfile->bMarksmanship = 1;
+		iIndex = FindSkillInSkillsList( AUTO_WEAPONS_NT );
+		if( iIndex != -1 )
+			pProfile->bMarksmanship = 1;
 
-			iIndex = FindSkillInSkillsList( HEAVY_WEAPONS_NT );
-			if( iIndex != -1 )
-				pProfile->bMarksmanship = 1;
+		iIndex = FindSkillInSkillsList( HEAVY_WEAPONS_NT );
+		if( iIndex != -1 )
+			pProfile->bMarksmanship = 1;
 
-			iIndex = FindSkillInSkillsList( SNIPER_NT );
-			if( iIndex != -1 )
-				pProfile->bMarksmanship = 1;
+		iIndex = FindSkillInSkillsList( SNIPER_NT );
+		if( iIndex != -1 )
+			pProfile->bMarksmanship = 1;
 
-			iIndex = FindSkillInSkillsList( RANGER_NT );
-			if( iIndex != -1 )
-				pProfile->bMarksmanship = 1;
+		iIndex = FindSkillInSkillsList( RANGER_NT );
+		if( iIndex != -1 )
+			pProfile->bMarksmanship = 1;
 
-			iIndex = FindSkillInSkillsList( GUNSLINGER_NT );
-			if( iIndex != -1 )
-				pProfile->bMarksmanship = 1;
-		}
-		else
-		{
-			iIndex = FindSkillInSkillsList( AUTO_WEAPS_OT );
-			if( iIndex != -1 )
-			{
-				//RemoveSkillFromSkillsList( iIndex );
-				//iIndex = FindSkillInSkillsList( AUTO_WEAPS_OT );
-				pProfile->bMarksmanship = 1;
-			}
-			iIndex = FindSkillInSkillsList( HEAVY_WEAPS_OT );
-			if( iIndex != -1 )
-			{
-				//RemoveSkillFromSkillsList( iIndex );
-				//iIndex = FindSkillInSkillsList( HEAVY_WEAPONS_NT );
-				pProfile->bMarksmanship = 1;
-			}
-		}
+		iIndex = FindSkillInSkillsList( GUNSLINGER_NT );
+		if( iIndex != -1 )
+			pProfile->bMarksmanship = 1;
 	}
 }
 
@@ -729,8 +687,7 @@ void HandleMercStatsForChangesInFace( )
 	//add the skills (major) to the skills list
 	AddSelectedSkillsToSkillsList();
 
-	if ( gGameOptions.fNewTraitSystem ) // SANDRO - add also minor traits
-		AddSelectedMinorTraitsToSkillsList();
+	AddSelectedMinorTraitsToSkillsList();
 
 	// now figure out skills
 	CreatePlayerSkills();
@@ -745,14 +702,6 @@ void HandleMercStatsForChangesInFace( )
 		//if( ShouldThisMercHaveABigBody() && iSkillA != MARTIALARTS_OT && iSkillB != MARTIALARTS_OT )
 		if( ShouldThisMercHaveABigBody() ) // still added a safety check - SANDRO
 		{
-			if (!gGameOptions.fNewTraitSystem) // SANDRO - traits
-			{
-				if (iSkillA == MARTIALARTS_OT )
-					iSkillA = HANDTOHAND_OT;
-				if (iSkillB == MARTIALARTS_OT )
-					iSkillB = HANDTOHAND_OT;
-			}
-
 			gMercProfiles[ LaptopSaveInfo.iIMPIndex ].ubBodyType = BIGMALE;
 		}
 		else
@@ -765,27 +714,11 @@ void HandleMercStatsForChangesInFace( )
 		// female
 		gMercProfiles[ LaptopSaveInfo.iIMPIndex ].ubBodyType = REGFEMALE;
 
-		if (!gGameOptions.fNewTraitSystem) // SANDRO - traits
-		{
-			if( iSkillA == MARTIALARTS_OT )
-				iSkillA = HANDTOHAND_OT;
-			if( iSkillB == MARTIALARTS_OT )
-				iSkillB = HANDTOHAND_OT;
-		}
 	}
 
-	if (gGameOptions.fNewTraitSystem)
+	for ( UINT8 ubCnt = 0; ubCnt < gSkillTraitValues.ubMaxNumberOfTraitsForIMP; ubCnt++ )
 	{
-		for ( UINT8 ubCnt = 0; ubCnt < gSkillTraitValues.ubMaxNumberOfTraitsForIMP; ubCnt++ )
-		{
-			gMercProfiles[ LaptopSaveInfo.iIMPIndex ].bSkillTraits[ ubCnt ] = ( INT8 )SkillsList[ ubCnt ];
-		}
-	}
-	else
-	{
-		// skill trait
-		gMercProfiles[ LaptopSaveInfo.iIMPIndex ].bSkillTraits[0] =	( INT8 )iSkillA;
-		gMercProfiles[ LaptopSaveInfo.iIMPIndex ].bSkillTraits[1] = ( INT8 )iSkillB;
+		gMercProfiles[ LaptopSaveInfo.iIMPIndex ].bSkillTraits[ ubCnt ] = ( INT8 )SkillsList[ ubCnt ];
 	}
 }
 

@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "PreBattle Interface.h"
-	#include "creature spreading.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "Button System.h"
@@ -34,8 +29,9 @@
 	#include "MessageBoxScreen.h"
 	#include "Quests.h"
 	#include "Creature Spreading.h"
-	#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
-#endif
+#include "GameSettings.h"
+#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
+
 
 #ifdef JA2UB
 #include "Explosion Control.h"
@@ -123,7 +119,8 @@ INT32   gsWarpGridNo;
 //		and calculated upon entry to this function instead of passing in multiple arguments and calculating it prior.
 BOOLEAN InternalInitSectorExitMenu( UINT8 ubDirection, INT32 sAdditionalData )//dnl ch56 151009
 {
-	UINT32 uiTraverseTimeInMinutes;
+	// sevenfm_AI: initialize traverse time to avoid uninitialized stack reads
+	UINT32 uiTraverseTimeInMinutes = 0;
 	SOLDIERTYPE *pSoldier;
 	INT32 i;
 	SGPRect	aRect;
@@ -408,10 +405,10 @@ void DoneFadeOutWarpCallback( void )
 	// Warp!
 
 	// Set insertion data...
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		// Are we in this sector, On the current squad?
 		if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && pSoldier->bInSector )

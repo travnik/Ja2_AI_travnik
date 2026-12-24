@@ -56,6 +56,7 @@ enum
 	TOPTION_USE_AUTO_SAVE,
 	TOPTION_SILENT_SKYRIDER,
 	//TOPTION_LOW_CPU_USAGE,
+	// gemini: Old Description Box removed; slot kept for GAME_SETTINGS/zOptionsToggleText ABI (always TRUE)
 	TOPTION_ENHANCED_DESC_BOX,
 
 	// arynn
@@ -278,8 +279,6 @@ typedef struct
 
 } GAME_OPTIONS;
 
-bool UsingNewInventorySystem();
-bool UsingNewAttachmentSystem();
 bool UsingNewCTHSystem();
 BOOLEAN UsingFoodSystem();
 BOOLEAN IsNIVModeValid(bool checkRes = true);
@@ -508,7 +507,6 @@ typedef struct
 	FLOAT	gfpMobileMilitiaMaxActiveModifier;	//Moa: const multiplier for the mode used (precalculated with MOBILE_MILITIA_MAX_ACTIVE_MODIFIER * MAX_MILITIA_PER_SECTOR).
 	
 	BOOLEAN gfAllowReinforcements;
-	BOOLEAN gfAllowReinforcementsOnlyInCity;
 	UINT32	guiBaseQueenPoolIncrement;
 	
 	UINT32	guiAllowMilitiaGroupsDelay;
@@ -816,10 +814,6 @@ typedef struct
 	// WANNE: Restrict female enemies from beeing in the queens army (except Female Elite enemies)?
 	BOOLEAN fRestrictFemaleEnemiesExceptElite;
 
-	// HEADROCK: Enhanced Item Description Box ON/OFF
-	// WANNE: Changed from BOOLEAN to INT32!
-	INT32 iEnhancedDescriptionBox;
-	
 	//WarmSteel - New Attachment System?	
 	BOOLEAN fUseDefaultSlots;
 	UINT32	usAttachmentDropRate;
@@ -1430,15 +1424,25 @@ typedef struct
 	// Flugente: externalised squad names
 	BOOLEAN fUseXMLSquadNames;
 
-	//dnl ch68 090913 Reinforcements Setttings
-	UINT16 sMinDelayEnemyReinforcements;
-	UINT16 sRndDelayEnemyReinforcements;
-	UINT16 sMinEnterEnemyReinforcements;
-	UINT16 sRndEnterEnemyReinforcements;
-	UINT16 sMinDelayMilitiaReinforcements;
-	UINT16 sRndDelayMilitiaReinforcements;
-	UINT16 sMinEnterMilitiaReinforcements;
-	UINT16 sRndEnterMilitiaReinforcements;
+	// sevenfm_AI: unified [Reinforcements Settings] options (Phase 3 redesign)
+	UINT8	ubReinforcementsScope;
+	BOOLEAN fReinforcementsFromSam;
+	BOOLEAN fReinforcementsFromTown;
+	BOOLEAN fAutoresolveReinforcements;
+	BOOLEAN fTacticalReinforcements;
+	UINT16	sMinDelayReinforcements;
+	UINT16	sRndDelayReinforcements;
+	UINT16	sMinEnterReinforcements;
+	UINT16	sRndEnterReinforcements;
+	UINT8	ubReinforcementsArrivalApPercent;
+	UINT8	ubMinEnemyGarrisonRemaining;
+	UINT8	ubMinMilitiaGarrisonRemaining;
+	UINT8	ubBattleStartEnemyReinforcements;
+	UINT8	ubEnemyRadioOperatorReinforcements;
+	BOOLEAN fRadioCallIgnoreScope;
+	BOOLEAN fAllowStrategicRadioMilitiaCall;
+	BOOLEAN fMilitiaReinforcementsRespectRoamingRestrictions;
+	BOOLEAN fMilitiaReinforcementsReturnAfterBattle;
 
 	BOOLEAN fNoRemoveRandomSectorItems;//dnl ch68 090913
 
@@ -1494,8 +1498,6 @@ typedef struct
 	BOOLEAN fUpdatePatrolAdmins;	
 	BOOLEAN fChanceIgnoreArmour;
 	BOOLEAN	fRandomizeNoiseLocation;	
-	BOOLEAN fTacticalReinforcements;
-	BOOLEAN fRadioOperatorReinforcements;
 	BOOLEAN fRandomInterrupts;
 	BOOLEAN fReduceBulletImpact;
 	BOOLEAN fRedTracer;
@@ -1615,6 +1617,17 @@ typedef struct
 	FLOAT fContainerLootMaxItemCoolnessBonus;
 	FLOAT fContainerLootMoneyProgressScale;
 	FLOAT fContainerLootEmptyChanceScale;
+
+	// sevenfm_AI: Tactical AI options (Ja2_Options.ini [Tactical AI])
+	BOOLEAN fRestrictedRoamingRange;
+	UINT8 ubDefaultGarrisonAI;
+	BOOLEAN fAllGarrisonsUseDefaultAI;
+	UINT8 ubGarrisonReinforcementsAI;
+	BOOLEAN fAdaptiveSectorAIRequiresOfficer;
+	FLOAT fAggressiveSectorAIRatio;
+	FLOAT fDefensiveSectorAIRatio;
+	FLOAT fBuildingSectorAIRatio;
+	UINT8 ubSeekBestPosition;
 
 } GAME_EXTERNAL_OPTIONS;
 

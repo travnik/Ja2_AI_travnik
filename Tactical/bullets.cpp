@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include "math.h"
 	#include <stdio.h>
@@ -27,7 +24,6 @@
 	#include "lighting.h"
 	#include "Buildings.h"
 	#include "message.h"
-#endif
 
 // Defines
 // HEADROCK HAM 5: Increasing... with the hope of making spectacular fragmenting explosives.
@@ -251,7 +247,7 @@ void LocateBullet( INT32 iBulletIndex )
 	// Check if a bad guy fired!
 	if ( gBullets[ iBulletIndex ].ubFirerID != NOBODY )
 	{
-		if ( MercPtrs[ gBullets[ iBulletIndex ].ubFirerID ]->bSide == gbPlayerNum )
+		if ( MercPtrs[ gBullets[ iBulletIndex ].ubFirerID ]->bSide == OUR_TEAM )
 		{
 			if ( !gBullets[ iBulletIndex ].fLocated )
 			{

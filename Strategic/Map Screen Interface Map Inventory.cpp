@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "Map Screen Interface Map Inventory.h"
 	#include "Render Dirty.h"
 	#include "vobject.h"
@@ -33,7 +29,6 @@
 	#include "wordwrap.h"
 	#include "Soldier macros.h"
 	#include "rt time defines.h"
-#endif
 
 #include "ShopKeeper Interface.h"
 #include "ArmsDealerInvInit.h"
@@ -653,15 +648,7 @@ BOOLEAN LoadInventoryPoolGraphic( void )
 	// load the file
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		MAP_INV_SLOT_COLS = 8;
-		MAP_INVENTORY_POOL_SLOT_COUNT = 40;
-		MAP_INVENTORY_POOL_SLOT_START_X = 269 + xResOffset;
-		MAP_INVENTORY_POOL_SLOT_START_Y = 51 + yResOffset;
-		sprintf( VObjectDesc.ImageFile, "INTERFACE\\sector_inventory.sti" );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		MAP_INV_SLOT_COLS = 11;
 		MAP_INVENTORY_POOL_SLOT_COUNT = 77;
@@ -855,7 +842,7 @@ BOOLEAN RenderItemInPoolSlot( INT32 iCurrentSlot, INT32 iFirstSlotOnPage )
 
 	SetFontDestBuffer( guiSAVEBUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
 
-	if(UsingNewInventorySystem() == true && gpItemPointer != NULL)
+	if(gpItemPointer != NULL)
 	{
 		int itemSlotLimit = ItemSlotLimit(gpItemPointer, STACK_SIZE_LIMIT);
 		RenderPocketItemCapacity( guiSAVEBUFFER, itemSlotLimit, STACK_SIZE_LIMIT, 0, &pInventoryPoolList[ iCurrentSlot + iFirstSlotOnPage ].object, (sX + 7), sY );
@@ -1273,24 +1260,8 @@ void SaveSeenAndUnseenItems( void )
 	//make list of seen items
 	for ( UINT32 i = 0; i < pInventoryPoolList.size(); i++ )
 	{
-#if 0
-		if ( pInventoryPoolList[ i ].object.exists() )
-		{
-			pInventoryPoolList[ i ].fExists = TRUE;
-			pInventoryPoolList[ i ].bVisible = TRUE;
-			//Check		
-			if(TileIsOutOfBounds( pInventoryPoolList[ i ].sGridNo) && !( pInventoryPoolList[ i ].usFlags & WORLD_ITEM_GRIDNO_NOT_SET_USE_ENTRY_POINT ) )
-			{
-				pInventoryPoolList[ i ].usFlags |= WORLD_ITEM_GRIDNO_NOT_SET_USE_ENTRY_POINT;
-
-			// Display warning.....
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Error: Trying to add item ( %d: %s ) to invalid gridno in unloaded sector. Please Report.", pInventoryPoolList[ i ].object.usItem, ItemNames[ pInventoryPoolList[ i ].object.usItem] );
-			}
-		
-#else
 		if ( pInventoryPoolList[i].fExists )
 		{
-#endif
 			worldItemsSaveList.push_back(pInventoryPoolList[i]);
 			iExistingItems++;
 		}
@@ -2182,31 +2153,54 @@ void CreateMapInventoryButtons(void)
 
 	HandleSetFilterButtons();
 
+	// sevenfm_AI: begin - fallback icons if Sector_Inventory_Buttons.sti lacks gear template frames (40..43) + tooltips
+	BOOLEAN fHasGearTemplateIcons = (guiMapInvenFilterButtonImage[0] < ButtonPictures.size() &&
+		ButtonPictures[guiMapInvenFilterButtonImage[0]].vobj != NULL &&
+		ButtonPictures[guiMapInvenFilterButtonImage[0]].vobj->usNumberOfObjects >= 44);
+
 	// Gear Template: Save template button
-	guiMapInvenFilterButtonImage[10] = LoadButtonImage(
-		INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
-		static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOn),
-		static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOn),
-		-1,
-		static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOff),
-		-1
-	);
+	if (fHasGearTemplateIcons)
+	{
+		guiMapInvenFilterButtonImage[10] = LoadButtonImage(
+			INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
+			static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOn),
+			static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOn),
+			-1,
+			static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOff),
+			-1
+		);
+	}
+	else
+	{
+		guiMapInvenFilterButtonImage[10] = LoadButtonImage(INTERFACE_SECTOR_INV_BUTTONS_FILENAME, 19, 17, -1, 18, -1);
+	}
 	guiMapInvenFilterButton[10] = QuickCreateButton(guiMapInvenFilterButtonImage[10], INVEN_POOL_X + 371 + xResOffset, INVEN_POOL_Y + 10 + yResOffset,
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryWriteEquipmentTemplate);
+	SetButtonFastHelpText(guiMapInvenFilterButton[10], pMapScreenInvenButtonHelpText[18]);
+
 	// Gear Template: Read template button
-	guiMapInvenFilterButtonImage[11] = LoadButtonImage(
-		INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
-		static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOn),
-		static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOn),
-		-1,
-		static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOff),
-		-1
-	);
+	if (fHasGearTemplateIcons)
+	{
+		guiMapInvenFilterButtonImage[11] = LoadButtonImage(
+			INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
+			static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOn),
+			static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOn),
+			-1,
+			static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOff),
+			-1
+		);
+	}
+	else
+	{
+		guiMapInvenFilterButtonImage[11] = LoadButtonImage(INTERFACE_SECTOR_INV_BUTTONS_FILENAME, 19, 17, -1, 18, -1);
+	}
 
 	guiMapInvenFilterButton[11] = QuickCreateButton(guiMapInvenFilterButtonImage[11], INVEN_POOL_X + 406 + xResOffset, INVEN_POOL_Y + 10 + yResOffset,
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryReadEquipmentTemplate);
+	SetButtonFastHelpText(guiMapInvenFilterButton[11], pMapScreenInvenButtonHelpText[19]);
+	// sevenfm_AI: end
 
 	// travnik: open/close the squad bivouac panel.
 	// Reuses the sector inventory zoom icon (magnifier) - it visually reads as "look inside".
@@ -3854,45 +3848,6 @@ void HandleMouseInCompatableItemForMapSectorInventory( INT32 iCurrentSlot )
 {
 	SOLDIERTYPE *pSoldier = NULL;
 	static BOOLEAN fItemWasHighLighted = FALSE;
-#if 0
-	if( iCurrentSlot == -1 )
-	{
-		giCompatibleItemBaseTime = 0;
-	}
-
-	if( fChangedInventorySlots == TRUE )
-	{
-		giCompatibleItemBaseTime = 0;
-		fChangedInventorySlots = FALSE;
-	}
-
-	// reset the base time to the current game clock
-	if( giCompatibleItemBaseTime == 0 )
-	{
-		giCompatibleItemBaseTime = GetJA2Clock( );
-
-		if( fItemWasHighLighted == TRUE )
-		{
-			fTeamPanelDirty = TRUE;
-			fMapPanelDirty = TRUE;
-			fItemWasHighLighted = FALSE;
-		}
-	}
-
-	ResetCompatibleItemArray( );
-	ResetMapSectorInventoryPoolHighLights( );
-
-	if( iCurrentSlot == -1 )
-	{
-		return;
-	}
-
-	// Check also that we're not beyond the resize.
-	if (pInventoryPoolList.size() < (UINT32)(iCurrentSlot + ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) ))
-	{
-		return;
-	}
-#else
 
 	//if same slot then before dont recalculate
 	if ( !fChangedInventorySlots ) return;
@@ -3919,36 +3874,10 @@ void HandleMouseInCompatableItemForMapSectorInventory( INT32 iCurrentSlot )
 		}
 		return;
 	}
-#endif
 
 	// given this slot value, check if anything in the displayed sector inventory or on the mercs inventory is compatable
 	if( fShowInventoryFlag )
 	{
-#if 0
-		// check if any compatable items in the soldier inventory matches with this item
-		if( gfCheckForCursorOverMapSectorInventoryItem )
-		{
-			pSoldier = &Menptr[ gCharactersList[ bSelectedInfoChar ].usSolID ];
-			if( pSoldier )
-			{
-				if( HandleCompatibleAmmoUIForMapScreen( pSoldier, iCurrentSlot + ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ), TRUE, FALSE ) )
-				{
-					if( GetJA2Clock( ) - giCompatibleItemBaseTime > 100 )
-					{
-						if( fItemWasHighLighted == FALSE )
-						{
-							fTeamPanelDirty = TRUE;
-							fItemWasHighLighted = TRUE;
-						}
-					}
-				}
-			}
-		}
-		else
-		{
-			giCompatibleItemBaseTime = 0;
-		}
-#else
 		//Soldier inventory is shown, highlight those items
 		pSoldier = &Menptr[ gCharactersList[ bSelectedInfoChar ].usSolID ];
 		if( pSoldier )
@@ -3959,40 +3888,17 @@ void HandleMouseInCompatableItemForMapSectorInventory( INT32 iCurrentSlot )
 			}
 			fTeamPanelDirty = TRUE;
 		}
-#endif
 	}
 
 
 	// now handle for the sector inventory
 	if( fShowMapInventoryPool )
 	{
-#if 0
-		// check if any compatable items in the soldier inventory matches with this item
-		if( gfCheckForCursorOverMapSectorInventoryItem )
-		{
-			if( HandleCompatibleAmmoUIForMapInventory( pSoldier, iCurrentSlot, ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) , TRUE, FALSE ) )
-			{
-				if( GetJA2Clock( ) - giCompatibleItemBaseTime > 100 )
-				{
-					if( fItemWasHighLighted == FALSE )
-					{
-						fItemWasHighLighted = TRUE;
-						fMapPanelDirty = TRUE;
-					}
-				}
-			}
-		}
-		else
-		{
-			giCompatibleItemBaseTime = 0;
-		}
-#else
 		if( HandleCompatibleAmmoUIForMapInventory( pSoldier, iCurrentSlot, ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) , TRUE, FALSE ) )
 		{
 			fItemWasHighLighted = TRUE;//remember that something is highlighted
 		}
 		fMapPanelDirty = TRUE;
-#endif
 	}
 	fChangedInventorySlots = FALSE;
 
@@ -4132,78 +4038,10 @@ void CheckGridNoOfItemsInMapScreenMapInventory()
 
 void SortSectorInventory( std::vector<WORLDITEM>& pInventory, UINT32 uiSizeOfArray )
 {
-#if 0//dnl ch75 011113 return code from v1.12 as current one is terrible slow
-	//first, compress the inventory by stacking like items that are reachable, while moving empty items towards the back
-	for (std::vector<WORLDITEM>::iterator iter = pInventory.begin(); iter != pInventory.end(); ++iter) {
-		//if object exists, we want to try to stack it
-		if (iter->fExists && iter->object.exists() == true) {
-
-			//ADB TODO if it is active and reachable etc, alternatively if it's on the same gridNo
-#if 0
-			if (iter->object.ubNumberOfObjects < ItemSlotLimit( iter->object.usItem, STACK_SIZE_LIMIT )) {
-				std::vector<WORLDITEM>::iterator second = iter;
-				for (++second; second != pInventory.end(); ++second) {
-					if (second->object.usItem == iter->object.usItem
-						&& second->object.exists() == true) {
-						iter->object.AddObjectsToStack(second->object, second->object.ubNumberOfObjects);
-						if (iter->object.ubNumberOfObjects >= ItemSlotLimit( iter->object.usItem, STACK_SIZE_LIMIT )) {
-							break;
-						}
-					}
-				}
-			}
-#endif
-		}
-		else {
-			//object does not exist, so compress the list
-			std::vector<WORLDITEM>::iterator second = iter;
-			for (++second; second != pInventory.end(); ++second) {
-				if (second->fExists && second->object.exists() == true) {
-					*iter = *second;
-					second->initialize();
-					break;
-				}
-			}
-			if (second == pInventory.end()) {
-				//we reached the end of the list without finding any active item, so we can break out of this loop too!
-				break;
-			}
-		}
-	}
-
-	//once compressed, we need only sort the existing items
-	//all empty items should be at the back!!!
-	std::vector<WORLDITEM>::iterator endSort = pInventory.begin();
-	for (unsigned int x = 1; x < pInventory.size(); ++x) {
-		if (pInventory[x].fExists && pInventory[x].object.exists() == true) {
-			++endSort;
-		}
-		else {
-			break;
-		}
-	}
-	++endSort;
-
-	//ADB I'm not sure qsort will work with OO data, so replace it with stl sort, which is faster anyways
-	std::sort(pInventory.begin(), endSort);
-
-	//then compress it by removing the empty objects, we know they are at the back
-	//we want the size to equal x * MAP_INVENTORY_POOL_SLOT_COUNT
-	for (unsigned int x = 1; x <= pInventory.size() / MAP_INVENTORY_POOL_SLOT_COUNT && pInventory.size() > x * MAP_INVENTORY_POOL_SLOT_COUNT; ++x) {
-		if (pInventory[x * MAP_INVENTORY_POOL_SLOT_COUNT].fExists == false
-			&& pInventory[x * MAP_INVENTORY_POOL_SLOT_COUNT].object.exists() == false) {
-			//we have found a page where the first item on the page does not exist, resize to this
-			//we may have just cut off a blank page leaving the previous page full with no place to put
-			//any new objects, but ResizeInventoryList after this will take care of that.
-			pInventory.resize(x * MAP_INVENTORY_POOL_SLOT_COUNT);
-		}
-	}
-#else
 #if _ITERATOR_DEBUG_LEVEL > 1//dnl ch75 061113 under debug VS2010 throws exceptions after qsort but not under VS2005 and VS2008, all release version seems to work fine
 	std::sort(pInventory.begin(), pInventory.begin() + uiSizeOfArray);
 #else
 	qsort((LPVOID)&pInventory.front(), (size_t)uiSizeOfArray, sizeof(WORLDITEM), MapScreenSectorInventoryCompare);
-#endif
 #endif
 }
 
@@ -4217,31 +4055,10 @@ INT32 MapScreenSectorInventoryCompare( const void *pNum1, const void *pNum2)
 	UINT16		ubItem2Quality;
 
 	//dnl ch75 071113 without below fix sort will create mess when use empty slots because fExists remain TRUE after item is removed from inventory so decide to rather check ubNumberOfObjects
-#if 0
-	if(!(pFirst->fExists && pFirst->object.ubNumberOfObjects && pFirst->object.usItem) && (pFirst->fExists | pFirst->object.ubNumberOfObjects | pFirst->object.usItem))
-	{
-		pFirst->fExists = FALSE;
-		pFirst->object.ubNumberOfObjects = 0;
-		pFirst->object.usItem = NONE;
-		return(1);
-	}
-	if(!(pSecond->fExists && pSecond->object.ubNumberOfObjects && pSecond->object.usItem) && (pSecond->fExists | pSecond->object.ubNumberOfObjects | pSecond->object.usItem))
-	{
-		pSecond->fExists = FALSE;
-		pSecond->object.ubNumberOfObjects = 0;
-		pSecond->object.usItem = NONE;
-		return(-1);
-	}
-	if(!pFirst->fExists)
-		return(1);
-	if(!pSecond->fExists)
-		return(-1);
-#else
 	if(!pFirst->object.ubNumberOfObjects)
 		return(1);
 	if(!pSecond->object.ubNumberOfObjects)
 		return(-1);
-#endif
 
 	usItem1Index = pFirst->object.usItem;
 	usItem2Index = pSecond->object.usItem;
@@ -4291,9 +4108,7 @@ BOOLEAN	LoadInventoryPoolQ (UINT8 ubSaveGameID)
 
 	if(MAP_INVENTORY_POOL_SLOT_COUNT <= 0)
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-			MAP_INVENTORY_POOL_SLOT_COUNT = 40;
-		else if (iResolution < _1024x768)
+		if (iResolution < _1024x768)
 			MAP_INVENTORY_POOL_SLOT_COUNT = 77;
 		else
 			MAP_INVENTORY_POOL_SLOT_COUNT = 170;
@@ -4367,9 +4182,7 @@ BOOLEAN SaveInventoryPoolQ(UINT8 ubSaveGameID)
 
 	if(MAP_INVENTORY_POOL_SLOT_COUNT <= 0)
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-			MAP_INVENTORY_POOL_SLOT_COUNT = 40;
-		else if (iResolution < _1024x768)
+		if (iResolution < _1024x768)
 			MAP_INVENTORY_POOL_SLOT_COUNT = 77;
 		else
 			MAP_INVENTORY_POOL_SLOT_COUNT = 170;
@@ -4409,20 +4222,7 @@ BOOLEAN SortInventoryPoolQ(void)
 {
 	if(pInventoryPoolList.size() > 0)
 	{
-#if 0//dnl ch75 311013
-		for(INT32 iSlotCounter=0; iSlotCounter<(INT32)pInventoryPoolList.size(); iSlotCounter++)
-			if(pInventoryPoolList[iSlotCounter].object.usItem == NOTHING && pInventoryPoolList[iSlotCounter].object.exists() == false)
-			{
-				pInventoryPoolList[iSlotCounter].fExists = FALSE;
-				pInventoryPoolList[iSlotCounter].bVisible = FALSE;
-			}
 		SortSectorInventory(pInventoryPoolList, pInventoryPoolList.size());
-		iLastInventoryPoolPage = (pInventoryPoolList.size() - 1) / MAP_INVENTORY_POOL_SLOT_COUNT;
-		if(iCurrentInventoryPoolPage > iLastInventoryPoolPage)
-			iCurrentInventoryPoolPage = iLastInventoryPoolPage;
-#else
-		SortSectorInventory(pInventoryPoolList, pInventoryPoolList.size());
-#endif
 	}
 	fMapPanelDirty = TRUE;
 	return(TRUE);
@@ -4509,78 +4309,6 @@ BOOLEAN SwitchToInventoryPoolQ(UINT8 newidx)//dnl ch75 021113
 
 	return(TRUE);
 }
-/*BOOLEAN SwitchToInventoryPoolQ(UINT8 newidx)//dnl ch75 021113
-{
-	UINT8 curidx = gInventoryPoolIndex & 0x0F;
-	newidx &= 0x0F;
-	if(curidx == newidx)
-		return(FALSE);
-	MapInventoryFilterSet(IC_MAPFILTER_ALL);
-#if 0
-	pInventoryPoolListQ[curidx] = pInventoryPoolList;
-#else
-	UINT32 uiNumOfSlots = (iLastInventoryPoolPage + 1) * MAP_INVENTORY_POOL_SLOT_COUNT;
-	if(pInventoryPoolListQ[curidx].size() != uiNumOfSlots)
-		pInventoryPoolListQ[curidx].resize(uiNumOfSlots);
-	WORLDITEM *pwiQ1 = &pInventoryPoolListQ[curidx].front();
-	WORLDITEM *pwiQ2 = &pInventoryPoolListQ[curidx].back();
-	WORLDITEM *pwi1 = &pInventoryPoolList.front();
-	WORLDITEM *pwi2 = &pInventoryPoolList.back();
-	int cnt = 0;
-	while(pwi1 <= pwi2)
-	{
-		if(pwi1->fExists)
-		{
-			*pwiQ1 = *pwi1;
-			pwiQ1++;
-		}
-		pwi1++;
-		cnt++;
-	}
-	while(pwiQ1 <= pwiQ2)
-	{
-		pwiQ1->fExists = FALSE;
-		pwiQ1->object.ubNumberOfObjects = 0;
-		pwiQ1++;
-	}
-#endif
-	iCurrentInventoryPoolPageQ[curidx] = iCurrentInventoryPoolPage;
-	iLastInventoryPoolPageQ[curidx] = iLastInventoryPoolPage;
-	if(pInventoryPoolListQ[newidx].empty() == true)
-		pInventoryPoolListQ[newidx].resize(MAP_INVENTORY_POOL_SLOT_COUNT);
-#if 0
-	pInventoryPoolList = pInventoryPoolListQ[newidx];
-#else
-	if(pInventoryPoolList.size() < pInventoryPoolListQ[newidx].size())
-		pInventoryPoolList.resize(pInventoryPoolListQ[newidx].size());
-	pwiQ1 = &pInventoryPoolListQ[newidx].front();
-	pwiQ2 = &pInventoryPoolListQ[newidx].back();
-	pwi1 = &pInventoryPoolList.front();
-	pwi2 = &pInventoryPoolList.back();
-	cnt = 0;
-	while(pwiQ1 <= pwiQ2)
-	{
-		if(pwiQ1->fExists)
-		{
-			*pwi1 = *pwiQ1;
-			pwi1++;
-		}
-		pwiQ1++;
-		cnt++;
-	}
-	while(pwi1 <= pwi2)
-	{
-		pwi1->fExists = FALSE;
-		pwi1->object.ubNumberOfObjects = 0;
-		pwi1++;
-	}
-#endif
-	iCurrentInventoryPoolPage = iCurrentInventoryPoolPageQ[newidx];
-	iLastInventoryPoolPage = iLastInventoryPoolPageQ[newidx];
-	gInventoryPoolIndex = newidx | 0x30;
-	fMapPanelDirty = TRUE;
-	return(TRUE);
-}*/
 
 BOOLEAN CopySectorInventoryToInventoryPoolQ(UINT8 idx)
 {
@@ -4783,7 +4511,7 @@ INT32 SellItem( OBJECTTYPE& object, BOOLEAN fAll, BOOLEAN useModifier )
 		}
 		return iPrice;
 	}
-	else if(Item[usItemType].usItemClass == IC_LBEGEAR && UsingNewInventorySystem())
+	else if(Item[usItemType].usItemClass == IC_LBEGEAR)
 	{
 		//CHRISL: If we're selling an LBE Item, we need to verify if it's an LBENODE, first.  If it is, we need to sell
 		//	everything stored in the LBENODE before we sell the LBE Item itself.
@@ -4852,13 +4580,7 @@ void ResetMapInventoryOffsets( void )
 		//////////////////////////////////////////////
 		// ZOOM OFF
 
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			MAP_INV_SLOT_COLS = 8;
-			MAP_INVENTORY_POOL_SLOT_START_X = 269 + xResOffset;
-			MAP_INVENTORY_POOL_SLOT_START_Y = 51 + yResOffset;
-		}
-		else if (iResolution >= _800x600 && iResolution < _1024x768)
+		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			MAP_INV_SLOT_COLS = 11;
 			MAP_INVENTORY_POOL_SLOT_START_X = 278 + xResOffset;
@@ -4892,13 +4614,7 @@ void ResetMapInventoryOffsets( void )
 		////////////////////////////////////
 		// ZOOM ON
 
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			MAP_INV_SLOT_COLS = 3;
-			MAP_INVENTORY_POOL_SLOT_START_X = 269 + xResOffset;
-			MAP_INVENTORY_POOL_SLOT_START_Y = 51 + yResOffset;
-		}
-		else if (iResolution >= _800x600 && iResolution < _1024x768)
+		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			MAP_INV_SLOT_COLS = 5;
 			MAP_INVENTORY_POOL_SLOT_START_X = 278 + xResOffset;
@@ -5071,10 +4787,6 @@ UINT16 GetInventorySlotCount( BOOLEAN fZoomed )
 {
 	if (!fZoomed)
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			return 40;
-		}
 		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			return 77;
@@ -5086,10 +4798,6 @@ UINT16 GetInventorySlotCount( BOOLEAN fZoomed )
 	}
 	else
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			return 6;
-		}
 		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			return 15;
@@ -5634,34 +5342,15 @@ void SortSectorInventorySeparateAttachments()
 
 				// Iterate backwards through attachments in order to detach grenades from underbarrel
 				// launchers before detaching the launchers (and their grenade slots) themselves.
-				// Since the size of the attachmentList remains constant under NAS but decrements by one
-				// under OAS, recheck the list size every iteration in order to calculate an rindex.
-				while ((size = pInventoryItem->object[x]->attachments.size()) != cnt)
+				// gemini: fix per-iteration heap leak of new OBJECTTYPE() and guard against size shrinking below cnt
+				while (cnt < (size = (UINT8)pInventoryItem->object[x]->attachments.size()))
 				{
-					OBJECTTYPE * pNewObj = new OBJECTTYPE();
+					OBJECTTYPE newObj;
 					gpTempObject = pInventoryItem->object[x]->GetAttachmentAtIndex(size - 1 - cnt);
 
-					//WarmSteel - This actually still works with NAS, be it by accident
-					if (gpTempObject != NULL && pInventoryItem->object.RemoveAttachment(gpTempObject, pNewObj, x))
+					if (gpTempObject != NULL && gpTempObject->exists() && pInventoryItem->object.RemoveAttachment(gpTempObject, &newObj, x))
 					{
-						// r8407
-						gpTempObject = pNewObj;
-
-						// Bob: sanity check! I think RemoveAttachment shouldn't be used like it was here.
-						/*if (gpTempObject->usItem > 0 && (gpTempObject->ubNumberOfObjects != 1 || gpTempObject->usItem > MAXITEMS || gpTempObject->ubMission != 0)) {
-							gpTempObject = pNewObj;
-						}
-
-						// Bob: not sure why was this a ref instead of a pointer, 
-						//		I'll leave it here so it gets cleaned up when going out of scope
-						//		since DeleteObj() doesn't free all the memory 
-						gTempObject = *gpTempObject;*/
-
-						AutoPlaceObjectToWorld(pSoldier, gpTempObject, TRUE);
-						if (gpTempObject != NULL)
-						{
-							DeleteObj(gpTempObject);
-						}
+						AutoPlaceObjectToWorld(pSoldier, &newObj, TRUE);
 					}
 					else
 					{
@@ -5689,67 +5378,6 @@ void SortSectorInventorySeparateAttachments()
 	fMapPanelDirty = TRUE;
 }
 
-/*void SortSectorInventorySeparateAttachments()
-{
-
-	OBJECTTYPE gTempObject;
-	
-	SOLDIERTYPE * pSoldier = &(Menptr[ gCharactersList[ bSelectedInfoChar ].usSolID ]);
-
-	for ( UINT32 uiLoop = 0; uiLoop < pInventoryPoolList.size(); uiLoop++ ) //for all items in sector
-	{
-		if ( pInventoryPoolList[uiLoop].bVisible == TRUE && // Visible
-			pInventoryPoolList[uiLoop].object.exists() == true && // Exists
-			pInventoryPoolList[uiLoop].usFlags & WORLD_ITEM_REACHABLE && // Reachable
-			!(pInventoryPoolList[uiLoop].usFlags & WORLD_ITEM_ARMED_BOMB) ) // Not booby-trapped!
-		{
-
-			// Iterate through stacks
-			for (int x = 0; x < pInventoryPoolList[uiLoop].object.ubNumberOfObjects; ++x) 
-			{
-				UINT8 size = 0, cnt = 0, uiLoopCnt = 0;
-
-				// Iterate backwards through attachments in order to detach grenades from underbarrel
-				// launchers before detaching the launchers (and their grenade slots) themselves.
-				// Since the size of the attachmentList remains constant under NAS but decrements by one
-				// under OAS, recheck the list size every iteration in order to calculate an rindex.
-				while((size = pInventoryPoolList[uiLoop].object[x]->attachments.size()) != cnt)
-				{
-					gTempObject = *(pInventoryPoolList[uiLoop].object[x]->GetAttachmentAtIndex(size - 1 - cnt));
-
-					//WarmSteel - This actually still works with NAS, be it by accident
-					if (pInventoryPoolList[uiLoop].object.RemoveAttachment(&gTempObject,0,x))
-					{
-						AutoPlaceObjectToWorld(pSoldier, &gTempObject, TRUE);
-						if (&gTempObject != NULL)
-						{
-							DeleteObj( &gTempObject );
-						}
-					}
-					else
-					{
-						cnt++;
-					}
-
-					uiLoopCnt ++;
-
-					// Failsafe
-					if(uiLoopCnt > 100)
-					{
-						break;
-					}
-				}
-			}
-		}
-	}
-	// "FINISHED"
-	CHAR16 pStr[500];
-	swprintf( pStr, gzMapInventorySortingMessage[ 1 ], 'A' + sSelMapY - 1, sSelMapX );
-	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pStr );
-
-	// Dirty!
-	fMapPanelDirty=TRUE;
-}*/
 
 // HEADROCK HAM 5: This function sorts all inventory items into stacks. It is similar to a hotkey-driven
 // function that normally runs only in tactical mode, except it has been altered to work directly with the
@@ -6519,9 +6147,6 @@ void HandleItemCooldownFunctions( OBJECTTYPE* itemStack, INT32 deltaSeconds,  UI
 
 			FLOAT newguntemperature = max(0.0f, guntemperature - tickspassed * cooldownfactor );	// ... calculate new temperature ...
 
-#if 0//def JA2TESTVERSION
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"World: Item temperature lowered from %4.2f to %4.2f", guntemperature, newguntemperature );
-#endif
 
 			(*itemStack)[i]->data.bTemperature = newguntemperature;			// ... set new temperature
 
@@ -6539,9 +6164,6 @@ void HandleItemCooldownFunctions( OBJECTTYPE* itemStack, INT32 deltaSeconds,  UI
 
 					(*iter)[i]->data.bTemperature = newtemperature;				// ... set new temperature
 
-#if 0//def JA2TESTVERSION
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"World: Item temperature lowered from %4.2f to %4.2f", temperature, newtemperature );
-#endif
 
 					// we assume that there can exist only 1 underbarrel weapon per gun
 					break;
@@ -6635,89 +6257,6 @@ void HandleSectorCooldownFunctions( INT16 sMapX, INT16 sMapY, INT8 sMapZ, std::v
 		HandleItemCooldownFunctions( &(pWorldItem[ uiCount ].object), tickspassed * ( fUndo ? -NUM_SEC_PER_TACTICAL_TURN : NUM_SEC_PER_TACTICAL_TURN ), sectormod, (sMapZ > 0) );
 		
 //moved to HandleItemCooldownFunctions to reuse those calculations (see SOLDIERTYPE::SoldierInventoryCoolDown())
-/*
-		if( pWorldItem[ uiCount ].fExists )										// ... if item exists ...
-		{
-			OBJECTTYPE* pObj = &(pWorldItem[ uiCount ].object);			// ... get pointer for this item ...
-
-			if ( pObj != NULL && pObj->exists() )												// ... if pointer is not obviously useless ...
-			{
-				// ... if we use overheating and item is a gun, a launcher or a barrel ...
-				if ( gGameExternalOptions.fWeaponOverheating && ( Item[pWorldItem[ uiCount ].object.usItem].usItemClass & (IC_GUN|IC_LAUNCHER) || Item[pWorldItem[ uiCount ].object.usItem].barrel == TRUE ) )
-				{
-					for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)			// ... there might be multiple items here (item stack), so for each one ...
-					{
-						FLOAT guntemperature = (*pObj)[i]->data.bTemperature;	// ... get temperature ...
-
-						FLOAT cooldownfactor = GetItemCooldownFactor(pObj);		// ... get item cooldown factor provided of attachments ...
-
-						if ( Item[pWorldItem[ uiCount ].object.usItem].barrel == TRUE )	// ... a barrel lying around cools down a bit faster ...
-							cooldownfactor *= gGameExternalOptions.iCooldownModificatorLonelyBarrel;
-
-						FLOAT newguntemperature = max(0.0f, guntemperature - tickspassed * cooldownfactor);	// ... calculate new temperature ...
-
-#if 0//def JA2TESTVERSION
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"World: Item temperature lowered from %4.2f to %4.2f", guntemperature, newguntemperature );
-#endif
-
-						(*pObj)[i]->data.bTemperature = newguntemperature;			// ... set new temperature
-
-						// for every objects, we also have to check whether there are weapon attachments (eg. underbarrel weapons), and cool them down too
-						attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
-						for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter) 
-						{
-							if ( iter->exists() && Item[ iter->usItem ].usItemClass & (IC_GUN|IC_LAUNCHER) )
-							{
-								FLOAT temperature =  (*iter)[i]->data.bTemperature;			// ... get temperature of item ...
-
-								FLOAT cooldownfactor = GetItemCooldownFactor( &(*iter) );	// ... get cooldown factor ...
-
-								FLOAT newtemperature = max(0.0f, temperature - tickspassed * cooldownfactor);	// ... calculate new temperature ...
-
-								(*iter)[i]->data.bTemperature = newtemperature;				// ... set new temperature
-
-#if 0//def JA2TESTVERSION
-								ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"World: Item temperature lowered from %4.2f to %4.2f", temperature, newtemperature );
-#endif
-
-								// we assume that there can exist only 1 underbarrel weapon per gun
-								break;
-							}
-						}
-					}
-				}
-
-				if ( gGameExternalOptions.fDirtSystem && ( (Item[pObj->usItem].usItemClass & IC_WEAPON) || (Item[pObj->usItem].usItemClass & IC_ARMOUR) ) )
-				{
-					FLOAT dirtincreasefactor = GetItemDirtIncreaseFactor(pObj, FALSE);			// ... get dirt increase factor ...
-
-					// the current sector determines how much dirt increases
-					dirtincreasefactor *= (sectormod)/100;
-
-					dirtincreasefactor /= gGameExternalOptions.usSectorDirtDivider;
-
-					if ( dirtincreasefactor > 0.0f )									// ... item can get dirtier ...
-					{
-						for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)				// ... there might be multiple items here (item stack), so for each one ...
-						{
-							(*pObj)[i]->data.dDirtLevel = max(0.0f, min( OVERHEATING_MAX_TEMPERATURE, (*pObj)[i]->data.dDirtLevel + tickspassed * dirtincreasefactor) );	// set new dirt value
-						}
-					}
-				}
-
-				if ( gGameOptions.fFoodSystem && Item[pWorldItem[ uiCount ].object.usItem].foodtype > 0 )				// ... if it is food and the food system is active ...
-				{
-					if ( Food[Item[pObj->usItem].foodtype].usDecayRate > 0.0f )		// ... if the food can decay...
-					{
-						for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)			// ... there might be multiple items here (item stack), so for each one ...
-						{						
-							(*pObj)[i]->data.bTemperature = max(0.0f, (*pObj)[i]->data.bTemperature - foofdecaymod * Food[Item[pObj->usItem].foodtype].usDecayRate);	// set new temperature
-						}
-					}
-				}
-			}
-		}
-*/
 	}
 }
 

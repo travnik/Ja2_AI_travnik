@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric Utils.h"
@@ -18,17 +15,12 @@
 #include "Render Fun.h"
 #include "Soldier Functions.h"		// added by Flugente
 #include "Structure Wrap.h"			// sevenfm
-#endif
-#include "connect.h"
+#include "strategicmap.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
 
-
-// from strategic
-extern INT16 DirXIncrementer[8];
-extern INT16 DirYIncrementer[8];
 //
 // CJC's DG->JA2 conversion notes
 //
@@ -37,7 +29,7 @@ extern INT16 DirYIncrementer[8];
 // GoAsFarAsPossibleTowards - C.O. stuff related to current animation esp first aid
 // SetCivilianDestination - C.O. stuff for if we don't control the civ
 
-int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubPathMode, UINT8 ubWaterOK, UINT8 fFlags)
+int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel, UINT8 ubPathMode, UINT8 ubWaterOK, UINT8 fFlags)
 {
 	BOOLEAN fSkipTilesWithMercs;
 
@@ -68,12 +60,13 @@ int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubPathMode, 
 	// AND the gridno hasn't been black-listed for us
 
 	// Nov 28 98: skip people in destination tile if in turnbased
-	if ( NewOKDestination(pSoldier, sGridNo, fSkipTilesWithMercs, pSoldier->pathing.bLevel ) &&
-		sGridNo != pSoldier->sGridNo &&
+	// sevenfm_AI: allow sGridNo == pSoldier->sGridNo when checking a different elevation level
+	if ( NewOKDestination(pSoldier, sGridNo, fSkipTilesWithMercs, bLevel ) &&
+		(sGridNo != pSoldier->sGridNo || bLevel != pSoldier->pathing.bLevel) &&
 		sGridNo != pSoldier->pathing.sBlackList )
 	{
 		// if water's a problem, and gridno is in a water tile (bridges are OK)
-		if (!ubWaterOK && Water(sGridNo, pSoldier->pathing.bLevel))
+		if (!ubWaterOK && Water(sGridNo, bLevel))
 		{
 			return(FALSE);
 		}
@@ -85,7 +78,7 @@ int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubPathMode, 
 			// for example), don't bother
 		case IGNORE_PATH	 :	return(TRUE);
 
-		case ENSURE_PATH	 :	if ( FindBestPath( pSoldier, sGridNo, pSoldier->pathing.bLevel, WALKING, COPYROUTE, fFlags ) )
+		case ENSURE_PATH	 :	if ( FindBestPath( pSoldier, sGridNo, bLevel, WALKING, COPYROUTE, fFlags ) )
 								{
 									return(TRUE);		// legal destination
 								}
@@ -96,7 +89,14 @@ int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubPathMode, 
 								}
 
 								// *** NOTE: movement mode hardcoded to WALKING !!!!!
-		case ENSURE_PATH_COST:	return(PlotPath(pSoldier, sGridNo, FALSE, FALSE, FALSE, WALKING, pSoldier->bStealthMode, pSoldier->bReverse, 0));
+		// sevenfm_AI: respect bLevel parameter in ENSURE_PATH_COST
+		case ENSURE_PATH_COST:	{
+									INT8 bSavedLevel = pSoldier->pathing.bLevel;
+									pSoldier->pathing.bLevel = bLevel;
+									INT32 iPathCost = PlotPath(pSoldier, sGridNo, FALSE, FALSE, FALSE, WALKING, pSoldier->bStealthMode, pSoldier->bReverse, 0);
+									pSoldier->pathing.bLevel = bSavedLevel;
+									return iPathCost;
+								}
 
 		default				:
 #ifdef BETAVERSION
@@ -119,7 +119,7 @@ int TryToResumeMovement(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 
 	// have to make sure the old destination is still legal (somebody may
 	// have occupied the destination gridno in the meantime!)
-	if (LegalNPCDestination(pSoldier,sGridNo,ENSURE_PATH,WATEROK,0))
+	if (LegalNPCDestination(pSoldier,sGridNo, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 	{
 #ifdef DEBUGDECISIONS
 		STR tempstr;
@@ -292,7 +292,7 @@ INT8 PointPatrolAI(SOLDIERTYPE *pSoldier)
 
 	// make sure we can get there from here at this time, if we can't get all
 	// the way there, at least do our best to get close
-	if (LegalNPCDestination(pSoldier,sPatrolPoint,ENSURE_PATH,WATEROK,0))
+	if (LegalNPCDestination(pSoldier,sPatrolPoint, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 	{
 		pSoldier->pathing.bPathStored = TRUE;	 // optimization - Ian
 		pSoldier->aiData.usActionData = sPatrolPoint;
@@ -382,7 +382,7 @@ INT8 RandomPointPatrolAI(SOLDIERTYPE *pSoldier)
 
 	// make sure we can get there from here at this time, if we can't get all
 	// the way there, at least do our best to get close
-	if (LegalNPCDestination(pSoldier,sPatrolPoint,ENSURE_PATH,WATEROK,0))
+	if (LegalNPCDestination(pSoldier,sPatrolPoint, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 	{
 		pSoldier->pathing.bPathStored = TRUE;	 // optimization - Ian
 		pSoldier->aiData.usActionData = sPatrolPoint;
@@ -498,7 +498,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 	}
 
 	// first step: try to find an OK destination at or near the desired gridno
-	if (!LegalNPCDestination(pSoldier,sDesGrid,ENSURE_PATH,NOWATER,fPathFlags))
+	if (!LegalNPCDestination(pSoldier,sDesGrid, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,fPathFlags))
 	{
 #ifdef DEBUGDECISIONS
 		AIPopMessage("destination Grid # itself not valid, looking around it");
@@ -549,7 +549,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 				if (sTempDest == sDesGrid)
 					continue;
 
-				if (LegalNPCDestination(pSoldier,sTempDest,ENSURE_PATH,NOWATER,0))
+				if (LegalNPCDestination(pSoldier,sTempDest, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,0))
 				{
 					fFound = TRUE;			// found a spot
 
@@ -663,7 +663,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		// NOTE: It's OK to go *THROUGH* water to try and get to the destination!
 
 		// sevenfm: jump over fence fix from Ja2cw
-		if (!LegalNPCDestination(pSoldier, sTempDest, IGNORE_PATH, WATEROK, 0) &&
+		if (!LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0) &&
 			(!IsJumpableFencePresentAtGridNo(sTempDest) || pSoldier->usMovementMode == CRAWLING))
 			break;           // quit here, sGoToGrid is where we are going
 
@@ -832,24 +832,6 @@ void HaltMoveForSoldierOutOfPoints(SOLDIERTYPE *pSoldier)
 		return;
 	}
 
-	if (is_networked)
-	{
-		EV_S_STOP_MERC				SStopMerc;
-
-		SStopMerc.sGridNo					= pSoldier->sGridNo;
-		SStopMerc.ubDirection			= pSoldier->ubDirection;
-		SStopMerc.usSoldierID			= pSoldier->ubID;
-		SStopMerc.fset=TRUE;
-		SStopMerc.sXPos=pSoldier->sX;
-		SStopMerc.sYPos=pSoldier->sY;
-
-		//AddGameEvent( S_STOP_MERC, 0, &SStopMerc ); //hayden.
-		if(pSoldier->ubID>=120 || (!is_server && pSoldier->ubID>=20)) 
-			return;//hayden
-
-		if(is_client)
-			send_stop(&SStopMerc);
-	}
 	// record that this merc can no longer animate and why...
 	pSoldier->AdjustNoAPToFinishMove( TRUE );
 
@@ -971,7 +953,7 @@ INT32 TrackScent( SOLDIERTYPE * pSoldier )
 					// wrapped across map!
 					continue;
 				}
-				if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK,0))
+				if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 				{
 					// check this location out
 					pMapElement = &(gpWorldLevelData[iGridNo]);
@@ -1037,143 +1019,3 @@ INT32 TrackScent( SOLDIERTYPE * pSoldier )
 	return( 0 );
 }
 
-/*
-UINT16 RunAway( SOLDIERTYPE * pSoldier )
-{
-// "Run away! Run away!!!"
-// This code should figure out which directions are safe for the enemy
-// to run in.	They shouldn't try to run off in directions which will
-// take them into enemy territory.	We must presume that they inform each
-// other by radio when sectors are taken by the player! :-)
-// The second wrinkle would be to look at the directions to known player
-// mercs and use that to influence the direction in which we run.
-
-// we can only flee in the cardinal directions (NESW) so start with an
-// alternating pattern of true/false
-INT8 bOkayDir[8] = {TRUE, FALSE, TRUE, FALSE, TRUE, FALSE, TRUE, FALSE};
-UINT8 ubLoop, ubBestDir, ubDistToEdge, ubBestDistToEdge = WORLD_COLS;
-INT32	iSector, iSectorX, iSectorY;
-INT32 iNewSectorX, iNewSectorY, iNewSector;
-INT32	iRunX, iRunY, iRunGridNo;
-SOLDIERTYPE * pOpponent;
-
-iSector = pSoldier->sSectorX + pSoldier->sSectorY * MAP_WORLD_X;
-
-// first start by scanning through opposing mercs and find out what directions are blocked.
-for (ubLoop = 0,pOpponent = Menptr; ubLoop < MAXMERCS; ubLoop++,pOpponent++)
-{
-// if this merc is inactive, at base, on assignment, or dead
-if (!pOpponent->bActive || !pOpponent->bInSector || !pOpponent->stats.bLife)
-{
-continue;			// next merc
-}
-
-// if this man is neutral / on the same side, he's not an opponent
-if (pOpponent->aiData.bNeutral || (pSoldier->bSide == pOpponent->bSide))
-{
-continue;			// next merc
-}
-
-// we don't want to run in that direction!
-bOkayDir[ atan8( pSoldier->sX, pSoldier->sY, pOpponent->sX, pOpponent->sY ) ] = FALSE;
-}
-
-for (ubLoop = 0; ubLoop < 8; ubLoop += 2)
-{
-if (bOkayDir[ubLoop])
-{
-// figure out sector # in that direction
-iNewSectorX = pSoldier->sSectorX + DirXIncrementer[ubLoop];
-iNewSectorY = pSoldier->sSectorY + DirYIncrementer[ubLoop];
-iNewSector = iSectorX + iSectorY * MAP_WORLD_X;
-// check movement
-if (TravelBetweenSectorsIsBlockedFromFoot( (UINT16) iSector, (UINT16) iNewSector ) || StrategicMap[iSector].fEnemyControlled)
-{
-// sector inaccessible or controlled by the player; skip it!
-continue;
-}
-switch( ubLoop )
-{
-case 0:
-ubDistToEdge = pSoldier->sGridNo / WORLD_COLS;
-break;
-case 2:
-ubDistToEdge = WORLD_COLS - pSoldier->sGridNo % WORLD_COLS;
-break;
-case 4:
-ubDistToEdge = WORLD_ROWS - pSoldier->sGridNo / WORLD_COLS;
-break;
-case 6:
-ubDistToEdge = pSoldier->sGridNo % WORLD_COLS;
-break;
-}
-if (ubDistToEdge < ubBestDistToEdge)
-{
-ubBestDir = ubLoop;
-ubBestDistToEdge = ubDistToEdge;
-}
-}
-}
-if (ubBestDistToEdge < WORLD_COLS)
-{
-switch( ubBestDir )
-{
-case 0:
-iRunX = pSoldier->sX + Random( 9 ) - 4;
-iRunY = 0;
-if (iRunX < 0)
-{
-iRunX = 0;
-}
-else if (iRunX >= WORLD_COLS)
-{
-iRunX = WORLD_COLS - 1;
-}
-break;
-case 2:
-iRunX = WORLD_COLS;
-iRunY = pSoldier->sY + Random( 9 ) - 4;
-if (iRunY < 0)
-{
-iRunY = 0;
-}
-else if (iRunY >= WORLD_COLS)
-{
-iRunY = WORLD_ROWS - 1;
-}
-break;
-case 4:
-iRunX = pSoldier->sX + Random( 9 ) - 4;
-iRunY = WORLD_ROWS;
-if (iRunX < 0)
-{
-iRunX = 0;
-}
-else if (iRunX >= WORLD_COLS)
-{
-iRunX = WORLD_COLS - 1;
-}
-break;
-case 6:
-iRunX = 0;
-iRunY = pSoldier->sY + Random( 9 ) - 4;
-if (iRunY < 0)
-{
-iRunY = 0;
-}
-else if (iRunY >= WORLD_COLS)
-{
-iRunY = WORLD_ROWS - 1;
-}
-break;
-}
-iRunGridNo = iRunX + iRunY * WORLD_COLS;
-if (LegalNPCDestination( pSoldier, (UINT16) iRunGridNo, ENSURE_PATH, TRUE,0))
-{
-return( (UINT16) iRunGridNo );
-}
-// otherwise we'll try again another time
-}
-return( NOWHERE );
-}
-*/

@@ -1,12 +1,8 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Utils All.h"
-#else
 #include "builddefines.h"
 #include "stdio.h"
 #include "Windows.h"
 #include "Types.h"
 #include "Multi Language Graphic Utils.h"
-#endif
 
 #include "Language Defines.h"
 //SB
@@ -92,9 +88,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 			case MLG_TITLETEXT:
 				sprintf( filename, "LOADSCREENS\\titletext.sti" );
 				return TRUE;
-			case MLG_TITLETEXT_MP:
-				sprintf( filename, "LOADSCREENS\\titletext_mp.sti" );
-				return TRUE;
 			case MLG_TOALUMNI:
 				sprintf( filename, "LAPTOP\\ToAlumni.sti" );
 				return TRUE;
@@ -128,9 +121,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 				return TRUE;
 			case MLG_BR:
 				sprintf( filename, "LAPTOP\\BR.STI" );
-				return TRUE;
-			case MLG_MP_GOLDPIECEBUTTONS:
-				sprintf( filename, "INTERFACE\\MPGOLDPIECEBUTTONS.sti" );
 				return TRUE;
 			case MLG_ITEMINFOADVANCEDICONS:
 				sprintf( filename, "INTERFACE\\ITEMINFOADVANCEDICONS.sti" );
@@ -220,9 +210,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 			case MLG_TITLETEXT:
 				sprintf( filename, "GERMAN\\titletext_german.sti" );
 				return TRUE;
-			case MLG_TITLETEXT_MP:
-				sprintf( filename, "GERMAN\\titletext_mp_german.sti" );
-				return TRUE;
 			case MLG_TOALUMNI:
 				sprintf( filename, "GERMAN\\ToAlumni_german.sti" );
 				return TRUE;
@@ -257,9 +244,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 				return TRUE;
 			case MLG_BR:
 				sprintf( filename, "LAPTOP\\BR.STI" );
-				return TRUE;
-			case MLG_MP_GOLDPIECEBUTTONS:
-				sprintf( filename, "GERMAN\\MPGOLDPIECEBUTTONS_german.sti" );
 				return TRUE;
 			case MLG_ITEMINFOADVANCEDICONS:
 				sprintf( filename, "GERMAN\\ITEMINFOADVANCEDICONS_german.sti" );
@@ -381,9 +365,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 			case MLG_TITLETEXT:
 				sprintf( filename, "%s\\titletext_%s.sti", zLanguage, zLanguage );
 				break;
-			case MLG_TITLETEXT_MP:
-				sprintf( filename, "%s\\titletext_mp_%s.sti", zLanguage, zLanguage );
-				return TRUE;
 			case MLG_TOALUMNI:
 				sprintf( filename, "%s\\ToAlumni_%s.sti", zLanguage, zLanguage );
 				break;
@@ -417,9 +398,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 				break;
 			case MLG_BR:
 				sprintf( filename, "%s\\BR_%s.STI", zLanguage, zLanguage );
-				break;
-			case MLG_MP_GOLDPIECEBUTTONS:
-				sprintf( filename, "%s\\MPGOLDPIECEBUTTONS_%s.sti", zLanguage, zLanguage );
 				break;
 			case MLG_ITEMINFOADVANCEDICONS:
 				sprintf( filename, "%s\\ITEMINFOADVANCEDICONS_%s.sti", zLanguage, zLanguage );
@@ -508,9 +486,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 		case MLG_TITLETEXT:
 			sprintf( filename, "LOADSCREENS\\titletext.sti" );
 			return TRUE;
-		case MLG_TITLETEXT_MP:
-			sprintf( filename, "LOADSCREENS\\titletext_mp.sti" );
-			return TRUE;
 		case MLG_TOALUMNI:
 			sprintf( filename, "LAPTOP\\ToAlumni.sti" );
 			return TRUE;
@@ -544,9 +519,6 @@ BOOLEAN GetMLGFilename( SGPFILENAME filename, UINT16 usMLGGraphicID )
 			return TRUE;
 		case MLG_BR:
 			sprintf( filename, "LAPTOP\\BR.STI" );
-			return TRUE;
-		case MLG_MP_GOLDPIECEBUTTONS:
-			sprintf( filename, "INTERFACE\\MPGOLDPIECEBUTTONS.sti" );
 			return TRUE;
 		case MLG_ITEMINFOADVANCEDICONS:
 			sprintf( filename, "INTERFACE\\ITEMINFOADVANCEDICONS.sti" );

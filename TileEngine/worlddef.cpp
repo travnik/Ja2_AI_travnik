@@ -1,9 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-	#include "PreBattle Interface.h"
-#else
 	#include "worlddef.h"
 	#include "worlddat.h"
 	//#include <stdio.h>
@@ -50,7 +46,6 @@
 	//#include "FileMan.h"
 	#include "Map Edgepoints.h"
 	#include "environment.h"
-	#include "Shade Table Util.h"
 	#include "Structure Wrap.h"
 	#include "Scheduling.h"
 	#include "EditorMapInfo.h"
@@ -70,7 +65,6 @@
 	#include "editscreen.h"
 	//#include "Button Defines.h"
 	#include "Editor Taskbar Utils.h"
-#endif
 
 #ifdef JA2EDITOR
 #include "Summary Info.h"
@@ -163,7 +157,6 @@ INT32						giOldTilesetUsed;
 
 INT8 IsHiddenTileMarkerThere( INT32 sGridNo );
 extern void SetInterfaceHeightLevel( );
-extern void GetRootName( STR8 pDestStr, const STR8 pSrcStr );
 
 
 void SaveMapLights( HWFILE hfile );
@@ -190,8 +183,6 @@ INT16		gsRecompileAreaBottom = 0;
 	extern UINT32 uiLoadMapTilesetTime;
 	extern UINT32 uiLoadMapLightsTime;
 	extern UINT32 uiBuildShadeTableTime;
-	extern UINT32 uiNumTablesLoaded;
-	extern UINT32 uiNumTablesSaved;
 	extern UINT32 uiNumImagesReloaded;
 #endif
 
@@ -680,116 +671,45 @@ BOOLEAN AddTileSurface( STR8  cFilename, UINT32 ubType, UINT8 ubTilesetID, BOOLE
 	return( TRUE );
 }
 
-extern BOOLEAN gfLoadShadeTablesFromTextFile;
-
-void BuildTileShadeTables(  )
+// sevenfm_AI: generate tile shade tables from active palettes without .sha disk cache (1dot13 3205cc0ea)
+void BuildTileShadeTables( )
 {
-	// BF
-	//STRING512			DataDir;
-	//STRING512			ShadeTableDir;
-	UINT32				uiLoop;
-	CHAR8 				cRootFile[ 128 ];
-	BOOLEAN				fForceRebuildForSlot = FALSE;
+#ifdef JA2TESTVERSION
+	uiNumImagesReloaded = 0;
+	const UINT32 uiStartTime = GetJA2Clock();
+#endif
+
+	for ( UINT32 uiLoop = 0; uiLoop < (UINT32)giNumberOfTileTypes; ++uiLoop )
+	{
+		if ( gTileSurfaceArray[uiLoop] == NULL )
+		{
+			continue;
+		}
+
+		// Keep palettes of unchanged surfaces, matching DestroyTileShadeTables
+#ifdef JA2EDITOR
+		if ( !gbNewTileSurfaceLoaded[uiLoop] && !gfEditorForceShadeTableRebuild )
+#else
+		if ( !gbNewTileSurfaceLoaded[uiLoop] )
+#endif
+		{
+			continue;
+		}
 
 #ifdef JA2TESTVERSION
-	UINT32				uiStartTime;
+		++uiNumImagesReloaded;
 #endif
-	static UINT8 ubLastRed = 255, ubLastGreen = 255, ubLastBlue = 255;
-
-	#ifdef JA2TESTVERSION
-		uiNumTablesLoaded = 0;
-		uiNumTablesSaved = 0;
-		uiNumImagesReloaded = 0;
-		uiStartTime = GetJA2Clock();
-	#endif
-
-	// BF : adjust filename, instead of changing current directory (doesn't make sence with a VFS)
-	//////////////Set the directory to the shadetable directory
-	////////////GetFileManCurrentDirectory( DataDir );
-	////////////sprintf( ShadeTableDir, "%s\\ShadeTables", DataDir );
-	////////////if( !SetFileManCurrentDirectory( ShadeTableDir ) )
-	////////////{
-	////////////	AssertMsg( 0, "Can't set the directory to Data\\ShadeTable.	Kris' big problem!" );
-	////////////}
-	CHAR8 sIgnoreShadeTables[50];
-	sprintf( sIgnoreShadeTables, "%s\\%s", "ShadeTables", "IgnoreShadeTables.txt");
-	//hfile = FileOpen( sIgnoreShadeTables, FILE_ACCESS_READ, FALSE );
-	//if( hfile )
-	//{
-	//	FileClose( hfile );
-	if(FileExists(sIgnoreShadeTables))
-	{
-		gfForceBuildShadeTables = TRUE;
-	}
-	else
-	{
-		gfForceBuildShadeTables = FALSE;
-	}
-	//now, determine if we are using specialized colors.
-	if( gpLightColors[0].peRed || gpLightColors[0].peGreen ||	gpLightColors[0].peBlue )
-	{ //we are, which basically means we force build the shadetables.	However, the one
-		//exception is if we are loading another map and the colors are the same.
-		if( gpLightColors[0].peRed != ubLastRed ||
-				gpLightColors[0].peGreen != ubLastGreen ||
-				gpLightColors[0].peBlue != ubLastBlue )
-		{	//Same tileset, but colors are different, so set things up to regenerate the shadetables.
-			gfForceBuildShadeTables = TRUE;
-		}
-		else
-		{ //same colors, same tileset, so don't rebuild shadetables -- much faster!
-			gfForceBuildShadeTables = FALSE;
-		}
-	}
-
-	if( gfLoadShadeTablesFromTextFile )
-	{ //Because we're tweaking the RGB values in the text file, always force rebuild the shadetables
-		//so that the user can tweak them in the same exe session.
-		memset( gbNewTileSurfaceLoaded, 1, sizeof( gbNewTileSurfaceLoaded ) );
-	}
-
-	for (uiLoop = 0; uiLoop < (UINT32)giNumberOfTileTypes; uiLoop++)
-	{
-		if ( gTileSurfaceArray[ uiLoop ] != NULL )
-		{
-			// Don't Create shade tables if default were already used once!
-			#ifdef JA2EDITOR
-				if( gbNewTileSurfaceLoaded[ uiLoop ] || gfEditorForceShadeTableRebuild )
-			#else
-				if( gbNewTileSurfaceLoaded[ uiLoop ]  )
-			#endif
-				{
-					fForceRebuildForSlot = FALSE;
-
-					GetRootName( cRootFile, TileSurfaceFilenames[ uiLoop ] );
-
-					if ( strcmp( cRootFile, "grass2" ) == 0 )
-					{
-						fForceRebuildForSlot = TRUE;
-					}
-
-					#ifdef JA2TESTVERSION
-						uiNumImagesReloaded++;
-					#endif
-					RenderProgressBar( 0, uiLoop * 100 / giNumberOfTileTypes );
-					CreateTilePaletteTables( gTileSurfaceArray[ uiLoop ]->vo, uiLoop, fForceRebuildForSlot );
-				}
-		}
+		RenderProgressBar( 0, uiLoop * 100 / giNumberOfTileTypes );
+		CreateTilePaletteTables( gTileSurfaceArray[uiLoop]->vo );
+		gbNewTileSurfaceLoaded[uiLoop] = FALSE;
 	}
 
 	// travnik: строим таблицы теней и для новых типов фортификаций
 	FortificationTiles::BuildShadeTables();
 
-	// BF : see above
-	////Restore the data directory once we are finished.
-	//SetFileManCurrentDirectory( DataDir );
-
-	ubLastRed = gpLightColors[0].peRed;
-	ubLastGreen = gpLightColors[0].peGreen;
-	ubLastBlue = gpLightColors[0].peBlue;
-
-	#ifdef JA2TESTVERSION
-		uiBuildShadeTableTime = GetJA2Clock() - uiStartTime;
-	#endif
+#ifdef JA2TESTVERSION
+	uiBuildShadeTableTime = GetJA2Clock() - uiStartTime;
+#endif
 }
 
 void DestroyTileShadeTables( )
@@ -2340,15 +2260,6 @@ BOOLEAN SaveWorld(const STR8 puiFilename, FLOAT dMajorMapVersion, UINT8 ubMinorM
 	{
 		SaveMapLights( hfile );
 	}
-#if 0//dnl ch74 191013 from 050611 Scheinworld reported problem with basement levels and similar maps which doesn't need entry points so decide to remove this check completely
-	if(gMapInformation.sCenterGridNo == -1 || gMapInformation.ubEditorSmoothingType == SMOOTHING_NORMAL && (gMapInformation.sNorthGridNo == -1 && gMapInformation.sEastGridNo == -1 && gMapInformation.sSouthGridNo == -1 && gMapInformation.sWestGridNo == -1))//dnl ch17 290909
-	{
-		swprintf(gzErrorCatchString, L"SAVE ABORTED! Center and at least one of (N,S,E,W) entry point should be set.");
-		gfErrorCatch = TRUE;
-		FileClose(hfile);
-		return(FALSE);
-	}
-#endif
 	gMapInformation.ubMapVersion = ubMinorMapVersion;//dnl ch74 241013 all this years MapInfo saves incorrect version :-(
 	SaveMapInformation(hfile, dMajorMapVersion, ubMinorMapVersion);//dnl ch33 150909
 
@@ -2513,14 +2424,10 @@ BOOLEAN EvaluateWorld(STR8 pSector, UINT8 ubLevel)
 	if(ValidMapFileName(szFileName))
 		strcpy(szFilename, pSector);
 	sprintf(szDirFilename, "MAPS\\%s", szFilename);
-#ifdef USE_VFS//dnl ch81 021213
 	if(guiCurrentScreen == LOADSAVE_SCREEN)
 		hfile = FileOpen(szDirFilename, FILE_ACCESS_READ, FALSE, gzProfileName);
 	else
 		hfile = FileOpen(szDirFilename, FILE_ACCESS_READ);
-#else
-	hfile = FileOpen(szDirFilename, FILE_ACCESS_READ, FALSE);
-#endif
 	if(!hfile)
 		return(FALSE);
 	uiFileSize = FileGetSize(hfile);
@@ -2938,7 +2845,6 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	else
 		sprintf(aFilename, "MAPS\\%s", puiFilename);
 	// Open file
-#ifdef USE_VFS//dnl ch81 021213
 #ifdef JA2EDITOR
 	if(guiCurrentScreen == LOADSAVE_SCREEN)
 		hfile = FileOpen(aFilename, FILE_ACCESS_READ, FALSE, gzProfileName);
@@ -2946,9 +2852,6 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 		hfile = FileOpen(aFilename, FILE_ACCESS_READ);
 #else
 	hfile = FileOpen(aFilename, FILE_ACCESS_READ);
-#endif
-#else
-	hfile = FileOpen(aFilename, FILE_ACCESS_READ, FALSE);
 #endif
 	if(!hfile)
 	{
@@ -3915,14 +3818,14 @@ void TrashWorld( void )
 
 	// Set soldiers to not active!
 	//ATE: FOR NOW, ONLY TRASH FROM NPC UP!!!!
-	//cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID + 1;
+	//cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID + 1;
 	cnt = 0;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt < MAX_NUM_SOLDIERS; pSoldier++, cnt++ )
 	{
 		if ( pSoldier->bActive )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				// Just delete levelnode
 				pSoldier->pLevelNode = NULL;

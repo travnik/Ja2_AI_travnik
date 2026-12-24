@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <math.h>
 	#include "sgp.h"
 	#include "soldier profile.h"
@@ -26,7 +23,6 @@
 	#include "Soldier macros.h"
 	#include "strategicmap.h"
 	#include "Game Clock.h"
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -251,7 +247,7 @@ BOOLEAN ApplyFood( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObject, BOOLEAN fForce, B
 	DeductPoints( pSoldier, APBPConstants[type], sBPAdjustment );
 
 	// let it be known that we are eating
-	if ( pSoldier->bTeam == gbPlayerNum && gGameExternalOptions.fFoodEatingSounds )
+	if ( pSoldier->bTeam == OUR_TEAM && gGameExternalOptions.fFoodEatingSounds )
 	{
 		if ( type == AP_EAT )
 		{
@@ -878,9 +874,6 @@ void DrinkFromHydrationBladder(SOLDIERTYPE *pSoldier)
 	if (!pSoldier)
 		return;
 
-	if (!UsingNewInventorySystem())
-		return;
-
 	// only for player mercs as AI doesn't use LBE
 	if (!pSoldier->IsSoldierPC())
 		return;
@@ -939,9 +932,12 @@ void HourlyFoodUpdate( void )
 {
 	INT8									bMercID, bLastTeamID;
 	SOLDIERTYPE *							pSoldier = NULL;
+	// sevenfm_AI: stop time compression when a merc crosses into starvation/dehydration damage range (1dot13 80231f659)
+	const INT32								damageThreshold = FoodMoraleMods[FOOD_VERY_LOW].bThreshold;
+	BOOLEAN									fWarned = FALSE;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// loop through all mercs to calculate their morale
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID, ++pSoldier)
@@ -949,12 +945,39 @@ void HourlyFoodUpdate( void )
 		//if the merc is active, and in Arulco
 		if ( pSoldier && pSoldier->bActive && !AM_AN_EPC(pSoldier) && pSoldier->ubProfile != ROBOT && !IsVehicle(pSoldier) && !(pSoldier->bAssignment == IN_TRANSIT || pSoldier->bAssignment == ASSIGNMENT_DEAD ) )
 		{			
+			const INT32 previousFood = pSoldier->bFoodLevel;
+			const INT32 previousDrink = pSoldier->bDrinkLevel;
+
 			// digestion
 			HourlyFoodSituationUpdate( pSoldier );
 
 			// if hungry, eat something automatically from the inventory
 			HourlyFoodAutoDigestion( pSoldier );
+
+			// The player cannot feed POW mercs
+			if ( pSoldier->bAssignment == ASSIGNMENT_POW )
+			{
+				continue;
+			}
+
+			// Warn only on entering the damage range, after automatic meals and drinks
+			if ( previousFood > damageThreshold && pSoldier->bFoodLevel <= damageThreshold )
+			{
+				ScreenMsg( FONT_MCOLOR_LTRED, MSG_INTERFACE, L"%s - %s - %s", pSoldier->GetName(), pMapScreenStatusStrings[7], TacticalStr[INSPECT_RESULT_HIGH_DANGER] );
+				fWarned = TRUE;
+			}
+			if ( previousDrink > damageThreshold && pSoldier->bDrinkLevel <= damageThreshold )
+			{
+				ScreenMsg( FONT_MCOLOR_LTRED, MSG_INTERFACE, L"%s - %s - %s", pSoldier->GetName(), pMapScreenStatusStrings[6], TacticalStr[INSPECT_RESULT_HIGH_DANGER] );
+				fWarned = TRUE;
+			}
 		}
+	}
+
+	if ( fWarned && IsTimeCompressionOn() )
+	{
+		StopTimeCompression();
+		InterruptTime();
 	}
 }
 
@@ -963,8 +986,8 @@ void HourlyCanteenUpdate( void )
 	INT8									bMercID, bLastTeamID;
 	SOLDIERTYPE *							pSoldier = NULL;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID, ++pSoldier)
 	{
@@ -1023,8 +1046,8 @@ void SectorFillCanteens(BOOLEAN fAllowBadWater)
 		INT8									bMercID, bLastTeamID;
 		SOLDIERTYPE *							pSoldier = NULL;
 
-		bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 		// loop through all mercs
 		for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID, pSoldier++)
@@ -1133,8 +1156,8 @@ void SectorFillCanteensFromWaterDrum(void)
 		INT8									bMercID, bLastTeamID;
 		SOLDIERTYPE *							pSoldier = NULL;
 
-		bMercID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[gbPlayerNum].bLastID;
+		bMercID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[OUR_TEAM].bLastID;
 
 		// loop through all mercs
 		for (pSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pSoldier++)
@@ -1348,4 +1371,39 @@ void SoldierAutoFillCanteens(SOLDIERTYPE *pSoldier)
 			}
 		}
 	}
+}
+
+// travnik: interactive actions - Flugente port (r8278): drink from an interactive water tap
+void DrinkFromWaterTap( SOLDIERTYPE* pSoldier )
+{
+	if ( !pSoldier )
+		return;
+
+	// dont feed our machines
+	if ( pSoldier->ubProfile == ROBOT || IsVehicle( pSoldier ) )
+		return;
+
+	if ( gGameOptions.fFoodSystem )
+	{
+		INT32 watertoadd = max( 0, FoodMoraleMods[FOOD_NORMAL].bThreshold - pSoldier->bDrinkLevel );
+
+		if ( watertoadd > 0 )
+		{
+			AddFoodpoints( pSoldier->bDrinkLevel, watertoadd );
+		}
+	}
+
+	INT32 bpadded = 100 * min( 20, 100 - pSoldier->bBreath );
+
+	// travnik: AP for the action is charged once in InteractiveActions::DoAction() (GetAPs),
+	// so this only applies the breath gain. Was a hardcoded "DeductPoints( pSoldier, 20, ... )".
+	DeductPoints( pSoldier, 0, -bpadded );
+
+	// play water sound
+	if ( pSoldier->bTeam == OUR_TEAM && gGameExternalOptions.fFoodEatingSounds )
+	{
+		PlayJA2SampleFromFile( "Sounds\\watertap.wav", RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+	}
+
+	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[8], pSoldier->GetName() );
 }

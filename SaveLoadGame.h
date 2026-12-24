@@ -45,9 +45,6 @@ typedef struct
 
 	UINT32	uiFlags;
 
-#ifdef CRIPPLED_VERSION
-	UINT8 ubCrippleFiller[20];
-#endif
 
 
 	//The following will be used to quickly access info to display in the save/load screen
@@ -100,5 +97,7 @@ void GetBestPossibleSectorXYZValues( INT16 *psSectorX, INT16 *psSectorY, INT8 *p
 
 extern UINT32	guiLastSaveGameNum;			// The end turn auto save number (0 = Auto00.sav, 1 = Auto01.sav)
 INT8		GetNumberForAutoSave( BOOLEAN fLatestAutoSave );
+
+INT32 ReadFieldByField( HWFILE hFile, PTR pDest, UINT32 uiFieldSize, UINT32 uiElementSize, UINT32 uiCurByteCount );
 
 #endif

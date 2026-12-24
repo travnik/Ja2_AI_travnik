@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Vehicles.h"
 	#include "String.h"
 	#include "Strategic Pathing.h"
@@ -40,7 +37,6 @@
 	#include "GameSettings.h"
 	#include "Queen Command.h"
 	#include "Music Control.h"
-#endif
 
 #include "Points.h"
 #include "Init.h"
@@ -517,7 +513,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 		if (pVehicleSoldier->bTeam != pSoldier->bTeam)
 		{
 			// Can we add a new vehicle
-			if (vCount >= gGameExternalOptions.ubGameMaximumNumberOfPlayerVehicles && pSoldier->bTeam == gbPlayerNum)
+			if (vCount >= gGameExternalOptions.ubGameMaximumNumberOfPlayerVehicles && pSoldier->bTeam == OUR_TEAM)
 			{
 				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[VEHICLE_CAN_NOT_BE_ADDED]);
 				return(FALSE);
@@ -531,7 +527,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 	}
 
 	// If vehicle is empty, add to unique squad now that it has somebody in it!
-	if (GetNumberInVehicle(iId) == 0 && pVehicleSoldier && pSoldier->bTeam == gbPlayerNum)
+	if (GetNumberInVehicle(iId) == 0 && pVehicleSoldier && pSoldier->bTeam == OUR_TEAM)
 	{
 		// 2 ) Add to unique squad...
 		AddCharacterToUniqueSquad(pVehicleSoldier);
@@ -569,7 +565,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 		UnSetUIBusy(pSoldier->ubID);
 
 		// can't call SelectSoldier in mapscreen, that will initialize interface panels!!!
-		if (guiCurrentScreen == GAME_SCREEN && pSoldier->bTeam == gbPlayerNum)
+		if (guiCurrentScreen == GAME_SCREEN && pSoldier->bTeam == OUR_TEAM)
 		{
 			SelectSoldier(pVehicleSoldier->ubID, FALSE, TRUE);
 		}
@@ -605,11 +601,11 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 			}
 
 			// if in a squad, remove from squad, if not, check if in vehicle, if so remove, if not, then check if in mvt group..if so, move and destroy group
-			if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment < ON_DUTY)
+			if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment < ON_DUTY)
 			{
 				RemoveCharacterFromSquads(pSoldier);
 			}
-			else if (pSoldier->bTeam == gbPlayerNum && pSoldier->ubGroupID != 0)
+			else if (pSoldier->bTeam == OUR_TEAM && pSoldier->ubGroupID != 0)
 			{
 				// Flugente 2012-08-15: had very weird behaviour here. The outcommented code below failed, because the group size wasn't 0, which then threw an Assert()-error.
 				// This happened in r5468 when assigning a merc on repair duty to the truck, switching back and forth between the two
@@ -625,7 +621,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 			// set vehicle id
 			pSoldier->iVehicleId = iId;
 
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 			{
 
 				if ((pSoldier->bAssignment != VEHICLE) || (pSoldier->iVehicleId != iId))
@@ -678,7 +674,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 				pSoldier->EVENT_StopMerc(pSoldier->sGridNo, pSoldier->ubDirection);
 
 				// can't call SetCurrentSquad OR SelectSoldier in mapscreen, that will initialize interface panels!!!
-				if (pSoldier->bTeam == gbPlayerNum && guiCurrentScreen == GAME_SCREEN)
+				if (pSoldier->bTeam == OUR_TEAM && guiCurrentScreen == GAME_SCREEN)
 				{
 					SetCurrentSquad(pVehicleSoldier->bAssignment, TRUE);
 				}
@@ -886,99 +882,6 @@ BOOLEAN RemoveSoldierFromVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 }
 
 
-/*
-void RemoveSoldierFromVehicleBetweenSectors( pSoldier, iId )
-{
-	GROUP *pGroup;
-	INT32 iCurrentCostInTime = 0;
-	INT8 bDelta = 0;
-	UINT8 ubCurrent, ubNext, ubDirection, ubSector;
-	UINT8 ubNextX, ubNextY, ubPrevX, ubPrevY;
-	UINT32 uiTraverseTime, uiArriveTime;
-	UINT8 ubGroupId;
-	float flTripFractionCovered;
-
-
-	// set up a mvt group for the grunt
-	pSoldier->flags.fBetweenSectors = TRUE;
-
-	// ok, the guy wasn't in a squad
-	// get his mvt groups position and set the squads to this
-	GetGroupPosition(&ubNextX, &ubNextY, &ubPrevX, &ubPrevY, &uiTraverseTime, &uiArriveTime, pVehicleList[ iId ].ubMovementGroup );
-
-	ubGroupId = CreateNewPlayerGroupDepartingFromSector( ( INT8 ) ( pSoldier->sSectorX ) , ( INT8 ) ( pSoldier->sSectorY ) );
-
-	// assign to a group
-	AddPlayerToGroup( ubGroupId, pSoldier );
-
-	// get the group
-	pGroup = GetGroup( ubGroupId );
-
-
-	// find total time for traversal between sectors for foot mvt type
-
-	// get current and next sector values (DON'T use prevX, prevY, that's the sector BEFORE the current one!!!)
-	ubCurrent = CALCULATE_STRATEGIC_INDEX( pGroup->ubSectorX, pGroup->ubSectorY );
-	ubNext = CALCULATE_STRATEGIC_INDEX( ubNextX, ubNextY );
-
-	// handle errors
-	Assert( ubCurrent != ubNext );
-	if ( ubCurrent == ubNext )
-		continue;
-
-	// which direction are we moving in?
-	bDelta = (INT8) ubNext - ubCurrent;
-	if( bDelta > 0 )
-	{
-		if( bDelta % SOUTH_MOVE == 0 )
-		{
-			ubDirection = SOUTH_STRATEGIC_MOVE;
-		}
-		else
-		{
-			ubDirection = EAST_STRATEGIC_MOVE;
-		}
-	}
-	else
-	{
-		if( bDelta % NORTH_MOVE == 0 )
-		{
-			ubDirection = NORTH_STRATEGIC_MOVE;
-		}
-		else
-		{
-			ubDirection = WEST_STRATEGIC_MOVE;
-		}
-	}
-
-
-	// calculate how long the entire trip would have taken on foot
-	ubSector = ( UINT8 ) SECTOR( pGroup->ubSectorX, pGroup->ubSectorY );
-	iCurrentCostInTime = GetSectorMvtTimeForGroup( ubSector, ubDirection, pGroup );
-
-	if( iCurrentCostInTime == 0xffffffff )
-	{
-		AssertMsg( 0, String("Group %d (%s) attempting illegal move from sector %d, dir %d (%s).",
-				pGroup->ubGroupID, ( pGroup->fPlayer ) ? "Player" : "AI",
-				ubSector, ubDirection,
-				gszTerrain[SectorInfo[ubSector].ubTraversability[ubDirection]] ) );
-	}
-
-	// figure out what how far along ( percentage ) the vehicle's trip duration we bailed out at
-	flTripFractionCovered = ( uiTraverseTime - uiArriveTime + GetWorldTotalMin( ) ) / (float)uiTraverseTime;
-
-	// calculate how much longer we have to go on foot to get there
-	uiArriveTime = ( UINT32 )( ( ( 1.0 - flTripFractionCovered ) * ( float )iCurrentCostInTime ) + GetWorldTotalMin( ) );
-
-	SetGroupPosition( ubNextX, ubNextY, ubPrevX, ubPrevY, iCurrentCostInTime, uiArriveTime, pSoldier->ubGroupID );
-
-// ARM: if this is ever reactivated, there seem to be the following additional problems:
-	1) The soldier removed isn't showing any DEST.	Must set up his strategic path/destination.
-	2) The arrive time seems to be much later than it should have been, suggesting the math above is wrong somehow
-	3) Reassigning multiple mercs at once out of a vehicle onroute doesn't work 'cause the group is between sectors so only
-			the first merc gets added successfully, the others all fail.
-}
-*/
 
 
 
@@ -1230,6 +1133,11 @@ void UpdatePositionOfMercsInVehicle( INT32 iId )
 			pVehicleList[ iId ].pPassengers[ iCounter ]->sSectorY = pVehicleList[ iId ].sSectorY;
 			pVehicleList[ iId ].pPassengers[ iCounter ]->sSectorX = pVehicleList[ iId ].sSectorX;
 			pVehicleList[ iId ].pPassengers[ iCounter ]->flags.fBetweenSectors = FALSE;
+			// sevenfm_AI: update assignment timestamp on vehicle arrival when awake
+			if ( !pVehicleList[ iId ].pPassengers[ iCounter ]->flags.fMercAsleep )
+			{
+				pVehicleList[ iId ].pPassengers[ iCounter ]->uiLastAssignmentChangeMin = GetWorldTotalMin();
+			}
 		}
 	}
 
@@ -1678,10 +1586,10 @@ SOLDIERTYPE *GetVehicleSoldierPointerFromPassenger( SOLDIERTYPE *pSrcSoldier )
 	SOLDIERTYPE			 *pSoldier;
 
 	// End the turn of player charactors
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive && pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
 		{

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Types.h"
 	#include "ArmsDealerInvInit.h"
 	//#include "Item Types.h"
@@ -14,8 +11,6 @@
 	#include "bobbyr.h"
 	#include "Random.h"
 	#include "Shopkeeper Interface.h"
-	#include "connect.h"
-#endif
 
 
 //forward declarations of common classes to eliminate includes
@@ -1245,14 +1240,7 @@ UINT8 DetermineInitialInvItems( INT8 bArmsDealerID, UINT16 usItemIndex, UINT8 ub
 	ubNumBought = 0;
 	for (ubCnt = 0; ubCnt < ubChances; ubCnt++)
 	{
-		if (!is_networked)
-		{
-			if (ItemTransactionOccurs( bArmsDealerID, usItemIndex, DEALER_BUYING, fUsed))
-			{
-				ubNumBought++;
-			}
-		}
-		else
+		if (ItemTransactionOccurs( bArmsDealerID, usItemIndex, DEALER_BUYING, fUsed))
 		{
 			ubNumBought++;
 		}

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Types.h"
 	#include "Squads.h"
 	#include "Strategic Pathing.h"
@@ -21,7 +18,7 @@
 	#include "Feature/SquadBivouac/SquadBivouacManager.h"
 	#include "SaveLoadGame.h"
 	#include "GameVersion.h"
-#endif
+
 #include <vector>
 
 
@@ -109,23 +106,7 @@ BOOLEAN IsThisSquadFull( INT8 bSquadValue )
 
 	return ( false );
 
-/*
-	INT32 iCounter = 0;
 
-	// run through entries in the squad list, make sure there is a free entry
-	for( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
-	{
-		// check this slot
-		if( Squad[ bSquadValue ][ iCounter ] == NULL )
-		{
-			// a free slot found - not full
-			return( FALSE );
-		}
-	}
-
-	// no free slots - it's full
-	return( TRUE );
-*/
 }
 
 INT8 GetFirstEmptySquad( void )
@@ -372,12 +353,7 @@ BOOLEAN AddCharacterToSquad( SOLDIERTYPE *pCharacter, INT8 bSquadValue )
 
 			if( ( pCharacter->bAssignment != bSquadValue ) )
 			{
-				// check to see if we should wake them up
-				if ( pCharacter->flags.fMercAsleep )
-				{
-					// try to wake him up
-					SetMercAwake( pCharacter, FALSE, FALSE );
-				}
+				// sevenfm_AI: do not wake a sleeping merc when merely reassigning them to another squad
 				SetTimeOfAssignmentChangeForMerc( pCharacter );
 			}
 
@@ -1033,8 +1009,8 @@ void ExamineCurrentSquadLights( void )
 	UINT8 ubLoop;
 
 	// OK, we should add lights for any guy currently bInSector who is not bad OKLIFE...
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( ; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++)
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( ; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++)
 	{
 		if ( MercPtrs[ ubLoop ]->bInSector && MercPtrs[ ubLoop ]->stats.bLife >= OKLIFE )
 		{
@@ -1239,11 +1215,8 @@ BOOLEAN SaveSquadInfoToSavedGameFile( HWFILE hFile )
 		return(FALSE);
 	}
 
-	// travnik: save all squad bivouac inventories
-	if( !SQBM().Save( hFile ) )
-	{
-		return( FALSE );
-	}
+	// travnik: squad bivouac inventories are now written by SaveSections (section tail),
+	// not inline here. See SaveLoadGame.cpp / Feature/SaveSections.
 
 	return( TRUE );
 }
@@ -1307,12 +1280,12 @@ BOOLEAN LoadSquadInfoFromSavedGameFile( HWFILE hFile )
 		return(FALSE);
 	}
 
-	// travnik: load all squad bivouac inventories.
-	// Savegames older than SQUAD_BIVOUAC_SAVEGAME (152) have no bivouac block here:
-	// skip it and keep the (empty) bivouacs instead of desyncing the file read.
-	if( guiCurrentSaveGameVersion >= SQUAD_BIVOUAC_SAVEGAME )
+	// travnik: load bivouac inventories ONLY from historical inline savegames
+	// (version SQUAD_BIVOUAC_SAVEGAME). Newer saves carry them in the SaveSections
+	// tail, which is read at the end of LoadSavedGame(); reading here would desync.
+	if( guiCurrentSaveGameVersion == SQUAD_BIVOUAC_SAVEGAME )
 	{
-		if( !SQBM().Load( hFile ) )
+		if( !SQBM().LoadLegacyInline( hFile ) )
 		{
 			return( FALSE );
 		}
