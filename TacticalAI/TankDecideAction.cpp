@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric utils.h"
@@ -42,28 +39,12 @@
 #include "Explosion Control.h"
 #include "Structure Wrap.h"
 #include "Campaign.h"
-#endif
 
-#include "connect.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
 //			On the bottom here, there are these functions made
 //////////////////////////////////////////////////////////////////////
-
-extern BOOLEAN gfHiddenInterrupt;
-extern BOOLEAN gfUseAlternateQueenPosition;
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-//extern void IncrementWatchedLoc( UINT8 ubID, INT32 sGridNo, INT8 bLevel, BOOLEAN fCommunicate );
-extern void BeginMultiPurposeLocator( INT32 sGridNo, INT8 bLevel, BOOLEAN fSlideTo );
-
-extern STR8 gStr8AlertStatus[];
-extern STR8 gStr8Attitude[];
-extern STR8 gStr8Orders[];
-extern STR8 gStr8Team[];
-extern STR8 gStr8Class[];
-
-extern STR szAction[];
 
 INT8 TankDecideActionGreen(SOLDIERTYPE *pSoldier)
 {
@@ -493,10 +474,12 @@ INT8 TankDecideActionRed(SOLDIERTYPE *pSoldier)
 
 					if (UsingNewCTHSystem())
 					{
+						// sevenfm_AI: reuse per-volley equipment recoil estimate (1dot13 b449e98a7)
+						const AIRecoilEstimate recoil(pSoldier, &weapon);
 						do
 						{
 							pSoldier->bDoAutofire++;
-							dTotalRecoil += AICalcRecoilForShot(pSoldier, &weapon, pSoldier->bDoAutofire);
+							dTotalRecoil += recoil.ForShot(pSoldier->bDoAutofire);
 							ubBurstAPs = CalcAPsToAutofire(pSoldier->CalcActionPoints(), &weapon, pSoldier->bDoAutofire, pSoldier);
 						} while (pSoldier->bActionPoints >= BestShot.ubAPCost + sActualAimAP + ubBurstAPs + sReserveAP &&
 							ubRemainingAmmo >= pSoldier->bDoAutofire &&
@@ -1012,10 +995,12 @@ INT8 TankDecideActionBlack(SOLDIERTYPE *pSoldier)
 
 				if (UsingNewCTHSystem())
 				{
+					// sevenfm_AI: reuse per-volley equipment recoil estimate (1dot13 b449e98a7)
+					const AIRecoilEstimate recoil(pSoldier, &(pSoldier->inv[BestShot.bWeaponIn]));
 					do
 					{
 						pSoldier->bDoAutofire++;
-						dTotalRecoil += AICalcRecoilForShot(pSoldier, &(pSoldier->inv[BestShot.bWeaponIn]), pSoldier->bDoAutofire);
+						dTotalRecoil += recoil.ForShot(pSoldier->bDoAutofire);
 						ubBurstAPs = CalcAPsToAutofire(pSoldier->CalcActionPoints(), &(pSoldier->inv[BestShot.bWeaponIn]), pSoldier->bDoAutofire, pSoldier);
 					} while (pSoldier->bActionPoints >= BestShot.ubAPCost + ubBurstAPs + sActualAimAP + sReserveAP &&
 						pSoldier->inv[BestAttack.bWeaponIn][0]->data.gun.ubGunShotsLeft >= pSoldier->bDoAutofire &&

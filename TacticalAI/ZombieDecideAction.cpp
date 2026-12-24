@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric utils.h"
@@ -32,18 +29,9 @@
 #include "rotting corpses.h"
 #include "GameSettings.h"
 #include "Dialogue Control.h"
-#endif
-#include "connect.h"
+#include "TeamTurns.h"
+#include "Interface.h"
 #include "Text.h"
-
-extern BOOLEAN gfHiddenInterrupt;
-extern void BeginMultiPurposeLocator( INT32 sGridNo, INT8 bLevel, BOOLEAN fSlideTo );
-
-extern STR8 gStr8AlertStatus[];
-extern STR8 gStr8Attitude[];
-extern STR8 gStr8Orders[];
-extern STR8 gStr8Team[];
-extern STR8 gStr8Class[];
 
 void LogZombieInfo(SOLDIERTYPE *pSoldier, STR8 zName);
 
@@ -150,7 +138,7 @@ INT8 ZombieDecideActionGreen(SOLDIERTYPE *pSoldier)
 
 	// sevenfm: disable roof climbing for zombies in Green AI
 	/*
-	if ( gGameExternalOptions.fZombieCanClimb && pSoldier->aiData.bLastAction != AI_ACTION_CLIMB_ROOF && !is_networked )
+	if ( gGameExternalOptions.fZombieCanClimb && pSoldier->aiData.bLastAction != AI_ACTION_CLIMB_ROOF )
 	{
 		iChance = 10 + pSoldier->aiData.bBypassToGreen;
 

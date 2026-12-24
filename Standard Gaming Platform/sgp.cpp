@@ -1,12 +1,5 @@
 /* $Id: sgp.c,v 1.4 2004/03/19 06:16:04 digicrab Exp $ */
 //its test what doeas it do?
-#ifdef JA2_PRECOMPILED_HEADERS
-	#include "JA2 SGP ALL.H"
-	#include "JA2 Splash.h"
-	#include "utilities.h"
-#elif defined( WIZ8_PRECOMPILED_HEADERS )
-	#include "WIZ8 SGP ALL.H"
-#else
 	#include "types.h"
 	#include <windows.h>
 	#include <stdio.h>
@@ -25,13 +18,13 @@
 	#ifdef JA2
 		#include "JA2 Splash.h"
 		#include "Timer Control.h"
+		#include "GameVersion.h"
 	#endif
 	#if !defined( JA2 ) && !defined( UTIL )
 		#include "GameData.h"				// for MoveTimer() [Wizardry specific]
 	#endif
 	#include "LibraryDataBase.h"
 	#include "utilities.h"
-#endif
 
 #include "GameSettings.h"
 #include "input.h"
@@ -61,7 +54,6 @@
 #include "INIReader.h"
 #include "Console.h"
 #include "Lua Interpreter.h"
-#include "connect.h"
 #include "english.h"
 
 #ifdef JA2
@@ -175,9 +167,7 @@ BOOLEAN				gfCapturingVideo = FALSE;
 
 #endif
 
-#ifdef USE_VFS
 static void PopulateSectionFromCommandLine(vfs::PropertyContainer &oProps, vfs::String const& sSection);
-#endif
 
 HINSTANCE			ghInstance;
 
@@ -229,9 +219,7 @@ extern bool			g_bUseXML_Strings;//	= false;
 bool				g_bUseXML_Structures	= false;
 //bool				g_bUseXML_Tilesets		= false;
 
-#ifdef USE_VFS
 static vfs::Path	sp_force_load_jsd_xml_file;
-#endif
 
 INT32 FAR PASCAL WindowProcedure(HWND hWindow, UINT16 Message, WPARAM wParam, LPARAM lParam)
 {
@@ -616,8 +604,6 @@ INT32 FAR PASCAL WindowProcedure(HWND hWindow, UINT16 Message, WPARAM wParam, LP
 
 		case WM_CHAR:
 			{
-				// WANNE: We disable this for now in multiplayer, because user could enter "\" for the file transfer path
-				if (!is_networked)
 				{
 					if (wParam == '\\' &&
 						lParam && KF_ALTDOWN)
@@ -751,7 +737,6 @@ BOOLEAN InitializeStandardGamingPlatform(HINSTANCE hInstance, int sCommandShow)
 		return FALSE;
 	}
 
-#ifdef USE_VFS
 	//vfs::Path exe_dir, exe_file;
 	//os::getExecutablePath(exe_dir, exe_file);
 
@@ -764,9 +749,7 @@ BOOLEAN InitializeStandardGamingPlatform(HINSTANCE hInstance, int sCommandShow)
 	s_VfsIsInitialized = true;
 
 	getVFS()->getVirtualLocation(vfs::Path("Temp"),true)->setIsExclusive(true);
-	getVFS()->getVirtualLocation(vfs::Path("ShadeTables"),true)->setIsExclusive(true);
 	getVFS()->getVirtualLocation(vfs::Path(pMessageStrings[MSG_SAVEDIRECTORY]+3),true)->setIsExclusive(true);
-	getVFS()->getVirtualLocation(vfs::Path(pMessageStrings[MSG_MPSAVEDIRECTORY]+3),true)->setIsExclusive(true);
 
 	if(!sp_force_load_jsd_xml_file.empty())
 	{
@@ -799,41 +782,6 @@ BOOLEAN InitializeStandardGamingPlatform(HINSTANCE hInstance, int sCommandShow)
 		}
 	}
 #endif // USE_CODE_PAGE
-#else
-	// Snap: moved the following from InitJA2SplashScreen for clarity
-	STRING512			CurrentDir;
-	STRING512			DataDir;
-
-	// Get Executable Directory
-	GetExecutableDirectory( CurrentDir );
-
-	// Adjust Current Dir
-	sprintf( DataDir, "%s\\Data", CurrentDir );
-	if ( !SetFileManCurrentDirectory( DataDir ) )
-	{
-		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "Could not find data directory, shutting down");
-		return FALSE;
-	}
-
-	//Initialize the file database
-	//InitializeFileDatabase( gGameLibaries, NUMBER_OF_LIBRARIES ); // ?!?! doesn't take parameters (jonathanl)
-	InitializeFileDatabase();
-
-	// Snap: Initialize the Data directory catalogue
-	gDefaultDataCat.NewCat(DataDir);
-
-	STRING512	ja2INIfile;
-	strcat(ja2INIfile, "..\\");
-	strcat(ja2INIfile, GAME_INI_FILE);
-
-	// Snap: Get the custom Data directory location from GAME_INI_FILE (if any)
-	// and initialize the custom catalogue
-	char customDataPath[MAX_PATH];
-	if ( GetPrivateProfileString( "Ja2 Settings","CUSTOM_DATA_LOCATION", "", customDataPath, MAX_PATH, ja2INIfile ) )
-	{
-		gCustomDataCat.NewCat(std::string(CurrentDir) + '\\' + customDataPath);
-	}
-#endif
 
 	if(g_bUseXML_Strings)
 	{
@@ -1000,8 +948,21 @@ void ShutdownStandardGamingPlatform(void)
 	vfs::ObjectAllocator::clear();
 }
 
-#ifdef USE_VFS
-#include "MPJoinScreen.h"
+static void GenerateUniqueGameId(vfs::String& str)
+{
+	std::vector<wchar_t> _rand(30, 0);
+	int pos = 0;
+	for (int block = 0; block < 5; ++block)
+	{
+		for (int i = 0; i < 5; ++i)
+		{
+			int r = Random(36);
+			_rand[pos++] = (wchar_t)(r < 10 ? (r + L'0') : (r + L'A' - 10));
+		}
+		_rand[pos++] = L'-';
+	}
+	str.r_wcs().assign(&_rand[0], 29);
+}
 
 vfs::String getGameID()
 {
@@ -1009,12 +970,11 @@ vfs::String getGameID()
 	static bool has_id = false;
 	if(!has_id)
 	{
-		CUniqueServerId::uniqueRandomString(_id);
+		GenerateUniqueGameId(_id);
 		has_id = true;
 	}
 	return _id;
 }
-#endif
 
 #include "debug_util.h"
 #include <vfs/Aspects/vfs_logging.h>
@@ -1120,7 +1080,10 @@ int PASCAL HandledWinMain(HINSTANCE hInstance,	HINSTANCE hPrevInstance, LPSTR pC
 
 
 
-#ifdef USE_VFS
+	// sevenfm_AI: stamp every VFS log header (game_log.log, assert.log, stack_trace.log, etc.) with build revision
+#ifdef JA2
+	vfs::Log::setSharedString( getGameID().c_wcs() + L" | " + vfs::String::as_utf16( czBuildInfo ) );
+#else
 	vfs::Log::setSharedString( getGameID() );
 #endif
 	//if(!vfs::Aspects::getMutexFactory())
@@ -1209,15 +1172,9 @@ int PASCAL HandledWinMain(HINSTANCE hInstance,	HINSTANCE hPrevInstance, LPSTR pC
 
 //	ShowCursor(FALSE);
 
-#ifdef USE_VFS
 	//vfs::Path exe_dir, exe_file;
 	//os::getExecutablePath(exe_dir, exe_file);
 	//os::setCurrectDirectory(exe_dir);
-#else
-	STRING512 sExecutableDir;
-	GetExecutableDirectory( sExecutableDir );
-	SetCurrentDirectory(sExecutableDir);
-#endif
 	try
 	{
 		// Inititialize the SGP
@@ -1229,9 +1186,7 @@ int PASCAL HandledWinMain(HINSTANCE hInstance,	HINSTANCE hPrevInstance, LPSTR pC
 	}
 	HANDLE_FATAL_ERROR;
 
-#ifdef USE_VFS
 	vfs::Log::flushReleaseAll();
-#endif
 
 #ifdef LUACONSOLE
 	if (1==iScreenMode)
@@ -1388,39 +1343,10 @@ void GetRuntimeSettings( )
 	/* Detect cnc-ddraw and disable windowed mode */
 	BOOL bCncDdraw = GetProcAddress(GetModuleHandleW(L"ddraw.dll"), "GameHandlesClose") != NULL;
 	
-#ifndef USE_VFS
-	CHAR8	zMaximize[ 50 ];
-	CHAR8	zWindowedMode[ 50 ];
-
-	// Runtime settings - for now use INI file - later use registry
-	STRING512		INIFile;		// Path to the ini file
-	CHAR8			zScreenResolution[ 50 ];
-	
-	// Get Executable Directory
-	GetExecutableDirectory( INIFile );
-
-	strcat(INIFile, "\\");
-	strcat(INIFile, GAME_INI_FILE);
-#else
 	vfs::PropertyContainer oProps;
 	oProps.initFromIniFile(GAME_INI_FILE);
 	PopulateSectionFromCommandLine(oProps, "Ja2 Settings");
-#endif
 	
-#ifndef USE_VFS
-	if (GetPrivateProfileString( "Ja2 Settings","SCREEN_RESOLUTION", "", zScreenResolution, 50, INIFile ))
-	{
-		iResolution = atoi(zScreenResolution);
-	}
-	if (GetPrivateProfileString( "Ja2 Settings","SCREEN_MODE_WINDOWED_MAXIMIZE", "", zMaximize, 50, INIFile ))
-	{
-		iMaximize = atoi(zMaximize);
-	}	
-	if (GetPrivateProfileString( "Ja2 Settings","SCREEN_MODE_WINDOWED", "", zWindowedMode, 50, INIFile ))
-	{
-		iWindowedMode = bCncDdraw ? 0 : atoi(zWindowedMode);
-	}	
-#else
 	vfs::String loc = oProps.getStringProperty("Ja2 Settings", L"LOCALE");
 	if(!loc.empty())
 	{
@@ -1479,9 +1405,7 @@ void GetRuntimeSettings( )
 			CIniReader::RegisterFileForMerging(*it);
 		}
 	}
-#endif
 
-#ifdef USE_VFS
 	extern bool g_bUsePngItemImages;
 	g_bUsePngItemImages		= oProps.getBoolProperty(L"Ja2 Settings", L"USE_PNG_ITEM_IMAGES", false);
 	g_bUseXML_Structures	= oProps.getBoolProperty(L"Ja2 Settings", L"USE_XML_STRUCTURES", false);
@@ -1501,17 +1425,9 @@ void GetRuntimeSettings( )
 	s_bExportStrings		= oProps.getBoolProperty(L"Ja2 Settings", L"EXPORT_STRINGS", false);
 
 	sp_force_load_jsd_xml_file = oProps.getStringProperty(L"Ja2 Settings", L"FORCE_LOAD_JSD_XML_FILE", L"");
-#endif
 
 #ifdef JA2EDITOR
-#ifndef USE_VFS
-	if (GetPrivateProfileString( "Ja2 Settings","EDITOR_SCREEN_RESOLUTION", "", zScreenResolution, 50, INIFile ))
-	{
-		iResolution = atoi(zScreenResolution);
-	}
-#else
 	iResolution = (int)oProps.getIntProperty("Ja2 Settings","EDITOR_SCREEN_RESOLUTION", -1); 
-#endif
 #endif
 
 	int	iResX;
@@ -1519,13 +1435,12 @@ void GetRuntimeSettings( )
 
 	switch (iResolution)
 	{
+		// gemini: minimum supported resolution is 800x600 (OIV/ODB removed)
 		case _640x480:
-			iResX = 640;
-			iResY = 480;
-			break;
 		case _960x540:
-			iResX = 960;
-			iResY = 540;
+			iResolution = _800x600;
+			iResX = 800;
+			iResY = 600;
 			break;
 		case _800x600:
 			iResX = 800;
@@ -1620,12 +1535,11 @@ void GetRuntimeSettings( )
 			iResY = 1600;
 			break;
 		case _CustomRes:
-			iResX = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_X", -1), 640 );
-			iResY = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_Y", -1), 480 );
+			// gemini: enforce minimum 800x600 resolution (OIV/ODB removed)
+			iResX = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_X", -1), 800 );
+			iResY = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_Y", -1), 600 );
 
-			if (iResX < 800 || iResY < 600)
-				iResolution = _640x480;
-			else if (iResX < 1024 || iResY < 768)
+			if (iResX < 1024 || iResY < 768)
 				iResolution = _800x600;
 			else
 				iResolution = _1024x768;
@@ -1649,29 +1563,6 @@ void GetRuntimeSettings( )
 
 	// Adjust again
 
-#ifndef USE_VFS
-	gbPixelDepth = GetPrivateProfileInt( "SGP", "PIXEL_DEPTH", PIXEL_DEPTH, INIFile );
-
-	SCREEN_WIDTH = GetPrivateProfileInt( "SGP", "WIDTH", iResX, INIFile );
-	SCREEN_HEIGHT = GetPrivateProfileInt( "SGP", "HEIGHT", iResY, INIFile );
-
-	iScreenWidthOffset = (SCREEN_WIDTH - 640) / 2;
-	iScreenHeightOffset = (SCREEN_HEIGHT - 480) / 2;
-
-	/* Sergeant_Kolja. 2007-02-20: runtime Windowed mode instead of compile-time */
-	/* 1 for Windowed, 0 for Fullscreen */
-	if( !bScreenModeCmdLine )
-	{
-		iScreenMode = bCncDdraw ? 0 : (int)oProps.getIntProperty("Ja2 Settings","SCREEN_MODE_WINDOWED", iScreenMode);
-	}
-
-	// WANNE: Should we play the intro?
-	iPlayIntro = (int) GetPrivateProfileInt( "Ja2 Settings","PLAY_INTRO", iPlayIntro, INIFile );
-    iUseWinFonts  = (int) GetPrivateProfileInt( "Ja2 Settings","USE_WINFONTS", iUseWinFonts, INIFile,);
-
-	// haydent: mouse scrolling
-	iDisableMouseScrolling = (int) GetPrivateProfileInt( "Ja2 Settings","DISABLE_MOUSE_SCROLLING", iDisableMouseScrolling, INIFile );
-#else
 	gbPixelDepth = PIXEL_DEPTH;
 
 	SCREEN_WIDTH = iResX;
@@ -1680,12 +1571,7 @@ void GetRuntimeSettings( )
 	iScreenWidthOffset = (SCREEN_WIDTH - 640) / 2;
 	iScreenHeightOffset = (SCREEN_HEIGHT - 480) / 2;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		xResOffset = ((SCREEN_WIDTH - 640) / 2);
-		yResOffset = ((SCREEN_HEIGHT - 480) / 2);	
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		xResOffset = ((SCREEN_WIDTH - 800) / 2);
 		yResOffset = ((SCREEN_HEIGHT - 600) / 2);
@@ -1724,7 +1610,6 @@ void GetRuntimeSettings( )
 	//SetHiSpeedClockMode( oProps.getBoolProperty("Ja2 Settings", "HIGHSPEED_TIMER", false) ? TRUE : FALSE );	
 	SetHiSpeedClockMode( TRUE );
 
-#endif
 }
 
 
@@ -1874,7 +1759,6 @@ void ProcessJa2CommandLineBeforeInitialization(CHAR8 *pCommandLine)
 	MemFree(pCopy);
 }
 
-#ifdef USE_VFS
 static void PopulateSectionFromCommandLine(vfs::PropertyContainer &oProps, vfs::String const& sSection)
 {
 	const wchar_t* lpCommandLine = GetCommandLineW();
@@ -1906,7 +1790,6 @@ static void PopulateSectionFromCommandLine(vfs::PropertyContainer &oProps, vfs::
 		}
 	}
 }
-#endif
 
 static LONG __stdcall SGPExceptionFilter(int exceptionCount, EXCEPTION_POINTERS* pExceptInfo)
 {

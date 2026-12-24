@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include <stdio.h>
 #include <string.h>
 #include "stdlib.h"
@@ -62,7 +59,7 @@
 #include "SkillMenu.h"			// sevenfm: need this for TraitsMenu
 #include "DisplayCover.h"		// added by Sevenfm
 #include "Vehicles.h"	// anv: for switching from soldier to vehicle
-#endif
+#include "TacticalActionHandlers.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -132,41 +129,8 @@ void HandleRTLocateSoldier( void );
 
 extern void SetScopeMode( INT32 usMapPos );
 
-extern void HandleTacticalReload( void );
-extern void HandleTacticalTransformItem(void);
-extern void HandleTBSelectAllMercs( void );
 
 extern void HandleStealthChangeFromUIKeys( );
-extern void HandleTBReloadAll( void );
-extern void HandleTBToggleSneak( void );
-extern void HandleTBSoldierRun( void );
-extern void HandleTBPickUpBackpacks( BOOLEAN fAll );
-extern void HandleTBDropBackpacks(BOOLEAN fAll);
-extern void HandleTBLocatePrevMerc( void );
-extern void HandleTBLocateNextMerc( void );
-extern void HandleTBLevelDown(void);
-extern void HandleTBLevelUp(void);
-extern void HandleTBSwapGoggles( void );
-extern void HandleTBSwapSidearm( void );
-extern void HandleTBSwapKnife( void );
-extern void HandleTBSwapGunsling( void );
-extern void HandleTBSwapHands( void );
-extern void HandleTBChangeLevel( void );
-extern void HandleTBCycleThroughKnownEnemies( void );
-extern void HandleTBGotoHigherStance( void );
-extern void HandleTBCycleThroughVisibleEnemies( void );
-extern void HandleTBCycleThroughKnownEnemiesBackward( void );
-extern void HandleTBGotoLowerStance( void );
-extern void HandleTBCycleThroughVisibleEnemiesBackward( void );
-extern void HandleTBLocateSoldier( void );
-extern void HandleTBToggleFormation( void );
-extern void HandleTBToggleTrapNetworkView( void );
-extern void HandleTBShowMines( void );
-extern void HandleTBToggleStealthAll( void );
-extern void HandleTBShowLOS( void );
-extern void HandleTBShowCover( void );
-extern void HandleTBReload( void );
-extern void HandleTBToggleStealth( void );
 
 void	GetRTMouseButtonInput( UINT32 *puiNewEvent )
 {
@@ -867,36 +831,6 @@ void	QueryRTLeftButton( UINT32 *puiNewEvent )
 													}
 
 
-#if 0
-													fDone = FALSE;
-													if(	GetSoldier( &pSoldier, gusUIFullTargetID ) && gpItemPointer == NULL )
-													{
-														if( ( guiUIFullTargetFlags & OWNED_MERC ) && ( guiUIFullTargetFlags & VISIBLE_MERC ) && !( guiUIFullTargetFlags & DEAD_MERC ) &&( pSoldier->bAssignment >= ON_DUTY )&&!( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) )
-														{
-															fShowAssignmentMenu = TRUE;
-															gfRTClickLeftHoldIntercepted = TRUE;
-															CreateDestroyAssignmentPopUpBoxes( );
-															SetTacticalPopUpAssignmentBoxXY( );
-															DetermineBoxPositions( );
-															DetermineWhichAssignmentMenusCanBeShown( );
-															fFirstClickInAssignmentScreenMask = TRUE;
-															gfIgnoreScrolling = TRUE;
-
-															fDone = TRUE;
-														}
-														else
-														{
-															fShowAssignmentMenu = FALSE;
-															CreateDestroyAssignmentPopUpBoxes( );
-															DetermineWhichAssignmentMenusCanBeShown( );
-														}
-													}
-
-													if( fDone == TRUE )
-													{
-														break;
-													}
-#endif
 													break;
 
 
@@ -1556,7 +1490,7 @@ void GetRTMousePositionInput( UINT32 *puiNewEvent )
 				{
 					guiUITargetSoldierId = gusUIFullTargetID;
 
-					if ( MercPtrs[ gusUIFullTargetID ]->bTeam != gbPlayerNum )
+					if ( MercPtrs[ gusUIFullTargetID ]->bTeam != OUR_TEAM )
 					{
 						fOnValidGuy = TRUE;
 					}
@@ -1664,97 +1598,6 @@ void GetRTMousePositionInput( UINT32 *puiNewEvent )
 	}
 }
 
-//***13.02.2008*** place sandbags in tactics
-//usSubIndex may be [ 1 .. 10 ]
-//void PlaceSandbag (UINT16 usSubIndex)
-//{
-//	INT16		sGridNo;
-//	UINT16		usIndex, cnt;
-//	INT8		bOverTerrainType;
-//	UINT32		uiType;
-//	//SECTORINFO	*pSector;
-//
-//	/*if( (gTacticalStatus.uiFlags & INCOMBAT) && (gTacticalStatus.uiFlags & TURNBASED) )
-//	{
-//		return;
-//	}
-//
-//	if( gWorldSectorX != -1 && gWorldSectorY != -1 && gWorldSectorX != 0 && gWorldSectorY != 0 && 
-//		NumEnemiesInAnySector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) > 0 )
-//	{
-//		return;
-//	}
-//
-//	if( gbWorldSectorZ > 0 || gsInterfaceLevel > 0)
-//	{
-//		return;
-//	}
-//
-//	for(uiType = 0; uiType < giNumberOfTileTypes; uiType++)
-//	{
-//		if( !gTilesets[ giCurrentTilesetID].TileSurfaceFilenames[ uiType ][0] )
-//		{
-//			if( !_strnicmp(gTilesets[ 0 ].TileSurfaceFilenames[ uiType ], "sandbag.sti", 11) )
-//				break;
-//		}
-//		else
-//		{
-//			if( !_strnicmp(gTilesets[ giCurrentTilesetID ].TileSurfaceFilenames[ uiType ], "sandbag.sti", 11) )
-//				break;
-//		}
-//	}
-//
-//	if(uiType >= giNumberOfTileTypes)
-//		return;*/
-//
-//	if( GetMouseMapPos( &sGridNo ) )
-//	{
-//		//if( InARoom( sGridNo, NULL ) )
-//		//	return;
-//
-//		//bOverTerrainType = GetTerrainType( sGridNo );
-//		//if( bOverTerrainType == MED_WATER || bOverTerrainType == DEEP_WATER || bOverTerrainType == LOW_WATER )
-//		//	return;
-//
-//		//pSector = &SectorInfo[ SECTOR(gWorldSectorX, gWorldSectorY) ];
-//		//if( pSector->bUSUSED <= 0 ) //check the number of available sandbags
-//		//{
-//		//	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"No Sandbags");
-//		//}
-//usIndex =1;
-//		//GetTileIndexFromTypeSubIndex( SECONDLARGEEXPDEBRIS, usSubIndex, &usIndex ); //only for tileset 0
-//GetTileIndexFromTypeSubIndex( 150, usSubIndex, &usIndex ); //only for tileset 0
-//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"No Sandbags");
-//		//GetTileIndexFromTypeSubIndex( SECONDLARGEEXPDEBRIS, usSubIndex, &usIndex );
-//		ApplyMapChangesToMapTempFile( TRUE );
-//		AddStructToHead( sGridNo, usIndex);
-//		//if( pSector->bUSUSED <= 0 || !AddStructToHead( sGridNo, usIndex ) )
-//		//{
-//          //loop to delete all sandbags
-//		//	for(cnt = 1; cnt <= 10; cnt++)
-//		//	{
-//		//		GetTileIndexFromTypeSubIndex( uiType, cnt, &usIndex );
-//		//		if(RemoveStruct( sGridNo, usIndex ))
-//		//		{
-//		//			RecompileLocalMovementCosts(sGridNo);
-//		//			pSector->bUSUSED += 1;
-//		//			break;
-//		//		}
-//		//	}
-//		//}
-//		//else
-//		//{
-//			RecompileLocalMovementCosts(sGridNo);
-////			pSector->bUSUSED -= 1;
-//		//}
-//		ApplyMapChangesToMapTempFile( FALSE );
-//		SetRenderFlags( RENDER_FLAG_FULL );
-//	}
-//
-//}
-//
-//
-//
 
 void	QueryRTMButton( UINT32 *puiNewEvent )
 {
@@ -2180,7 +2023,7 @@ void HandleMouseRTX2Button( UINT32 *puiNewEvent )
 				BOOLEAN					fStealthOn = FALSE;
 
 				// Check if at least one guy is on stealth....
-				for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+				for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 				{
 					if ( OK_CONTROLLABLE_MERC( pTeamSoldier ) && pTeamSoldier->bAssignment == CurrentSquad( ) )
 					{
@@ -2193,7 +2036,7 @@ void HandleMouseRTX2Button( UINT32 *puiNewEvent )
 
 				fStealthOn = !fStealthOn;
 
-				for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+				for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 				{
 					if ( OK_CONTROLLABLE_MERC( pTeamSoldier ) && pTeamSoldier->bAssignment == CurrentSquad( ) && !AM_A_ROBOT( pTeamSoldier ) )
 					{

@@ -12,7 +12,7 @@ Facts =
 }
 
 function HourlyQuestUpdate()
-	cHour = GetWorldHour()
+	local cHour = GetWorldHour()
 
 	if (cHour == 4) then
 		SetFactFalse( Facts.FACT_BROTHEL_OPEN )
@@ -24,29 +24,24 @@ function HourlyQuestUpdate()
 	if ( cHour == 15 ) then
 		SetFactTrue( Facts.FACT_CLUB_OPEN )
 		SetFactFalse( Facts.FACT_PAST_CLUB_CLOSING_AND_PLAYER_WARNED )
-
-		-- Reset boxes fought
-		for i = 0,2 do
-			-- Set false
-			gfBoxerFought(i,false)
-		end
+	elseif ( cHour == 2 ) then
+		SetFactFalse( Facts.FACT_CLUB_OPEN )
 
 		-- If # of boxing matches the player has won is a multiple of
 		-- 3, and the boxers haven't rested, then make them rest
-		
 		if ( gfBoxersResting == true ) then
 			-- Done resting now!
-			--SetgfBoxersResting(false)
-			--SetgubBoxersRests(gubBoxersRests + 1)
-			gfBoxersResting = false
-			gubBoxersRests = gubBoxersRests + 1
+			SetgfBoxersResting(false)
+			SetgubBoxersRests(gubBoxersRests + 1)
 		elseif ( math.floor(gubBoxingMatchesWon / 3) > gubBoxersRests ) then
 			-- Time for the boxers to rest!
-			--SetgfBoxersResting(true)
-			gfBoxersResting = true
+			SetgfBoxersResting(true)
 		end
-	elseif ( cHour == 2 ) then
-		SetFactFalse( Facts.FACT_CLUB_OPEN )
+
+		-- Reset boxers fought when club is being closed
+		for i = 0,2 do
+			gfBoxerFought(i,false)
+		end
 	end
 
 	-- travnik AI mod: night forest ambush check
@@ -272,27 +267,33 @@ function NightForestAmbush()
 						-- встреча станет засадой (90%)
 						SetGroupHighAmbushPotential( grpID )
 						-- быстрый переход: отряд прибудет к сектору игрока в пределах того же часа
-						SendGroupToSectorNow( grpID, x, y, NightAmbush.TravelMinutes )
+						-- SendGroupToSectorNow возвращает false при непроходимой границе или недопустимой цели,
+						-- в этом случае созданный отряд надо удалить, иначе он "зависнет" в секторе спавна
+						if ( SendGroupToSectorNow( grpID, x, y, NightAmbush.TravelMinutes ) ) then
+							-- статистика
+							SetFact( FACT_NIGHT_AMBUSH_COUNT, GetFact( FACT_NIGHT_AMBUSH_COUNT ) + 1 )
 
-						-- статистика
-						SetFact( FACT_NIGHT_AMBUSH_COUNT, GetFact( FACT_NIGHT_AMBUSH_COUNT ) + 1 )
+							-- запоминаем время выдвижения (факты FACT_NIGHT_AMBUSH_TIME_LO/HI: абсолютные часы = день*24+час, младший/старший байт)
+							SetFact( FACT_NIGHT_AMBUSH_TIME_LO, uiAbsNow % FACT_VALUE_MAX )
+							SetFact( FACT_NIGHT_AMBUSH_TIME_HI, math.floor( uiAbsNow / FACT_VALUE_MAX ) )
 
-						-- запоминаем время выдвижения (факты FACT_NIGHT_AMBUSH_TIME_LO/HI: абсолютные часы = день*24+час, младший/старший байт)
-						SetFact( FACT_NIGHT_AMBUSH_TIME_LO, uiAbsNow % FACT_VALUE_MAX )
-						SetFact( FACT_NIGHT_AMBUSH_TIME_HI, math.floor( uiAbsNow / FACT_VALUE_MAX ) )
-
-						if ( NightAmbush.LogMessages ) then
-							if ( Messages and Messages.NightAmbushSpawned ) then
-								SetScreenMsg( MESSAGE_COLOR_LTYELLOW, string.format( Messages.NightAmbushSpawned, troops + elites, spawnX, spawnY, x, y ) )
-							else
-								-- debug log
-								-- SetScreenMsg( MESSAGE_COLOR_LTYELLOW, "[LUA] Night ambush: enemy party (" .. (troops + elites) .. " men) dispatched from " .. spawnX .. "/" .. spawnY .. " to your camp in " .. x .. "/" .. y )
+							if ( NightAmbush.LogMessages ) then
+								if ( Messages and Messages.NightAmbushSpawned ) then
+									SetScreenMsg( MESSAGE_COLOR_LTYELLOW, string.format( Messages.NightAmbushSpawned, troops + elites, spawnX, spawnY, x, y ) )
+								else
+									-- debug log
+									-- SetScreenMsg( MESSAGE_COLOR_LTYELLOW, "[LUA] Night ambush: enemy party (" .. (troops + elites) .. " men) dispatched from " .. spawnX .. "/" .. spawnY .. " to your camp in " .. x .. "/" .. y )
+								end
 							end
+
+							-- одна засада за час достаточно
+							return
+						else
+							-- отряд не удалось выдвинуть (например, непроходимая граница) - убираем его
+							-- и продолжаем поиск по остальным секторам с бойцами игрока
+							RemoveGroup( grpID )
 						end
 					end
-
-					-- одна засада за час достаточно
-					return
 				end
 			end
 		end

@@ -1,7 +1,6 @@
 #ifndef _INIT_H
 #define _INIT_H
 
-#ifndef PRECOMPILEDHEADERS
 #include "LogicalBodyTypes/BodyTypeDB.h"
 #include "LogicalBodyTypes/Layers.h"
 #include "LogicalBodyTypes/AbstractXMLLoader.h"
@@ -10,7 +9,6 @@
 #include "LogicalBodyTypes/EnumeratorDB.h"
 #include "LogicalBodyTypes/BodyTypeDB.h"
 #include "LogicalBodyTypes/PaletteDB.h"
-#endif
 
 #include <iostream>
 #include <fstream>
@@ -232,6 +230,14 @@ BP_FILL_SANDBAG,
 BP_HANDCUFF,
 BP_APPLYITEM,
 BP_INVENTORY_ARM,
+
+// travnik: interactive actions - Flugente port (r8278). New AP values go at the end
+// of the enum (before the sentinel) to avoid shifting existing indexes on merges.
+AP_HACK,
+AP_READFILE,
+AP_WATERTAP,
+AP_SODAMACHINE,
+
 TOTAL_APBP_VALUES
 };
 #endif

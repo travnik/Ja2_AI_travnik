@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Utils All.h"
-	#include "Game Clock.h"
-	// travnik: TACTICAL_CONSOLE_LOG option.
-	#include "GameSettings.h"
-#else
 	#include "sgp.h"
 	#include "font.h"
 	#include "types.h"
@@ -34,7 +28,6 @@
 	#include <string>
 	#include <locale>
 	#include <codecvt>
-#endif
 
 // travnik: optional TacticalConsole.txt mirror lives in its own class.
 #include "TacticalConsoleLog.h"
@@ -385,7 +378,7 @@ void ScrollString()
 	INT32 iMaxAge = 0;
 	BOOLEAN fDitchLastMessage = FALSE;
 
-	INT16 iMsgYStart = ((UsingNewInventorySystem() == false)) ? SCREEN_HEIGHT - 150 : SCREEN_HEIGHT - 210;
+	INT16 iMsgYStart = SCREEN_HEIGHT - 210;
 
 
 	// UPDATE TIMER
@@ -1601,21 +1594,7 @@ static struct DebugMessageLog {
 void WriteMessageToFile( const STR16 pString )
 {
 #ifdef JA2BETAVERSION
-#ifndef USE_VFS
-	FILE *fp;
-
-	fp = fopen( "DebugMessage.txt", "a" );
-
-	if( fp == NULL )
-	{
-		return;
-	}
-
-	fprintf( fp, "%S\n", pString );
-	fclose( fp );
-#else
 	SGP_LOG(s_DebugMessageLog.id, pString);
-#endif
 #endif
 }
 

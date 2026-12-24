@@ -28,6 +28,33 @@
     <Filter Include="SquadBivouac">
       <UniqueIdentifier>{2B9C1F75-6D3A-4C21-9E88-B5A0F1C2D7E1}</UniqueIdentifier>
     </Filter>
+    <Filter Include="SaveSections">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556605}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556609}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556607}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -252,9 +279,6 @@
     <ClInclude Include="Structure Wrap.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Tactical All.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Tactical Save.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -268,6 +292,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Vehicles.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="NCTH.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="OCTH.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Weapons.h">
@@ -289,6 +319,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="SkillMenu.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="TacticalActionHandlers.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ArtillerySAM.h">
@@ -369,6 +402,36 @@
     <ClInclude Include="..\Feature\SquadBivouac\SquadBivouacManager.h">
       <Filter>SquadBivouac</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsTypes.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsInternal.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsLua.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h">
+      <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h">
+      <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp">
@@ -434,6 +497,9 @@
     <ClCompile Include="GAP.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="GunFire.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Handle Doors.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -444,6 +510,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Handle UI.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="HandToHand.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Interface Control.cpp">
@@ -542,6 +611,21 @@
     <ClCompile Include="Soldier Control.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SoldierUtils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierSkillsRadio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TacticalActionHandlers.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierDamage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Merc Profile Gear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Soldier Create.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -590,6 +674,12 @@
     <ClCompile Include="Vehicles.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="NCTH.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="OCTH.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Weapons.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -629,19 +719,16 @@
     <ClCompile Include="XML_EnemyArmourDrops.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="XML_EnemyExplosiveDrops.cpp">
+    <ClCompile Include="XML_EnemyChoices.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="XML_EnemyItemChoice.cpp">
+    <ClCompile Include="XML_EnemyExplosiveDrops.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_EnemyMiscDrops.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_EnemyNames.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="XML_EnemyWeaponChoice.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_EnemyWeaponDrops.cpp">
@@ -717,6 +804,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_Vehicles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Weapons.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Ja25_Tactical.cpp">
@@ -850,6 +940,24 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacXml.cpp">
       <Filter>SquadBivouac</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
+      <Filter>SaveSections\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsXml.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp">
+      <Filter>InitialInventory\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp">
+      <Filter>InitialInventory\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

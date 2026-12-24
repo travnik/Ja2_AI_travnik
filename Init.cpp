@@ -1,10 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "HelpScreen.h"
-	#include "Multilingual Text Code Generator.h"
-	#include "INIReader.h"
-
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "sgp.h"
@@ -43,7 +36,6 @@
 	#include "strategicmap.h"
 	#include "Map Information.h"
 	#include "laptop.h"
-	#include "Shade Table Util.h"
 	#include "Exit Grids.h"
 	#include "Summary Info.h"
 	#include "GameSettings.h"
@@ -51,6 +43,7 @@
 	#include "Init.h"
 	#include "jascreens.h"
 	#include "XML.h"
+	#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 	#include "SaveLoadGame.h"
 	#include "weapons.h"
 	#include "Strategic Movement.h"
@@ -58,9 +51,7 @@
 	#include "Multilingual Text Code Generator.h"
 	#include "editscreen.h"
 	#include "Arms Dealer Init.h"
-#endif
 #include "Map Screen Interface Bottom.h"
-#include "MPXmlTeams.hpp"
 #include "Strategic Mines LUA.h"
 #include "UndergroundInit.h"
 #include "lua_state.h"
@@ -85,7 +76,6 @@
 #include "LuaInitNPCs.h"
 #include "BriefingRoom_Data.h"
 #include "AimArchives.h"
-#include "connect.h"
 
 extern INT16 APBPConstants[TOTAL_APBP_VALUES] = {0};
 extern INT16 gubMaxActionPoints[28];//MAXBODYTYPES = 28... JUST GETTING IT TO WORK NOW.  GOTTHARD 7/2/08
@@ -381,6 +371,14 @@ BOOLEAN LoadExternalGameplayData(STR directoryName, BOOLEAN isMultiplayer)
 	if (FileExists(fileName))
 	{
 		SGP_THROW_IFFALSE(ReadInStructureMoveStats(fileName), STRUCTUREMOVEFILENAME);
+	}
+
+	// travnik: interactive actions - Flugente port (r8278)
+	strcpy(fileName, directoryName);
+	strcat(fileName, INTERACTIVEACTIONSFILENAME);
+	if (FileExists(fileName))
+	{
+		SGP_THROW_IFFALSE(InteractiveActions::ReadStats(fileName), INTERACTIVEACTIONSFILENAME);
 	}
 
 	strcpy(fileName, directoryName);
@@ -984,11 +982,6 @@ BOOLEAN LoadExternalGameplayData(STR directoryName, BOOLEAN isMultiplayer)
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("LoadExternalGameplayData, fileName = %s", fileName));
 	SGP_THROW_IFFALSE(ReadInUniforms(fileName), UNIFORMCOLORSFILENAME);
 
-    strcpy(fileName, directoryName);
-	strcat(fileName, MULTIPLAYERTEAMSFILENAME);
-	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("LoadExternalGameplayData, fileName = %s", fileName));
-	mpTeams.ReadInMPTeams(fileName);
-
 	//legion by jazz (load small faces from rpcs)	
 	strcpy(fileName, directoryName);
 	strcat(fileName, RPCFACESSMALLFILENAME);
@@ -1105,9 +1098,7 @@ BOOLEAN LoadExternalGameplayData(STR directoryName, BOOLEAN isMultiplayer)
 	}
 #endif
 
-	// WANNE: Only in a singleplayer game...
 	// Externalised taunts
-	if (!is_networked)
 	{
 		GETFILESTRUCT FileInfo;
 		char tauntFileNamePattern[MAX_PATH];
@@ -1183,7 +1174,6 @@ BOOLEAN LoadExternalGameplayData(STR directoryName, BOOLEAN isMultiplayer)
 #endif
 
 	// Flugente: soldier profiles
-	if (!is_networked)
 	{
 		strcpy(fileName, directoryName);
 		strcat(fileName, ENEMY_ADMIN_PROFILE_FILENAME);
@@ -1599,8 +1589,6 @@ UINT32 InitializeJA2(void)
 
 	// Set global volume
 	MusicSetVolume( gGameSettings.ubMusicVolumeSetting );
-
-	DetermineRGBDistributionSettings();
 
 	// Snap: Init save game directory
 	if ( !InitSaveDir() )

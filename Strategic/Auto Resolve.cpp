@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "types.h"
@@ -70,9 +66,9 @@
 	#include "AIInternals.h" // added by SANDRO
 	#include "Bullets.h" // HEADROCK HAM 5, for use with Bullet Impact.
 	#include "CampaignStats.h"				// added by Flugente
-#endif
 
 #include "Reinforcement.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 
 //#define INVULNERABILITY
 
@@ -86,7 +82,6 @@
 INT32 giMaxEnemiesToRender = 40;
 INT32 giMaxMilitiaToRender = 20;//Changes depending on merc amount
 
-extern UINT8 gubReinforcementMinEnemyStaticGroupSize;
 extern BOOLEAN gfStrategicMilitiaChangesMade;
 
 extern void ResetMilitia();
@@ -226,6 +221,7 @@ typedef struct AUTORESOLVE_STRUCT
 #define CELL_ASSIGNED					0x00080000
 #define CELL_EPC							0x00100000
 #define CELL_ROBOT						0x00200000
+#define CELL_REINFORCEMENT				0x00400000 // sevenfm_AI: mark adjacent-sector reinforcing enemies for AR entry delay
 
 //Combined flags
 #define CELL_PLAYER						( CELL_MERC | CELL_MILITIA )
@@ -567,7 +563,8 @@ extern UINT8 guiDirNumber;
 
 void EnterAutoResolveMode( UINT8 ubSectorX, UINT8 ubSectorY )
 {
-	guiDirNumber = 0;
+	// sevenfm_AI: clear any deferred pre-battle militia help state when entering auto-resolve
+	ClearPendingMilitiaHelp();
 
 	//Set up mapscreen for removal
 	SetPendingNewScreen( AUTORESOLVE_SCREEN );
@@ -770,9 +767,10 @@ void AssociateEnemiesWithStrategicGroups()
 		}
 	}
 
-	ubNumAdmins = gpAR->ubAdmins - pSector->ubNumAdmins;
-	ubNumTroops = gpAR->ubTroops - pSector->ubNumTroops;
-	ubNumElites = gpAR->ubElites - pSector->ubNumElites;
+	// sevenfm_AI: saturating subtraction prevents underflow if gpAR counts were clamped to MAX_AR_TEAM_SIZE
+	ubNumAdmins = (gpAR->ubAdmins > pSector->ubNumAdmins) ? (gpAR->ubAdmins - pSector->ubNumAdmins) : 0;
+	ubNumTroops = (gpAR->ubTroops > pSector->ubNumTroops) ? (gpAR->ubTroops - pSector->ubNumTroops) : 0;
+	ubNumElites = (gpAR->ubElites > pSector->ubNumElites) ? (gpAR->ubElites - pSector->ubNumElites) : 0;
 
 	if( !ubNumElites && !ubNumTroops && !ubNumAdmins )
 	{ 
@@ -843,7 +841,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//if( ubNumElites && ubNumElitesInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // sevenfm_AI: tag reinforcement cell
 						ubNumElites--;
 						ubNumElitesInGroup--;
 					}
@@ -851,7 +849,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//else if( ubNumTroops && ubNumTroopsInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // sevenfm_AI: tag reinforcement cell
 						ubNumTroops--;
 						ubNumTroopsInGroup--;
 					}
@@ -859,7 +857,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//else if( ubNumAdmins && ubNumAdminsInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // sevenfm_AI: tag reinforcement cell
 						ubNumAdmins--;
 						ubNumAdminsInGroup--;
 					}
@@ -871,19 +869,17 @@ void AssociateEnemiesWithStrategicGroups()
 
 
 // Set GroupID = 0 for the rest
+	// sevenfm_AI: guard adjacent stationary assignment with unified Auto-Resolve policy
+	if( !gGameExternalOptions.gfAllowReinforcements || !gGameExternalOptions.fAutoresolveReinforcements )
+	{
+		return;
+	}
+
 	ubDirAmount = GetAdjacentSectors( pSectors, gpAR->ubSectorX, gpAR->ubSectorY );
-	INT16 sNextSectorX, sNextSectorY;
 
 	for( ubCurrSI = 0; ubCurrSI < ubDirAmount; ubCurrSI++ )
 	{
 		pSector = &SectorInfo[ pSectors[ ubCurrSI ] ];
-
-		sNextSectorX = SECTORX(pSectors[ubCurrSI]);
-		sNextSectorY = SECTORY(pSectors[ubCurrSI]);
-
-		// sevenfm: no reinforcements from SAM, only reinforcements between town sectors with option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES
-		if (!AllowReinforceSector(gWorldSectorX, gWorldSectorY, sNextSectorX, sNextSectorY))
-			continue;
 
 		ubISNumAdmins = pSector->ubNumAdmins;
 		ubISNumTroops = pSector->ubNumTroops;
@@ -891,14 +887,14 @@ void AssociateEnemiesWithStrategicGroups()
 
 		for( i = 0; i < gpAR->ubEnemies; i++ )
 		{
-			if( ubISNumAdmins + ubISNumTroops + ubISNumElites <= gubReinforcementMinEnemyStaticGroupSize ) break;
+			if( ubISNumAdmins + ubISNumTroops + ubISNumElites <= gGameExternalOptions.ubMinEnemyGarrisonRemaining ) break;
 
 			if( !(gpEnemies[ i ].uiFlags & CELL_ASSIGNED) )
 			{
 				if( gpEnemies[ i ].uiFlags & CELL_ELITE && ubISNumElites && ubNumElites )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumElites--;
@@ -907,7 +903,7 @@ void AssociateEnemiesWithStrategicGroups()
 				else if( gpEnemies[ i ].uiFlags & CELL_TROOP && ubISNumTroops && ubNumTroops )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumTroops--;
@@ -916,7 +912,7 @@ void AssociateEnemiesWithStrategicGroups()
 				else if( gpEnemies[ i ].uiFlags & CELL_ADMIN && ubISNumAdmins && ubNumAdmins )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumAdmins--;
@@ -1433,24 +1429,11 @@ UINT32 VirtualSoldierDressWound( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVictim, OB
 
 	bInitialBleeding = pVictim->bBleeding;
 
-	if ( !gGameOptions.fNewTraitSystem && fOnSurgery) // cannot make surgery if not new traits
-		fOnSurgery = FALSE;
-
 	// calculate wound-dressing skill (3x medical, 2x equip, 1x level, 1x dex)
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		uiDressSkill = ( ( 7 * EffectiveMedical( pSoldier ) ) +					// medical knowledge
-			( sStatus) + 																// state of medical kit
-			(10 * EffectiveExpLevel( pSoldier, FALSE ) ) +					// battle injury experience
-			EffectiveDexterity( pSoldier, FALSE ) )	/ 10;		// general "handiness"
-	}
-	else
-	{
-		uiDressSkill = ( ( 3 * EffectiveMedical( pSoldier ) ) +					// medical knowledge
-			( 2 * sStatus) + 																// state of medical kit
-			(10 * EffectiveExpLevel( pSoldier, FALSE ) ) +					// battle injury experience
-			EffectiveDexterity( pSoldier, FALSE ) )	/ 7;		// general "handiness"
-	}
+	uiDressSkill = ( ( 7 * EffectiveMedical( pSoldier ) ) +					// medical knowledge
+		( sStatus) + 																// state of medical kit
+		(10 * EffectiveExpLevel( pSoldier, FALSE ) ) +					// battle injury experience
+		EffectiveDexterity( pSoldier, FALSE ) )	/ 10;		// general "handiness"
 
 	// try to use every AP that the merc has left
 	uiAvailAPs = pSoldier->bActionPoints;
@@ -1472,7 +1455,7 @@ UINT32 VirtualSoldierDressWound( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVictim, OB
 		uiPossible += ( uiPossible / 2);			// add extra 50 %
 
 	// Doctor trait improves basic bandaging ability
-	if (!(fOnSurgery) && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, DOCTOR_NT ))
+	if (!(fOnSurgery) && HAS_SKILL_TRAIT( pSoldier, DOCTOR_NT ))
 	{
 		uiPossible = uiPossible * (100 - gSkillTraitValues.bSpeedModifierBandaging) / 100;
 		uiPossible += ( uiPossible * gSkillTraitValues.ubDOBandagingSpeedPercent * NUM_SKILL_TRAITS( pSoldier, DOCTOR_NT ) + pSoldier->GetBackgroundValue(BG_PERC_BANDAGING) ) / 100;
@@ -1599,7 +1582,7 @@ UINT32 VirtualSoldierDressWound( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVictim, OB
 
 	// SURGERY 
 	// first return the real life back, then bandage the rest if possible
-	if (fOnSurgery && gGameOptions.fNewTraitSystem) // double check for new traits
+	if (fOnSurgery)
 	{
 		INT32 iLifeReturned = 0;
 		UINT16 usReturnDamagedStatRate = 0;
@@ -2418,18 +2401,37 @@ void CreateAutoResolveInterface()
 	ARCreateMilitiaSquad( &cnt, ubEliteMilitia, ubRegMilitia, ubGreenMilitia, gpAR->ubSectorX, gpAR->ubSectorY);
 
 	// Add the militia in the surrounding sectors
-	// HEADROCK HAM 3.4: Changed argument configuration.
-	GenerateDirectionInfos( gpAR->ubSectorX, gpAR->ubSectorY, &uiDirNumber, pMoveDir, FALSE, TRUE );
-	for( i=0; i<uiDirNumber; i++)
+	// sevenfm_AI: use unified Auto-Resolve militia policy, respect player "No" prompt and MIN_MILITIA_GARRISON_REMAINING
+	if( gGameExternalOptions.gfAllowReinforcements &&
+		gGameExternalOptions.fAutoresolveReinforcements &&
+		!IsMilitiaHelpDeclinedByPlayer() )
 	{
-		INT16 sX = SECTORX( pMoveDir[ i ][0] );
-		INT16 sY = SECTORY( pMoveDir[ i ][0] );
+		UINT8 ubAdjSectors[4];
+		UINT8 ubAdjInsertCodes[4];
+		uiDirNumber = GetReinforcingAdjacentSectors(
+			gpAR->ubSectorX,
+			gpAR->ubSectorY,
+			Reinforcements::Faction::Militia,
+			Reinforcements::Context::AutoResolve,
+			ubAdjSectors,
+			ubAdjInsertCodes,
+			0 );
+		for( i = 0; i < uiDirNumber; i++ )
+		{
+			INT16 sX = SECTORX( ubAdjSectors[ i ] );
+			INT16 sY = SECTORY( ubAdjSectors[ i ] );
 
-		ubEliteMilitia = MilitiaInSectorOfRank( sX, sY, ELITE_MILITIA );
-		ubRegMilitia = MilitiaInSectorOfRank( sX, sY, REGULAR_MILITIA );
-		ubGreenMilitia = MilitiaInSectorOfRank( sX, sY, GREEN_MILITIA );
+			Reinforcements::MilitiaCounts neighbor;
+			neighbor.elites = MilitiaInSectorOfRank( sX, sY, ELITE_MILITIA );
+			neighbor.regulars = MilitiaInSectorOfRank( sX, sY, REGULAR_MILITIA );
+			neighbor.greens = MilitiaInSectorOfRank( sX, sY, GREEN_MILITIA );
 
-		ARCreateMilitiaSquad( &cnt, ubEliteMilitia, ubRegMilitia, ubGreenMilitia, sX, sY );
+			Reinforcements::MilitiaCounts excess = Reinforcements::ComputeMilitiaExcess(
+				neighbor,
+				gGameExternalOptions.ubMinMilitiaGarrisonRemaining );
+
+			ARCreateMilitiaSquad( &cnt, (UINT8)excess.elites, (UINT8)excess.regulars, (UINT8)excess.greens, sX, sY );
+		}
 	}
 	if( gubEnemyEncounterCode != CREATURE_ATTACK_CODE )
 	{
@@ -2601,7 +2603,9 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Autoresolve2");
 	LoadWorldInfoForAutoResolve(bFilename, worldRows, worldCols);
 
 	if( fDeleteForGood )
-	{ 
+	{
+		// sevenfm_AI: clear any pre-battle militia decline flag once Auto-Resolve concludes
+		ResetMilitiaHelpDeclinedFlag(); 
 		//Delete the soldier instances -- done when we are completely finished.
 
 		//KM: By request of AM, I have added this bleeding event in cases where autoresolve is
@@ -2851,7 +2855,7 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Autoresolve2");
 	}
 
 	//KM : Aug 09, 1999 Patch fix -- Would break future dialog while time compressing
-	gTacticalStatus.ubCurrentTeam = gbPlayerNum;
+	gTacticalStatus.ubCurrentTeam = OUR_TEAM;
 
 	gpBattleGroup = NULL;
 
@@ -3137,10 +3141,20 @@ void CalculateAutoResolveInfo()
 
 	if( gubEnemyEncounterCode != CREATURE_ATTACK_CODE )
 	{
-//		GetNumberOfEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY,
+		// sevenfm_AI: pass Context::AutoResolve so AUTORESOLVE_REINFORCEMENTS controls Auto-Resolve independently
 		GetNumberOfEnemiesInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY,
-																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites );
-		gpAR->ubEnemies = (UINT8)min( gpAR->ubAdmins + gpAR->ubTroops + gpAR->ubElites, MAX_AR_TEAM_SIZE );
+																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites,
+																FALSE, Reinforcements::Context::AutoResolve );
+		// sevenfm_AI: clamp per-rank counts so CreateAutoResolveInterface never overflows gpEnemies[MAX_AR_TEAM_SIZE]
+		Reinforcements::EnemyCounts arEnemies;
+		arEnemies.admins = gpAR->ubAdmins;
+		arEnemies.troops = gpAR->ubTroops;
+		arEnemies.elites = gpAR->ubElites;
+		Reinforcements::ClampEnemyCountsToMax( arEnemies, MAX_AR_TEAM_SIZE );
+		gpAR->ubAdmins = (UINT8)arEnemies.admins;
+		gpAR->ubTroops = (UINT8)arEnemies.troops;
+		gpAR->ubElites = (UINT8)arEnemies.elites;
+		gpAR->ubEnemies = (UINT8)( gpAR->ubAdmins + gpAR->ubTroops + gpAR->ubElites );
 	}
 	else
 	{
@@ -3170,8 +3184,8 @@ void CalculateAutoResolveInfo()
 	}
 	gfTransferTacticalOppositionToAutoResolve = FALSE;
 //	gpAR->ubCivs = CountAllMilitiaInSector( gpAR->ubSectorX, gpAR->ubSectorY );
-	//gpAR->ubCivs = CountAllMilitiaInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY );
-	const UINT16 militia = CountAllMilitiaInFiveSectors(gpAR->ubSectorX, gpAR->ubSectorY);
+	// sevenfm_AI: pass Context::AutoResolve so AUTORESOLVE_REINFORCEMENTS & pre-battle decline apply consistently
+	const UINT16 militia = CountAllMilitiaInFiveSectors(gpAR->ubSectorX, gpAR->ubSectorY, Reinforcements::Context::AutoResolve);
 	gpAR->ubCivs = min(militia, MAXUINT8);
 	gpAR->ubMercs = 0;
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
@@ -3974,8 +3988,7 @@ void CalculateAttackValues()
 		//usBonus += 7 * (pSoldier->stats.bExpLevel-2);
 		// SANDRO - STOMP traits - Squadleaders bonus to effective level
 		uiEffectiveLevelExp = pSoldier->stats.bExpLevel;
-		if ( gGameOptions.fNewTraitSystem )
-			uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
+		uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
 		usBonus += EXP_BONUS * (uiEffectiveLevelExp-5);
 
 		usBonus += gpAR->ubPlayerDefenceAdvantage;
@@ -4023,8 +4036,7 @@ void CalculateAttackValues()
 		//usBonus += 7 * (pSoldier->stats.bExpLevel-2);
 		// SANDRO - STOMP traits - Squadleaders bonus to effective level
 		uiEffectiveLevelExp = pSoldier->stats.bExpLevel;
-		if ( gGameOptions.fNewTraitSystem )
-			uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
+		uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
 		usBonus += EXP_BONUS * (uiEffectiveLevelExp-5);
 
 		usBonus += gpAR->ubPlayerDefenceAdvantage;
@@ -4087,8 +4099,7 @@ void CalculateAttackValues()
 		//usBonus += 7 * (pSoldier->stats.bExpLevel-2);
 		// SANDRO - STOMP traits - Squadleaders bonus to effective level
 		uiEffectiveLevelExp = pSoldier->stats.bExpLevel;
-		if ( gGameOptions.fNewTraitSystem )
-			uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
+		uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
 		usBonus += EXP_BONUS * (uiEffectiveLevelExp-5);
 
 		usBonus += gpAR->ubEnemyDefenceAdvantage;
@@ -4109,7 +4120,8 @@ void CalculateAttackValues()
 			pCell->usNextAttack += (UINT32)( ( i - 4 ) * 1000 );
 		}
 
-		if(i >= NumEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY	) && !(pCell->uiFlags & CELL_CREATURE) )
+		// sevenfm_AI: delay actual reinforcing enemy cells (tagged in AssociateEnemiesWithStrategicGroups) instead of rank-sorted index
+		if( (pCell->uiFlags & CELL_REINFORCEMENT) && !(pCell->uiFlags & CELL_CREATURE) )
 		{ //Extra delay if it's a reinforcement
 			pCell->usNextAttack += REINFORCMENT_ATTACK_DELAY_PER_SOLDIER_IN_SECTOR * NumEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY	);
 		}
@@ -4665,7 +4677,7 @@ void AttackTarget( SOLDIERCELL *pAttacker, SOLDIERCELL *pTarget )
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsCreatures++;
 						else if ( TANK( pTarget->pSoldier ) ) // we hardly can kill a tank in autoresolve, but well.. who knows..
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsTanks++;
-						else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != gbPlayerNum )
+						else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != OUR_TEAM )
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsHostiles++;
 						else
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsOthers++;
@@ -4686,7 +4698,7 @@ void AttackTarget( SOLDIERCELL *pAttacker, SOLDIERCELL *pTarget )
 		}
 		///////////////////////////////////////////////////////////////
 		// SANDRO - added the insta-healable value for doctor trait
-		else if ((IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier )) && ( gGameOptions.fNewTraitSystem ))
+		else if (IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier ))
 		{
 			pTarget->pSoldier->iHealableInjury += ((pTarget->pSoldier->stats.bLife - iNewLife) * 100);
 			if (pTarget->pSoldier->iHealableInjury > ((pTarget->pSoldier->stats.bLifeMax - pTarget->pSoldier->stats.bLife) * 100))
@@ -4864,7 +4876,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsCreatures++;
 							else if ( TANK( pTarget->pSoldier ) ) // we hardly can kill a tank in autoresolve, but well.. who knows..
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsTanks++;
-							else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != gbPlayerNum )
+							else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != OUR_TEAM )
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsHostiles++;
 							else
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsOthers++;
@@ -4887,7 +4899,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 					// SANDRO - new mercs' records
 					if( pKiller )
 					{
-						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == gbPlayerNum )
+						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == OUR_TEAM )
 							gMercProfiles[ pAssister1->pSoldier->ubProfile ].records.usAssistsMercs++;
 						else if ( pKiller->pSoldier->bTeam == MILITIA_TEAM )
 							gMercProfiles[ pAssister1->pSoldier->ubProfile ].records.usAssistsMilitia++;
@@ -4913,7 +4925,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 					// SANDRO - new mercs' records
 					if( pKiller )
 					{
-						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == gbPlayerNum )
+						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == OUR_TEAM )
 							gMercProfiles[ pAssister2->pSoldier->ubProfile ].records.usAssistsMercs++;
 						else if ( pKiller->pSoldier->bTeam == MILITIA_TEAM )
 							gMercProfiles[ pAssister2->pSoldier->ubProfile ].records.usAssistsMilitia++;
@@ -4961,7 +4973,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 	}
 	///////////////////////////////////////////////////////////////
 	// SANDRO - added the insta-healable value for doctor trait
-	else if ((IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier )) && ( gGameOptions.fNewTraitSystem ))
+	else if (IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier ))
 	{
 		pTarget->pSoldier->iHealableInjury += ((pTarget->pSoldier->stats.bLife - iNewLife) * 100);
 		if (pTarget->pSoldier->iHealableInjury > ((pTarget->pSoldier->stats.bLifeMax - pTarget->pSoldier->stats.bLife) * 100))

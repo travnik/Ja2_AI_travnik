@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <time.h>
@@ -86,7 +83,7 @@
 	#include "DisplayCover.h"
 	#include "Reinforcement.h"
 	#include "SkillCheck.h"
-#endif
+#include "TacticalActionHandlers.h"
 
 // sevenfm: Visual Leak Detector
 #ifdef _DEBUG
@@ -382,7 +379,7 @@ extern UINT32 guiCurrentItemDescriptionScreen;
 extern UINT32 guiCurrentItemDescriptionScreen;
 
 
-typedef enum
+enum
 {
 	STANCEUP_IMAGES = 0,
 	UPDOWN_IMAGES,
@@ -407,7 +404,7 @@ typedef enum
 	NUM_SM_BUTTON_IMAGES
 };
 
-typedef enum
+enum
 {
 	ENDTURN_IMAGES = 0,
 	ROSTERMODE_IMAGES,
@@ -733,8 +730,8 @@ void CheckForDisabledForGiveItem( )
 	if ( gpSMCurrentMerc->stats.bLife < OKLIFE && gpItemPointer != NULL )
 	{
 		// Go through each merc and see if there is one closeby....
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 		{
 			if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && !AM_A_ROBOT( pSoldier ) && pSoldier->bInSector && IsMercOnCurrentSquad( pSoldier ) )
 			{
@@ -1087,7 +1084,7 @@ void UpdateSMPanel()
 		}
 	}*/
 
-	if ( (gTacticalStatus.ubCurrentTeam != gbPlayerNum) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
+	if ( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
 	{
 		DisableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 	}
@@ -1158,7 +1155,7 @@ void UpdateSMPanel()
 	}
 
 	// If not selected ( or dead ), disable/gray some buttons
-	if ( gusSelectedSoldier != gpSMCurrentMerc->ubID || ( gpSMCurrentMerc->stats.bLife < OKLIFE ) || (gTacticalStatus.ubCurrentTeam != gbPlayerNum) || gfSMDisableForItems )
+	if ( gusSelectedSoldier != gpSMCurrentMerc->ubID || ( gpSMCurrentMerc->stats.bLife < OKLIFE ) || (gTacticalStatus.ubCurrentTeam != OUR_TEAM) || gfSMDisableForItems )
 	{
 		DisableButton( iSMPanelButtons[ CLIMB_BUTTON ] );
 		DisableButton( iSMPanelButtons[ BURSTMODE_BUTTON ] );
@@ -1205,21 +1202,15 @@ void UpdateSMPanel()
 	{
 		DisableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-		if (UsingNewInventorySystem())
-		{
-			DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-			DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-		}
+		DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+		DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 	}
 	else
 	{
 		EnableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-		if (UsingNewInventorySystem())
-		{
-			EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-			EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-		}
+		EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+		EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 	}
 
 }
@@ -1272,9 +1263,6 @@ void ReevaluateItemHatches( SOLDIERTYPE *pSoldier, BOOLEAN fAllValid )
 //CHRISL: Function to handle backpack button rendering
 void RenderBackpackButtons(int bpAction)
 {
-	// Only run function if we're using new inventory system
-	if((UsingNewInventorySystem() == false))
-		return;
 	// Only run this if we're not on the strategic screen
 	if(guiCurrentItemDescriptionScreen == MAP_SCREEN)
 		return;
@@ -1446,11 +1434,8 @@ void EnableSMPanelButtons( BOOLEAN fEnable , BOOLEAN fFromItemPickup )
 					DisableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 					DisableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-					if (UsingNewInventorySystem())
-					{
-						DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-						DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-					}					
+					DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+					DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 				}
 				else
 				{
@@ -1458,11 +1443,8 @@ void EnableSMPanelButtons( BOOLEAN fEnable , BOOLEAN fFromItemPickup )
 					EnableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 					EnableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-					if (UsingNewInventorySystem())
-					{
-						EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-						EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-					}					
+					EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+					EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 				}
 
 				//enable the radar map region
@@ -1504,11 +1486,8 @@ void EnableSMPanelButtons( BOOLEAN fEnable , BOOLEAN fFromItemPickup )
 			DisableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 			DisableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-			if (UsingNewInventorySystem())
-			{
-				DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-				DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-			}
+			DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+			DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 			
 			//disable the radar map
 			MSYS_DisableRegion(&gRadarRegion);
@@ -1528,9 +1507,7 @@ UINT16 GetSMPanelCurrentMerc( )
 // CHRISL: New functions to define initial settings for New Inventory system
 void InitNewInventorySystem( )
 {
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		INTERFACE_WIDTH			= 640;
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		INTERFACE_WIDTH			= 800;
 	else
 		INTERFACE_WIDTH			= 1024;
@@ -1543,217 +1520,7 @@ void InitNewInventorySystem( )
 }
 
 // CHRISL: New functions to define initial settings for Old Inventory system
-void InitOldInventorySystem( )
-{
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		INTERFACE_WIDTH			= 640;
-	else if (iResolution < _1024x768)
-		INTERFACE_WIDTH			= 800;
-	else
-		INTERFACE_WIDTH			= 1024;
-
-	INTERFACE_START_X		= (SCREEN_WIDTH - INTERFACE_WIDTH)/2;
-	INTERFACE_HEIGHT		= 120;
-	INV_INTERFACE_HEIGHT	= 140;
-	INTERFACE_START_Y		= ( SCREEN_HEIGHT - INTERFACE_HEIGHT );
-	INV_INTERFACE_START_Y	= ( SCREEN_HEIGHT - INV_INTERFACE_HEIGHT );
-}
-
 // CHRISL: These functions will setup inventory panel coords based on game options
-BOOLEAN InitializeSMPanelCoordsOld()
-{
-	// int i; // unused (jonathanl)
-	/*
-	* now i use standard positions and i add to them starting coords of panel but
-	* we can add here function that will read coord in panel from file
-	* that will be phase2 of making GUI more customizable
-	* any questions? joker
-	*/
-	// Inventory slots
-	gSMInvPocketXY[HELMETPOS].sX = INTERFACE_START_X + 344;		gSMInvPocketXY[HELMETPOS].sY = INV_INTERFACE_START_Y + 6;	// HELMETPOS
-	gSMInvPocketXY[VESTPOS].sX = INTERFACE_START_X + 344;		gSMInvPocketXY[VESTPOS].sY = INV_INTERFACE_START_Y + 35;	// VESTPOS
-	gSMInvPocketXY[LEGPOS].sX = INTERFACE_START_X + 344;		gSMInvPocketXY[LEGPOS].sY = INV_INTERFACE_START_Y + 95;	// LEGPOS,
-	gSMInvPocketXY[HEAD1POS].sX = INTERFACE_START_X + 226;		gSMInvPocketXY[HEAD1POS].sY = INV_INTERFACE_START_Y + 6;	// HEAD1POS
-	gSMInvPocketXY[HEAD2POS].sX = INTERFACE_START_X + 226;		gSMInvPocketXY[HEAD2POS].sY = INV_INTERFACE_START_Y + 30;	// HEAD2POS
-	gSMInvPocketXY[HANDPOS].sX = INTERFACE_START_X + 226;		gSMInvPocketXY[HANDPOS].sY = INV_INTERFACE_START_Y + 84;	// HANDPOS,
-	gSMInvPocketXY[SECONDHANDPOS].sX = INTERFACE_START_X + 226;	gSMInvPocketXY[SECONDHANDPOS].sY = INV_INTERFACE_START_Y + 108;	// SECONDHANDPOS
-	gSMInvPocketXY[BIGPOCK1POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK1POS].sY = INV_INTERFACE_START_Y + 5;	// BIGPOCK1
-	gSMInvPocketXY[BIGPOCK2POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK2POS].sY = INV_INTERFACE_START_Y + 29;	// BIGPOCK2
-	gSMInvPocketXY[BIGPOCK3POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK3POS].sY = INV_INTERFACE_START_Y + 53;	// BIGPOCK3
-	gSMInvPocketXY[BIGPOCK4POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK4POS].sY = INV_INTERFACE_START_Y + 77;	// BIGPOCK4
-	gSMInvPocketXY[SMALLPOCK1POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK1POS].sY = INV_INTERFACE_START_Y + 5;	// SMALLPOCK1
-	gSMInvPocketXY[SMALLPOCK2POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK2POS].sY = INV_INTERFACE_START_Y + 29;	// SMALLPOCK2
-	gSMInvPocketXY[SMALLPOCK3POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK3POS].sY = INV_INTERFACE_START_Y + 53;	// SMALLPOCK3
-	gSMInvPocketXY[SMALLPOCK4POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK4POS].sY = INV_INTERFACE_START_Y + 77;	// SMALLPOCK4
-	gSMInvPocketXY[SMALLPOCK5POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK5POS].sY = INV_INTERFACE_START_Y + 5;	// SMALLPOCK5
-	gSMInvPocketXY[SMALLPOCK6POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK6POS].sY = INV_INTERFACE_START_Y + 29;	// SMALLPOCK6
-	gSMInvPocketXY[SMALLPOCK7POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK7POS].sY = INV_INTERFACE_START_Y + 53;	// SMALLPOCK7
-	gSMInvPocketXY[SMALLPOCK8POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK8POS].sY = INV_INTERFACE_START_Y + 77;	// SMALLPOCK8
-	
-	SM_ITEMDESC_START_X		= ( 214 + INTERFACE_START_X );
-	SM_ITEMDESC_START_Y		= ( 1 +	INV_INTERFACE_START_Y );
-	SM_ITEMDESC_HEIGHT		= 128;
-	SM_ITEMDESC_WIDTH		= 358;
-
-	SM_SELMERC_AP_X			= ( 70 + INTERFACE_START_X );
-	SM_SELMERC_AP_Y			= ( 53 + INV_INTERFACE_START_Y );
-	SM_SELMERC_AP_HEIGHT	= 12;
-	SM_SELMERC_AP_WIDTH		= 11;
-
-	SM_SELMERC_HEALTH_X		= ( 69 + INTERFACE_START_X );
-	SM_SELMERC_HEALTH_Y		= ( 47 + INV_INTERFACE_START_Y );
-	SM_SELMERC_HEALTH_WIDTH = 3;
-	SM_SELMERC_HEALTH_HEIGHT = 42;
-
-	SM_SELMERC_BREATH_X		= ( 75 + INTERFACE_START_X );
-	SM_SELMERC_BREATH_Y		= ( 47 + INV_INTERFACE_START_Y );
-	SM_SELMERC_BREATH_WIDTH = 3;
-	SM_SELMERC_BREATH_HEIGHT = 42;
-
-	SM_SELMERC_MORALE_X		= ( 81 + INTERFACE_START_X );
-	SM_SELMERC_MORALE_Y		= ( 47 + INV_INTERFACE_START_Y );
-	SM_SELMERC_MORALE_WIDTH = 3;
-	SM_SELMERC_MORALE_HEIGHT = 42;
-
-	SM_SELMERC_BARS_TIP_X	= (	SM_SELMERC_HEALTH_X - SM_SELMERC_HEALTH_WIDTH );
-	SM_SELMERC_BARS_TIP_Y	= ( SM_SELMERC_HEALTH_Y - SM_SELMERC_HEALTH_HEIGHT );
-	SM_SELMERC_BARS_TIP_WIDTH = ((SM_SELMERC_BREATH_WIDTH + 4) *3);
-	SM_SELMERC_BARS_TIP_HEIGHT= ( SM_SELMERC_HEALTH_HEIGHT );
-
-	SM_SELMERCNAME_X		= ( 7 + INTERFACE_START_X );
-	SM_SELMERCNAME_Y		= ( 55 + INV_INTERFACE_START_Y );
-	SM_SELMERCNAME_WIDTH	= 53;
-	SM_SELMERCNAME_HEIGHT	= 9;
-
-	SM_SELMERC_FACE_X		= ( 13 + INTERFACE_START_X );
-	SM_SELMERC_FACE_Y		= ( 6 + INV_INTERFACE_START_Y );
-	SM_SELMERC_FACE_HEIGHT	= 42;
-	SM_SELMERC_FACE_WIDTH	= 48;
-
-	SM_SELMERC_PLATE_X		= ( 4 + INTERFACE_START_X );
-	SM_SELMERC_PLATE_Y		= ( 2 + INV_INTERFACE_START_Y );
-	SM_SELMERC_PLATE_HEIGHT = 65;
-	SM_SELMERC_PLATE_WIDTH	= 83;
-
-	SM_BODYINV_X			= ( 244 + INTERFACE_START_X );
-	SM_BODYINV_Y			= ( 6 + INV_INTERFACE_START_Y );
-
-	// Cammo
-	gSMCamoXY.sX = SM_BODYINV_X; gSMCamoXY.sY = SM_BODYINV_Y;
-
-	SM_TALKB_X				= ( 155 + INTERFACE_START_X );
-	SM_TALKB_Y				= ( 108 + INV_INTERFACE_START_Y );
-	SM_MUTEB_X				= ( 91 + INTERFACE_START_X );
-	SM_MUTEB_Y				= ( 108 + INV_INTERFACE_START_Y );
-	SM_STANCEUPB_X			= ( 187 + INTERFACE_START_X );
-	SM_STANCEUPB_Y			= ( 40 + INV_INTERFACE_START_Y );
-	SM_UPDOWNB_X			= ( 91 + INTERFACE_START_X );
-	SM_UPDOWNB_Y			= ( 73 + INV_INTERFACE_START_Y );
-	SM_CLIMBB_X				= ( 187 + INTERFACE_START_X );
-	SM_CLIMBB_Y				= ( 8 + INV_INTERFACE_START_Y );
-	SM_STANCEDOWNB_X		= ( 187 + INTERFACE_START_X );
-	SM_STANCEDOWNB_Y		= ( 108 + INV_INTERFACE_START_Y );
-	SM_HANDCURSORB_X		= ( 123 + INTERFACE_START_X );
-	SM_HANDCURSORB_Y		= ( 73 + INV_INTERFACE_START_Y );
-	SM_PREVMERCB_X			= ( 9 + INTERFACE_START_X );
-	SM_PREVMERCB_Y			= ( 70 + INV_INTERFACE_START_Y );
-	SM_NEXTMERCB_X			= ( 51 + INTERFACE_START_X );
-	SM_NEXTMERCB_Y			= ( 70 + INV_INTERFACE_START_Y );
-	SM_OPTIONSB_X			= ( 9 + INTERFACE_START_X );
-	SM_OPTIONSB_Y			= ( 105 + INV_INTERFACE_START_Y );
-	SM_BURSTMODEB_X			= ( 155 + INTERFACE_START_X );
-	SM_BURSTMODEB_Y			= ( 73 + INV_INTERFACE_START_Y );
-	SM_LOOKB_X				= ( 123 + INTERFACE_START_X );
-	SM_LOOKB_Y				= ( 108 + INV_INTERFACE_START_Y );
-	SM_STEALTHMODE_X		= ( 187 + INTERFACE_START_X );
-	SM_STEALTHMODE_Y		= ( 73 + INV_INTERFACE_START_Y );
-
-	SM_DONE_X				=	xResOffset + (xResSize - 97);
-	SM_MAPSCREEN_X			=	xResOffset + (xResSize - 51);
-
-	//! sevenfm: nowhere to display in old inventory
-	SM_SKILLMENU_X = 0;
-	SM_SKILLMENU_Y = 0;
-	SM_SECTORMENU_X = 0;
-	SM_SECTORMENU_Y = 0;
-
-//dnl	INTERFACE_CLOCK_X		=	xResOffset + (xResSize - 86);
-//dnl	INTERFACE_CLOCK_Y		= ( 119	+ INV_INTERFACE_START_Y );
-	INTERFACE_CLOCK_X		= xResOffset + (xResSize - 86);
-	INTERFACE_CLOCK_Y		= SCREEN_HEIGHT - 24;
-	LOCATION_NAME_X			=	xResOffset + (xResSize - 92);
-	LOCATION_NAME_Y			= ( 65	+ INTERFACE_START_Y	);
-	
-	SM_DONE_Y				= ( 4 + INV_INTERFACE_START_Y );
-	SM_MAPSCREEN_Y			= ( 4 + INV_INTERFACE_START_Y );
-
-	SM_POSITIONB_X			= ( 106 + INTERFACE_START_X );
-	SM_POSITIONB_Y			= ( 34 + INV_INTERFACE_START_Y );
-	SM_POSITIONB_WIDTH		= 19;
-	SM_POSITIONB_HEIGHT		= 24;
-
-	SM_PERCENT_WIDTH		= 20;
-	SM_PERCENT_HEIGHT		= 10;
-	SM_ARMOR_X				= ( 347 + INTERFACE_START_X );
-	SM_ARMOR_Y				= ( 79 + INV_INTERFACE_START_Y );
-	SM_ARMOR_LABEL_X		= ( 363 + INTERFACE_START_X );
-	SM_ARMOR_LABEL_Y		= ( 69 + INV_INTERFACE_START_Y );
-	SM_ARMOR_PERCENT_X		= ( 368 + INTERFACE_START_X );
-	SM_ARMOR_PERCENT_Y		= ( 79 + INV_INTERFACE_START_Y );
-
-	SM_WEIGHT_LABEL_X		= ( 430 + INTERFACE_START_X );
-	SM_WEIGHT_LABEL_Y		= ( 107 + INV_INTERFACE_START_Y );
-	SM_WEIGHT_PERCENT_X		= ( 449 + INTERFACE_START_X );
-	SM_WEIGHT_PERCENT_Y		= ( 107 + INV_INTERFACE_START_Y );
-	SM_WEIGHT_X				= ( 428 + INTERFACE_START_X );
-	SM_WEIGHT_Y				= ( 106 + INV_INTERFACE_START_Y );
-
-	SM_CAMMO_LABEL_X		= ( 430 + INTERFACE_START_X );
-	SM_CAMMO_LABEL_Y		= ( 122 + INV_INTERFACE_START_Y );
-	SM_CAMMO_PERCENT_X		= ( 449 + INTERFACE_START_X );
-	SM_CAMMO_PERCENT_Y		= ( 121 + INV_INTERFACE_START_Y );
-	SM_CAMMO_X				= ( 428 + INTERFACE_START_X );
-	SM_CAMMO_Y				= ( 121 + INV_INTERFACE_START_Y );
-
-	SM_STATS_WIDTH			= 16;
-	SM_STATS_HEIGHT			= 8 ;
-	SM_AGI_X				= ( 115 + INTERFACE_START_X );
-	SM_AGI_Y				= ( 7 + INV_INTERFACE_START_Y );
-	SM_DEX_X				= ( 115 + INTERFACE_START_X );
-	SM_DEX_Y				= ( 17 + INV_INTERFACE_START_Y );
-	SM_STR_X				= ( 115 + INTERFACE_START_X );
-	SM_STR_Y				= ( 27 + INV_INTERFACE_START_Y );
-	SM_CHAR_X				= ( 115 + INTERFACE_START_X );
-	SM_CHAR_Y				= ( 37 + INV_INTERFACE_START_Y );
-	SM_WIS_X				= ( 115 + INTERFACE_START_X );
-	SM_WIS_Y				= ( 47 + INV_INTERFACE_START_Y );
-	SM_EXPLVL_X				= ( 163 + INTERFACE_START_X );
-	SM_EXPLVL_Y				= ( 7 + INV_INTERFACE_START_Y );
-	SM_MRKM_X				= ( 163 + INTERFACE_START_X );
-	SM_MRKM_Y				= ( 17 + INV_INTERFACE_START_Y );
-	SM_MECH_X				= ( 163 + INTERFACE_START_X );
-	SM_MECH_Y				= ( 27 + INV_INTERFACE_START_Y );
-	SM_EXPL_X				= ( 163 + INTERFACE_START_X );
-	SM_EXPL_Y				= ( 37 + INV_INTERFACE_START_Y );
-	SM_MED_X				= ( 163 + INTERFACE_START_X );
-	SM_MED_Y				= ( 47 + INV_INTERFACE_START_Y );
-
-	MONEY_X					= ( 460 + INTERFACE_START_X );
-	MONEY_Y					= ( 105 + INV_INTERFACE_START_Y );
-	MONEY_WIDTH				= 30;
-	MONEY_HEIGHT			= 22;
-
-	// ow ye font color they can also be customizable :P
-	STATS_TITLE_FONT_COLOR	= 6;
-	STATS_TEXT_FONT_COLOR	= 5;
-
-	// Keyring	496/106 on Inventory_Bottom_Panel.sti
-	KEYRING_X			= xResOffset + 496;
-	KEYRING_Y			= (106 + INV_INTERFACE_START_Y);
-
-	// so we got everything "dynamic" now we just return TRUE
-	return ( TRUE );
-}
 BOOLEAN InitializeSMPanelCoordsNew()
 {
 	// int i; // unused (jonathanl)
@@ -1767,65 +1534,7 @@ BOOLEAN InitializeSMPanelCoordsNew()
 	to allow the new inventory interface to function properly. Also altered many of the interface coords
 	so that the new interface would line up correctly.*/
 	// Inventory slots
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		gSMInvPocketXY[0].sX = INTERFACE_START_X + 239;		gSMInvPocketXY[0].sY = INV_INTERFACE_START_Y + 68;		// HELMETPOS
-		gSMInvPocketXY[1].sX = INTERFACE_START_X + 239;		gSMInvPocketXY[1].sY = INV_INTERFACE_START_Y + 96;		// VESTPOS
-		gSMInvPocketXY[2].sX = INTERFACE_START_X + 239;		gSMInvPocketXY[2].sY = INV_INTERFACE_START_Y + 157;		// LEGPOS
-		gSMInvPocketXY[3].sX = INTERFACE_START_X + 124;		gSMInvPocketXY[3].sY = INV_INTERFACE_START_Y + 68;		// HEAD1POS
-		gSMInvPocketXY[4].sX = INTERFACE_START_X + 124;		gSMInvPocketXY[4].sY = INV_INTERFACE_START_Y + 92;		// HEAD2POS
-		gSMInvPocketXY[5].sX = INTERFACE_START_X + 124;		gSMInvPocketXY[5].sY = INV_INTERFACE_START_Y + 146;		// HANDPOS
-		gSMInvPocketXY[6].sX = INTERFACE_START_X + 124;		gSMInvPocketXY[6].sY = INV_INTERFACE_START_Y + 170;		// SECONDHANDPOS
-		gSMInvPocketXY[7].sX = INTERFACE_START_X + 274;		gSMInvPocketXY[7].sY = INV_INTERFACE_START_Y + 13;		// VESTPOCK
-		gSMInvPocketXY[8].sX = INTERFACE_START_X + 292;		gSMInvPocketXY[8].sY = INV_INTERFACE_START_Y + 79;		// LTHIGHPOCK
-		gSMInvPocketXY[9].sX = INTERFACE_START_X + 340;		gSMInvPocketXY[9].sY = INV_INTERFACE_START_Y + 79;		// RTHIGHPOCK
-		gSMInvPocketXY[10].sX = INTERFACE_START_X + 443;	gSMInvPocketXY[10].sY = INV_INTERFACE_START_Y + 79;		// CPACKPOCK
-		gSMInvPocketXY[11].sX = INTERFACE_START_X + 486;	gSMInvPocketXY[11].sY = INV_INTERFACE_START_Y + 13;		// BPACKPOCK
-		gSMInvPocketXY[12].sX = INTERFACE_START_X + 383;	gSMInvPocketXY[12].sY = INV_INTERFACE_START_Y + 79;		// GUNSLINGPOCKPOS
-		gSMInvPocketXY[13].sX = INTERFACE_START_X + 499;	gSMInvPocketXY[13].sY = INV_INTERFACE_START_Y + 79;		// KNIFEPOCKPOS
-		gSMInvPocketXY[14].sX = INTERFACE_START_X + 433;	gSMInvPocketXY[14].sY = INV_INTERFACE_START_Y + 116;	// BIGPOCK1
-		gSMInvPocketXY[15].sX = INTERFACE_START_X + 433;	gSMInvPocketXY[15].sY = INV_INTERFACE_START_Y + 140;	// BIGPOCK2
-		gSMInvPocketXY[16].sX = INTERFACE_START_X + 433;	gSMInvPocketXY[16].sY = INV_INTERFACE_START_Y + 164;	// BIGPOCK3
-		gSMInvPocketXY[17].sX = INTERFACE_START_X + 582;	gSMInvPocketXY[17].sY = INV_INTERFACE_START_Y + 10;		// BIGPOCK4
-		gSMInvPocketXY[18].sX = INTERFACE_START_X + 582;	gSMInvPocketXY[18].sY = INV_INTERFACE_START_Y + 34;		// BIGPOCK5
-		gSMInvPocketXY[19].sX = INTERFACE_START_X + 582;	gSMInvPocketXY[19].sY = INV_INTERFACE_START_Y + 58;		// BIGPOCK6
-		gSMInvPocketXY[20].sX = INTERFACE_START_X + 582;	gSMInvPocketXY[20].sY = INV_INTERFACE_START_Y + 82;		// BIGPOCK7
-		gSMInvPocketXY[21].sX = INTERFACE_START_X + 439;	gSMInvPocketXY[21].sY = INV_INTERFACE_START_Y + 10;		// MEDPOCK1
-		gSMInvPocketXY[22].sX = INTERFACE_START_X + 439;	gSMInvPocketXY[22].sY = INV_INTERFACE_START_Y + 34;		// MEDPOCK2
-		gSMInvPocketXY[23].sX = INTERFACE_START_X + 295;	gSMInvPocketXY[23].sY = INV_INTERFACE_START_Y + 164;	// MEDPOCK3
-		gSMInvPocketXY[24].sX = INTERFACE_START_X + 343;	gSMInvPocketXY[24].sY = INV_INTERFACE_START_Y + 164;	// MEDPOCK4
-		gSMInvPocketXY[25].sX = INTERFACE_START_X + 324;	gSMInvPocketXY[25].sY = INV_INTERFACE_START_Y + 10;		// SMALLPOCK1
-		gSMInvPocketXY[26].sX = INTERFACE_START_X + 347;	gSMInvPocketXY[26].sY = INV_INTERFACE_START_Y + 10;		// SMALLPOCK2
-		gSMInvPocketXY[27].sX = INTERFACE_START_X + 370;	gSMInvPocketXY[27].sY = INV_INTERFACE_START_Y + 10;		// SMALLPOCK3
-		gSMInvPocketXY[28].sX = INTERFACE_START_X + 393;	gSMInvPocketXY[28].sY = INV_INTERFACE_START_Y + 10;		// SMALLPOCK4
-		gSMInvPocketXY[29].sX = INTERFACE_START_X + 416;	gSMInvPocketXY[29].sY = INV_INTERFACE_START_Y + 10;		// SMALLPOCK5
-		gSMInvPocketXY[30].sX = INTERFACE_START_X + 324;	gSMInvPocketXY[30].sY = INV_INTERFACE_START_Y + 34;		// SMALLPOCK6
-		gSMInvPocketXY[31].sX = INTERFACE_START_X + 347;	gSMInvPocketXY[31].sY = INV_INTERFACE_START_Y + 34;		// SMALLPOCK7
-		gSMInvPocketXY[32].sX = INTERFACE_START_X + 370;	gSMInvPocketXY[32].sY = INV_INTERFACE_START_Y + 34;		// SMALLPOCK8	
-		gSMInvPocketXY[33].sX = INTERFACE_START_X + 393;	gSMInvPocketXY[33].sY = INV_INTERFACE_START_Y + 34;		// SMALLPOCK9
-		gSMInvPocketXY[34].sX = INTERFACE_START_X + 416;	gSMInvPocketXY[34].sY = INV_INTERFACE_START_Y + 34;		// SMALLPOCK10
-		gSMInvPocketXY[35].sX = INTERFACE_START_X + 291;	gSMInvPocketXY[35].sY = INV_INTERFACE_START_Y + 116;	// SMALLPOCK11
-		gSMInvPocketXY[36].sX = INTERFACE_START_X + 314;	gSMInvPocketXY[36].sY = INV_INTERFACE_START_Y + 116;	// SMALLPOCK12
-		gSMInvPocketXY[37].sX = INTERFACE_START_X + 291;	gSMInvPocketXY[37].sY = INV_INTERFACE_START_Y + 140;	// SMALLPOCK13
-		gSMInvPocketXY[38].sX = INTERFACE_START_X + 314;	gSMInvPocketXY[38].sY = INV_INTERFACE_START_Y + 140;	// SMALLPOCK14
-		gSMInvPocketXY[39].sX = INTERFACE_START_X + 339;	gSMInvPocketXY[39].sY = INV_INTERFACE_START_Y + 116;	// SMALLPOCK15
-		gSMInvPocketXY[40].sX = INTERFACE_START_X + 362;	gSMInvPocketXY[40].sY = INV_INTERFACE_START_Y + 116;	// SMALLPOCK16
-		gSMInvPocketXY[41].sX = INTERFACE_START_X + 339;	gSMInvPocketXY[41].sY = INV_INTERFACE_START_Y + 140;	// SMALLPOCK17
-		gSMInvPocketXY[42].sX = INTERFACE_START_X + 362;	gSMInvPocketXY[42].sY = INV_INTERFACE_START_Y + 140;	// SMALLPOCK18
-		gSMInvPocketXY[43].sX = INTERFACE_START_X + 387;	gSMInvPocketXY[43].sY = INV_INTERFACE_START_Y + 116;	// SMALLPOCK19
-		gSMInvPocketXY[44].sX = INTERFACE_START_X + 410;	gSMInvPocketXY[44].sY = INV_INTERFACE_START_Y + 116;	// SMALLPOCK20
-		gSMInvPocketXY[45].sX = INTERFACE_START_X + 387;	gSMInvPocketXY[45].sY = INV_INTERFACE_START_Y + 140;	// SMALLPOCK21
-		gSMInvPocketXY[46].sX = INTERFACE_START_X + 410;	gSMInvPocketXY[46].sY = INV_INTERFACE_START_Y + 140;	// SMALLPOCK22
-		gSMInvPocketXY[47].sX = INTERFACE_START_X + 536;	gSMInvPocketXY[47].sY = INV_INTERFACE_START_Y + 10;		// SMALLPOCK23
-		gSMInvPocketXY[48].sX = INTERFACE_START_X + 536;	gSMInvPocketXY[48].sY = INV_INTERFACE_START_Y + 34;		// SMALLPOCK24
-		gSMInvPocketXY[49].sX = INTERFACE_START_X + 536;	gSMInvPocketXY[49].sY = INV_INTERFACE_START_Y + 58;		// SMALLPOCK25
-		gSMInvPocketXY[50].sX = INTERFACE_START_X + 536;	gSMInvPocketXY[50].sY = INV_INTERFACE_START_Y + 82;		// SMALLPOCK26
-		gSMInvPocketXY[51].sX = INTERFACE_START_X + 559;	gSMInvPocketXY[51].sY = INV_INTERFACE_START_Y + 10;		// SMALLPOCK27
-		gSMInvPocketXY[52].sX = INTERFACE_START_X + 559;	gSMInvPocketXY[52].sY = INV_INTERFACE_START_Y + 34;		// SMALLPOCK28
-		gSMInvPocketXY[53].sX = INTERFACE_START_X + 559;	gSMInvPocketXY[53].sY = INV_INTERFACE_START_Y + 58;		// SMALLPOCK29
-		gSMInvPocketXY[54].sX = INTERFACE_START_X + 559;	gSMInvPocketXY[54].sY = INV_INTERFACE_START_Y + 82;		// SMALLPOCK30
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		gSMInvPocketXY[0].sX = INTERFACE_START_X + 258;		gSMInvPocketXY[0].sY = INV_INTERFACE_START_Y + 68;		// HELMETPOS
 		gSMInvPocketXY[1].sX = INTERFACE_START_X + 258;		gSMInvPocketXY[1].sY = INV_INTERFACE_START_Y + 97;		// VESTPOS
@@ -1988,16 +1697,8 @@ BOOLEAN InitializeSMPanelCoordsNew()
 	SM_SELMERC_PLATE_HEIGHT = 65;
 	SM_SELMERC_PLATE_WIDTH	= 83;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		SM_BODYINV_X			= ( 141 + INTERFACE_START_X );
-		SM_BODYINV_Y			= ( 68 + INV_INTERFACE_START_Y );
-	}
-	else
-	{
-		SM_BODYINV_X			= ( 151 + INTERFACE_START_X );
-		SM_BODYINV_Y			= ( 68 + INV_INTERFACE_START_Y );
-	}
+	SM_BODYINV_X			= ( 151 + INTERFACE_START_X );
+	SM_BODYINV_Y			= ( 68 + INV_INTERFACE_START_Y );
 
 	// Cammo
 	gSMCamoXY.sX = SM_BODYINV_X; gSMCamoXY.sY = SM_BODYINV_Y;
@@ -2061,24 +1762,12 @@ BOOLEAN InitializeSMPanelCoordsNew()
 	SM_PERCENT_WIDTH		= 20;
 	SM_PERCENT_HEIGHT		= 10;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		SM_ARMOR_X				= ( 245 + INTERFACE_START_X );
-		SM_ARMOR_Y				= ( 141 + INV_INTERFACE_START_Y );
-		SM_ARMOR_LABEL_X		= ( 260 + INTERFACE_START_X );
-		SM_ARMOR_LABEL_Y		= ( 131 + INV_INTERFACE_START_Y );
-		SM_ARMOR_PERCENT_X		= ( 265 + INTERFACE_START_X );
-		SM_ARMOR_PERCENT_Y		= ( 141 + INV_INTERFACE_START_Y );
-	}
-	else
-	{
-		SM_ARMOR_X				= ( 264 + INTERFACE_START_X );
-		SM_ARMOR_Y				= ( 141 + INV_INTERFACE_START_Y );
-		SM_ARMOR_LABEL_X		= ( 279 + INTERFACE_START_X );
-		SM_ARMOR_LABEL_Y		= ( 131 + INV_INTERFACE_START_Y );
-		SM_ARMOR_PERCENT_X		= ( 284 + INTERFACE_START_X );
-		SM_ARMOR_PERCENT_Y		= ( 141 + INV_INTERFACE_START_Y );
-	}
+	SM_ARMOR_X				= ( 264 + INTERFACE_START_X );
+	SM_ARMOR_Y				= ( 141 + INV_INTERFACE_START_Y );
+	SM_ARMOR_LABEL_X		= ( 279 + INTERFACE_START_X );
+	SM_ARMOR_LABEL_Y		= ( 131 + INV_INTERFACE_START_Y );
+	SM_ARMOR_PERCENT_X		= ( 284 + INTERFACE_START_X );
+	SM_ARMOR_PERCENT_Y		= ( 141 + INV_INTERFACE_START_Y );
 
 	SM_WEIGHT_LABEL_X		= ( 220 + INTERFACE_START_X );
 	SM_WEIGHT_LABEL_Y		= ( 34 + INV_INTERFACE_START_Y );
@@ -2149,11 +1838,7 @@ BOOLEAN InitializeSMPanel(	)
 	// failing the CHECKF after this will cause you to lose your mouse
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		strcpy( VObjectDesc.ImageFile, "INTERFACE\\inventory_bottom_panel.STI" );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		strcpy( VObjectDesc.ImageFile, "INTERFACE\\inventory_bottom_panel_800x600.STI" );
 	}
@@ -2273,10 +1958,7 @@ BOOLEAN InitializeSMPanel(	)
 	}	
 
 	// CHRISL: Setup default coords
-	if((UsingNewInventorySystem() == true))
-		InitInventoryNew();
-	else
-		InitInventoryOld();
+	InitInventoryNew();
 	
 	InitInvSlotInterface( gSMInvPocketXY, &gSMCamoXY, SMInvMoveCallback, SMInvClickCallback, SMInvMoveCammoCallback, SMInvClickCamoCallback, FALSE );
 
@@ -2377,22 +2059,19 @@ BOOLEAN CreateSMPanelButtons( )
 	SetBtnHelpEndCallback( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ], HelpTextDoneCallback );
 
 	// sevenfm: no place for additional buttons when using old system
-	if(UsingNewInventorySystem())
-	{
-		// sevenfm: skill menu
-		iSMPanelButtons[SM_SKILL_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SKILL_MENU_IMAGES], SM_SKILLMENU_X, SM_SKILLMENU_Y,
-			BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
-			DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSkillMenuCallback);
-		SetButtonFastHelpText(iSMPanelButtons[SM_SKILL_MENU_BUTTON], TacticalStr[SKILLMENU_POPUPTEXT]);
-		SetBtnHelpEndCallback(iSMPanelButtons[SM_SKILL_MENU_BUTTON], HelpTextDoneCallback);
+	// sevenfm: skill menu
+	iSMPanelButtons[SM_SKILL_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SKILL_MENU_IMAGES], SM_SKILLMENU_X, SM_SKILLMENU_Y,
+		BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
+		DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSkillMenuCallback);
+	SetButtonFastHelpText(iSMPanelButtons[SM_SKILL_MENU_BUTTON], TacticalStr[SKILLMENU_POPUPTEXT]);
+	SetBtnHelpEndCallback(iSMPanelButtons[SM_SKILL_MENU_BUTTON], HelpTextDoneCallback);
 
-		// sevenfm: sector menu
-		iSMPanelButtons[SM_SECTOR_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SECTOR_MENU_IMAGES], SM_SECTORMENU_X, SM_SECTORMENU_Y,
-			BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
-			DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSectorMenuCallback);
-		SetButtonFastHelpText(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], TacticalStr[SECTORMENU_POPUPTEXT]);
-		SetBtnHelpEndCallback(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], HelpTextDoneCallback);
-	}	
+	// sevenfm: sector menu
+	iSMPanelButtons[SM_SECTOR_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SECTOR_MENU_IMAGES], SM_SECTORMENU_X, SM_SECTORMENU_Y,
+		BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
+		DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSectorMenuCallback);
+	SetButtonFastHelpText(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], TacticalStr[SECTORMENU_POPUPTEXT]);
+	SetBtnHelpEndCallback(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], HelpTextDoneCallback);
 
 	iSMPanelButtons[ SM_DONE_BUTTON ] = CreateIconAndTextButton( iSMPanelImages[ DONE_IMAGES ], L"", FONT12ARIAL,
 													FONT_MCOLOR_WHITE, DEFAULT_SHADOW ,
@@ -2726,7 +2405,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 		if ( InItemDescriptionBox( ) )
 		{
 			// CHRISL: Changed 3rd parameter so we can display graphic based on inventory system used
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, UsingNewInventorySystem(), INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
+			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, 1, INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
 			RenderSoldierFace( gpSMCurrentMerc, SM_SELMERC_FACE_X, SM_SELMERC_FACE_Y, TRUE );
 
 
@@ -2758,7 +2437,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 		else
 		{
 			// CHRISL: Changed 3rd parameter so we can display graphic based on inventory system used
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, UsingNewInventorySystem(), INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
+			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, 1, INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
 
 			RenderInvBodyPanel( gpSMCurrentMerc, SM_BODYINV_X, SM_BODYINV_Y );
 
@@ -2967,56 +2646,56 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 				mprintf( SM_CAMMO_PERCENT_X, SM_CAMMO_PERCENT_Y, L"%%" );
 			#endif
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeAgilityTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & AGIL_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_AGILITY)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeAgilityTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & AGIL_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_AGILITY)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bAgility + gpSMCurrentMerc->bExtraAgility) );*/
 
 			// Agility
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeAgilityTime, gpSMCurrentMerc->usValueGoneUp & AGIL_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY], 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY], 
 				gpSMCurrentMerc->bExtraAgility != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, gpSMCurrentMerc->sWeightCarriedAtTurnStart > 100);
 			swprintf(sString, L"%2d", min(100, EffectiveAgility(gpSMCurrentMerc, FALSE)));
 			FindFontRightCoordinates(SM_AGI_X, SM_AGI_Y, SM_STATS_WIDTH, SM_STATS_HEIGHT, sString, BLOCKFONT2, &usX, &usY);
 			mprintf(usX, usY, sString);
 			
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeDexterityTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & DEX_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_DEXTERITY)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeDexterityTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & DEX_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_DEXTERITY)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bDexterity + gpSMCurrentMerc->bExtraDexterity) );*/
 
 			// Dexterity
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeDexterityTime, gpSMCurrentMerc->usValueGoneUp & DEX_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0, 
 				gpSMCurrentMerc->bExtraDexterity != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, gpSMCurrentMerc->InShock(), gpSMCurrentMerc->IsInspired(), FALSE, FALSE);
 			swprintf(sString, L"%2d", min(100, EffectiveDexterity(gpSMCurrentMerc, FALSE)));
 			FindFontRightCoordinates(SM_DEX_X, SM_DEX_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeStrengthTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & STRENGTH_INCREASE?TRUE: FALSE ), ( BOOLEAN ) ( (( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 )) || (gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0) ) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_STRENGTH)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeStrengthTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & STRENGTH_INCREASE?TRUE: FALSE ), ( BOOLEAN ) ( (( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 )) || (gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0) ) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_STRENGTH)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bStrength + gpSMCurrentMerc->bExtraStrength) );*/
 
 			// Strength
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeStrengthTime, gpSMCurrentMerc->usValueGoneUp & STRENGTH_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 || gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 || gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0, 
 				gpSMCurrentMerc->bExtraStrength !=0, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", min(100, EffectiveStrength(gpSMCurrentMerc, FALSE)));
 			FindFontRightCoordinates(SM_STR_X, SM_STR_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeLeadershipTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & LDR_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeLeadershipTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & LDR_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bLeadership );*/
 
 			// Leadership
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeLeadershipTime, gpSMCurrentMerc->usValueGoneUp & LDR_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0,
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0,
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveLeadership(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_CHAR_X, SM_CHAR_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeWisdomTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & WIS_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_WISDOM)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeWisdomTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & WIS_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_WISDOM)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bWisdom + gpSMCurrentMerc->bExtraWisdom ));*/
 
 			// Wisdom
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeWisdomTime, gpSMCurrentMerc->usValueGoneUp & WIS_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM], 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM], 
 				gpSMCurrentMerc->bExtraWisdom != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, gpSMCurrentMerc->IsInspired(), FALSE, FALSE);
 			swprintf(sString, L"%2d", min(100, EffectiveWisdom(gpSMCurrentMerc)));
 			FindFontRightCoordinates(SM_WIS_X, SM_WIS_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
@@ -3028,50 +2707,50 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 			// Experience level
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeLevelTime, gpSMCurrentMerc->usValueGoneUp & LVL_INCREASE, 
 				FALSE, 
-				gpSMCurrentMerc->bExtraExpLevel != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, gpSMCurrentMerc->IsInspired(), gGameOptions.fNewTraitSystem && IS_MERC_BODY_TYPE(gpSMCurrentMerc) && GetSquadleadersCountInVicinity(gpSMCurrentMerc, TRUE, FALSE) > 0, FALSE);
+				gpSMCurrentMerc->bExtraExpLevel != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, gpSMCurrentMerc->IsInspired(), IS_MERC_BODY_TYPE(gpSMCurrentMerc) && GetSquadleadersCountInVicinity(gpSMCurrentMerc, TRUE, FALSE) > 0, FALSE);
 			swprintf(sString, L"%2d", min(10, EffectiveExpLevel(gpSMCurrentMerc, TRUE)));
 			FindFontRightCoordinates(SM_EXPLVL_X, SM_EXPLVL_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMarksmanshipTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MRK_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMarksmanshipTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MRK_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bMarksmanship );*/
 
 			// Marksmanship
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeMarksmanshipTime, gpSMCurrentMerc->usValueGoneUp & MRK_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0, 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER || MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_ADRENALINE), gpSMCurrentMerc->InShock(), gpSMCurrentMerc->IsInspired(), FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveMarksmanship(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_MRKM_X, SM_MRKM_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMechanicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MECH_INCREASE ? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMechanicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MECH_INCREASE ? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bMechanical );*/
 
 			// Mechanical
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeMechanicalTime, gpSMCurrentMerc->usValueGoneUp & MECH_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0, 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveMechanical(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_MECH_X, SM_MECH_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeExplosivesTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & EXP_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeExplosivesTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & EXP_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bExplosive );*/
 
 			// Explosives
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeExplosivesTime, gpSMCurrentMerc->usValueGoneUp & EXP_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES], 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES], 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveExplosive(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_EXPL_X, SM_EXPL_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMedicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MED_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMedicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MED_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bMedical );*/
 
 			// Medical
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeMedicalTime, gpSMCurrentMerc->usValueGoneUp & MED_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0, 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveMedical(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_MED_X, SM_MED_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
@@ -3219,7 +2898,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 			bonusstealth += 50;
 		}
 		// SANDRO - new/old traits
-		else if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( gpSMCurrentMerc, STEALTHY_NT ))
+		else if ( HAS_SKILL_TRAIT( gpSMCurrentMerc, STEALTHY_NT ))
 		{
 			bonusstealth += gSkillTraitValues.ubSTBonusToMoveQuietly;
 		}
@@ -3391,70 +3070,35 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 					// clear pStr value
 					swprintf( pStr, L"");
 
-					if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+					UINT8 ubTempSkillArray[30];
+					INT8 bNumSkillTraits = 0;
+
+					// lets rearrange our skills to a temp array
+					// we also get the number of lines (skills) to be displayed 
+					for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 					{
-						UINT8 ubTempSkillArray[30];
-						INT8 bNumSkillTraits = 0;
+						if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 2 )
+						{
+							ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+							bNumSkillTraits++;
+						}
+						else if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 1 )
+						{
+							ubTempSkillArray[bNumSkillTraits] = ubCnt;
+							bNumSkillTraits++;
+						}
+					}
 
-						// lets rearrange our skills to a temp array
-						// we also get the number of lines (skills) to be displayed 
-						for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-						{
-							if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 2 )
-							{
-								ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-								bNumSkillTraits++;
-							}
-							else if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 1 )
-							{
-								ubTempSkillArray[bNumSkillTraits] = ubCnt;
-								bNumSkillTraits++;
-							}
-						}
-
-						if ( bNumSkillTraits == 0 )
-						{
-							swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-						}
-						else
-						{
-							for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-							{
-								swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-								wcscat( pStr, sTemp );
-							}
-						}
+					if ( bNumSkillTraits == 0 )
+					{
+						swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
 					}
 					else
 					{
-						INT8 bSkill1 = 0, bSkill2 = 0; 	
-						bSkill1 = gMercProfiles[ gpSMCurrentMerc->ubProfile ].bSkillTraits[0];
-						bSkill2 = gMercProfiles[ gpSMCurrentMerc->ubProfile ].bSkillTraits[1];
-
-						if ( bSkill1 == 0 && bSkill2 == 0 )
+						for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 						{
-							swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-						}
-						else
-						{
-							//if the 2 skills are the same, add the '(expert)' at the end
-							if( bSkill1 == bSkill2 )
-							{
-								swprintf( pStr, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-							}
-							else
-							{
-								//Display the first skill
-								if( bSkill1 != 0 )
-								{
-									swprintf( pStr, L"%s\n", gzMercSkillText[bSkill1] );
-								}
-								if( bSkill2 != 0 )
-								{
-									swprintf( sTemp, L"%s", gzMercSkillText[bSkill2] );
-									wcscat( pStr, sTemp );
-								}
-							}
+							swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+							wcscat( pStr, sTemp );
 						}
 					}
 					SetRegionFastHelpText( &gSM_SELMERCPanelRegion, pStr );
@@ -3538,15 +3182,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 	{*/
 		// Render clock
 		// CHRISL: If we're in NIV mode, don't render the clock on the SM panel
-		if(UsingNewInventorySystem() == false)
-		{
-			RenderClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
-			CreateMouseRegionForPauseOfClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
-		}
-		else
-		{
-			RemoveMouseRegionForPauseOfClock();
-		}
+		RemoveMouseRegionForPauseOfClock();
 
 		// CHRISL: Change function call to include X,Y coordinates.
 		RenderTownIDString( LOCATION_NAME_X, LOCATION_NAME_Y );
@@ -3574,8 +3210,8 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 		SGPRect ClipRect;
 
 		// CHRISL: Change hatching area based on inventory system
-		ClipRect.iLeft = ((UsingNewInventorySystem() == true)) ? 0 : 87;
-		ClipRect.iRight = ((UsingNewInventorySystem() == true)) ? SCREEN_WIDTH : 536;
+		ClipRect.iLeft = 0;
+		ClipRect.iRight = SCREEN_WIDTH;
 		//ClipRect.iLeft	 = 87;
 		//ClipRect.iRight  = 536;
 		ClipRect.iTop		= INV_INTERFACE_START_Y;
@@ -4078,37 +3714,14 @@ INT16 uiNIVSlotType[NUM_INV_SLOTS] = {
 						6, 6, 6, 6  //51-54
 					};
 
-UINT16 uiOIVSlotType[NUM_INV_SLOTS] = {
-						2, 2, 2, //0-2
-						9, 9, //3-4
-						1, 1, //5-6
-						0, 0, 0, 0, 0, 0, 0, //7-13
-						10, 10, 10, 10,	//14-17
-						0, 0, 0, 0, 0, 0, 0, //18-24
-						11, 11, 11, 11, 11, 11, 11, 11, //25-32
-						0, 0, 0, 0, 0, 0, 0, 0,	//33-40
-						0, 0, 0, 0, 0, 0, 0, 0,	//41-48
-						0, 0, 0, 0, 0, 0	//49-54
-};
-
 UINT16 GetInvMovementCost(OBJECTTYPE* pObj, INT16 old_pos, INT16 new_pos)
 {
 	if (!(gTacticalStatus.uiFlags & INCOMBAT) || //Not in combat
 		(old_pos == -1 || new_pos == -1)||	//Either position is invalid
 		(old_pos == new_pos))				//Old position same as new position
 		return 0;
-	INT16 src_type;
-	INT16 dst_type;
-	if (UsingNewInventorySystem() == TRUE) 
-	{
-		src_type = uiNIVSlotType[old_pos];
-		dst_type = uiNIVSlotType[new_pos];
-	}
-	else
-	{
-		src_type = uiOIVSlotType[old_pos];
-		dst_type = uiOIVSlotType[new_pos];
-	}
+	INT16 src_type = uiNIVSlotType[old_pos];
+	INT16 dst_type = uiNIVSlotType[new_pos];
 	if (src_type == dst_type)	//Moving to same lbe type
 		return 0;
 
@@ -4219,15 +3832,12 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	//}
 	//else if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP && fLeftDown )
 	// CHRISL: Are we in combat, wearing a backpack with the zipper closed?  Don't allow access to backpack items
-	if ((UsingNewInventorySystem() == true))
+	if (icLBE[uiHandPos] == BPACKPOCKPOS && 
+		(!(gpSMCurrentMerc->flags.ZipperFlag) || (gpSMCurrentMerc->flags.ZipperFlag && gAnimControl[gpSMCurrentMerc->usAnimState].ubEndHeight == ANIM_STAND)) && 
+		(gTacticalStatus.uiFlags & INCOMBAT) && 
+		(iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN))
 	{
-		if (icLBE[uiHandPos] == BPACKPOCKPOS && 
-			(!(gpSMCurrentMerc->flags.ZipperFlag) || (gpSMCurrentMerc->flags.ZipperFlag && gAnimControl[gpSMCurrentMerc->usAnimState].ubEndHeight == ANIM_STAND)) && 
-			(gTacticalStatus.uiFlags & INCOMBAT) && 
-			(iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN))
-		{
-			iReason = MSYS_CALLBACK_REASON_NONE;
-		}
+		iReason = MSYS_CALLBACK_REASON_NONE;
 	}
 
 	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN )
@@ -4266,26 +3876,23 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				return;
 			}
 			
-			if((UsingNewInventorySystem() == true))
+			/*if we pick up a backpack without reactivating the drop pack button, and we have a dropkey, reactivate the button*/
+			if(uiHandPos == BPACKPOCKPOS)
 			{
-				/*if we pick up a backpack without reactivating the drop pack button, and we have a dropkey, reactivate the button*/
-				if(uiHandPos == BPACKPOCKPOS)
+				// Deal with the zipper before we do anything
+				if(gpSMCurrentMerc->flags.ZipperFlag)
+					if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
+						return;
+				// Do we still have a linked backpack?  If so, reset droppackflag
+				for(unsigned int wi = 0; wi < guiNumWorldItems; wi++)
 				{
-					// Deal with the zipper before we do anything
-					if(gpSMCurrentMerc->flags.ZipperFlag)
-						if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
-							return;
-					// Do we still have a linked backpack?  If so, reset droppackflag
-					for(unsigned int wi = 0; wi < guiNumWorldItems; wi++)
+					if(gWorldItems[wi].soldierID == gpSMCurrentMerc->ubID && gWorldItems[wi].object.exists() == true)
 					{
-						if(gWorldItems[wi].soldierID == gpSMCurrentMerc->ubID && gWorldItems[wi].object.exists() == true)
-						{
-							gpSMCurrentMerc->flags.DropPackFlag = TRUE;
-							break;
-						}
+						gpSMCurrentMerc->flags.DropPackFlag = TRUE;
+						break;
 					}
-					RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
 				}
+				RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
 			}
 
 			// Turn off new item glow!
@@ -4505,19 +4112,16 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				LBENODE.  Then we need to know if the LBE Item in the cursor is an LBENODE
 				or just a normal OBJECTTYPE.  If it's an LBENODE, we need to move it's items into
 				the appropriate pockets for the soldier and then delete the LBENODE.*/
-				if((UsingNewInventorySystem() == true))
+				//If we put a new pack in the backpack pocket, turn off the droppack button
+				if(uiHandPos == BPACKPOCKPOS && CanItemFitInPosition(gpSMCurrentMerc, gpItemPointer, uiHandPos, FALSE))
 				{
-					//If we put a new pack in the backpack pocket, turn off the droppack button
-					if(uiHandPos == BPACKPOCKPOS && CanItemFitInPosition(gpSMCurrentMerc, gpItemPointer, uiHandPos, FALSE))
-					{
-						// First, deal with the zipper
-						if(gpSMCurrentMerc->flags.ZipperFlag)
-							if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
-								return;
-						if(gpSMCurrentMerc->flags.DropPackFlag)
-							gpSMCurrentMerc->flags.DropPackFlag = FALSE;
-						RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
-					}
+					// First, deal with the zipper
+					if(gpSMCurrentMerc->flags.ZipperFlag)
+						if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
+							return;
+					if(gpSMCurrentMerc->flags.DropPackFlag)
+						gpSMCurrentMerc->flags.DropPackFlag = FALSE;
+					RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
 				}
 
 				// remember the item type currently in the item pointer
@@ -4642,11 +4246,7 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 
 				//InitItemStackPopup( gpSMCurrentMerc, (UINT8)uiHandPos, SM_ITEMDESC_START_X, SM_ITEMDESC_START_Y, SM_ITEMDESC_WIDTH, SM_ITEMDESC_HEIGHT );
 				//CHRISL: In OIV mode, we don't want to offset the keyring popup.
-				UINT8 inv_interface_start_x;
-				if(UsingNewInventorySystem() == false)
-					inv_interface_start_x = 213;
-				else
-					inv_interface_start_x = 248;
+				UINT8 inv_interface_start_x = 248;
 				InitItemStackPopup( gpSMCurrentMerc, (UINT8)uiHandPos, inv_interface_start_x + xResOffset, INV_INTERFACE_START_Y, invWidth, ( SCREEN_HEIGHT - INV_INTERFACE_START_Y ) );
 
 			}
@@ -4669,7 +4269,7 @@ BOOLEAN  ChangeZipperStatus(SOLDIERTYPE *pSoldier, BOOLEAN newStatus)
 	//Set AP cost based on what we're doing
 	sAPCost = (newStatus) ? APBPConstants[AP_CLOSE_ZIPPER] : APBPConstants[AP_OPEN_ZIPPER];
 		// SANDRO - ambidextrous bonus to handle things faster
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
+	if ( HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
 		sAPCost = (INT16)(((FLOAT)sAPCost * (FLOAT)(100 - gSkillTraitValues.ubAMWorkBackpackAPsReduction) / 100.0f) + 0.5f);
 
 	//Are we currently in combat?
@@ -5560,7 +5160,6 @@ void BtnSkillMenuCallback(GUI_BUTTON *btn, INT32 reason)
 	}
 }
 
-extern void HandleTBSectorMenu(void);
 
 void BtnSectorMenuCallback(GUI_BUTTON *btn, INT32 reason)
 {
@@ -5707,78 +5306,6 @@ BOOLEAN InitializeTEAMPanelCoords( )
 		sTEAMHandInvXY[evenIdx] = ( TM_INV_HAND1STARTX + ( idx * TM_INV_HAND_SEP ));	sTEAMHandInvXY[oddIdx] = TM_INV_HAND1STARTY;
 	}
 
-/*
-	sTEAMAPPanelXY[0] = ( 69	+ INTERFACE_START_X );	sTEAMAPPanelXY[1] = ( 6 + INTERFACE_START_Y );
-	sTEAMAPPanelXY[2] = ( 151 + INTERFACE_START_X );	sTEAMAPPanelXY[3] = ( 6 + INTERFACE_START_Y );
-	sTEAMAPPanelXY[4] = ( 234 + INTERFACE_START_X );	sTEAMAPPanelXY[5] = ( 6 + INTERFACE_START_Y );
-	sTEAMAPPanelXY[6] = ( 317 + INTERFACE_START_X );	sTEAMAPPanelXY[7] = ( 6 + INTERFACE_START_Y );
-	sTEAMAPPanelXY[8] = ( 401 + INTERFACE_START_X );	sTEAMAPPanelXY[9] = ( 6 + INTERFACE_START_Y );
-	sTEAMAPPanelXY[10] = ( 484 + INTERFACE_START_X );	sTEAMAPPanelXY[11] = ( 6 + INTERFACE_START_Y );
-
-	sTEAMFacesXY[0] = ( 13 + INTERFACE_START_X );	sTEAMFacesXY[1] = ( 6 + INTERFACE_START_Y );
-	sTEAMFacesXY[2] = ( 97 + INTERFACE_START_X );	sTEAMFacesXY[3] = ( 6 + INTERFACE_START_Y );
-	sTEAMFacesXY[4] = ( 180 + INTERFACE_START_X );	sTEAMFacesXY[5] = ( 6 + INTERFACE_START_Y );
-	sTEAMFacesXY[6] = ( 263 + INTERFACE_START_X );	sTEAMFacesXY[7] = ( 6 + INTERFACE_START_Y );
-	sTEAMFacesXY[8] = ( 346 + INTERFACE_START_X );	sTEAMFacesXY[9] = ( 6 + INTERFACE_START_Y );
-	sTEAMFacesXY[10] = ( 429 + INTERFACE_START_X );	sTEAMFacesXY[11] = ( 6 + INTERFACE_START_Y );
-
-	sTEAMNamesXY[0] = ( 7 + INTERFACE_START_X );	sTEAMNamesXY[1] = ( 55 + INTERFACE_START_Y );
-	sTEAMNamesXY[2] = ( 90 + INTERFACE_START_X );	sTEAMNamesXY[3] = ( 55 + INTERFACE_START_Y );
-	sTEAMNamesXY[4] = ( 173 + INTERFACE_START_X );	sTEAMNamesXY[5] = ( 55 + INTERFACE_START_Y );
-	sTEAMNamesXY[6] = ( 256 + INTERFACE_START_X );	sTEAMNamesXY[7] = ( 55 + INTERFACE_START_Y );
-	sTEAMNamesXY[8] = ( 339 + INTERFACE_START_X );	sTEAMNamesXY[9] = ( 55 + INTERFACE_START_Y );
-	sTEAMNamesXY[10] = ( 422 + INTERFACE_START_X );	sTEAMNamesXY[11] = ( 55 + INTERFACE_START_Y );
-
-	sTEAMFaceHighlXY[0] = ( 4 + INTERFACE_START_X );	sTEAMFaceHighlXY[1] = ( 2 + INTERFACE_START_Y );
-	sTEAMFaceHighlXY[2] = ( 87 + INTERFACE_START_X );	sTEAMFaceHighlXY[3] = ( 2 + INTERFACE_START_Y );
-	sTEAMFaceHighlXY[4] = ( 170 + INTERFACE_START_X );	sTEAMFaceHighlXY[5] = ( 2 + INTERFACE_START_Y );
-	sTEAMFaceHighlXY[6] = ( 253 + INTERFACE_START_X );	sTEAMFaceHighlXY[7] = ( 2 + INTERFACE_START_Y );
-	sTEAMFaceHighlXY[8] = ( 336 + INTERFACE_START_X );	sTEAMFaceHighlXY[9] = ( 2 + INTERFACE_START_Y );
-	sTEAMFaceHighlXY[10] = ( 419 + INTERFACE_START_X );	sTEAMFaceHighlXY[11] = ( 2 + INTERFACE_START_Y );
-
-	sTEAMLifeXY[0] = ( 69 + INTERFACE_START_X );	sTEAMLifeXY[1] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMLifeXY[2] = ( 152 + INTERFACE_START_X );	sTEAMLifeXY[3] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMLifeXY[4] = ( 235 + INTERFACE_START_X );	sTEAMLifeXY[5] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMLifeXY[6] = ( 318 + INTERFACE_START_X );	sTEAMLifeXY[7] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMLifeXY[8] = ( 401 + INTERFACE_START_X );	sTEAMLifeXY[9] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMLifeXY[10] = ( 484 + INTERFACE_START_X );	sTEAMLifeXY[11] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-
-	sTEAMBreathXY[0] = ( 75 + INTERFACE_START_X );	sTEAMBreathXY[1] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMBreathXY[2] = ( 158 + INTERFACE_START_X );	sTEAMBreathXY[3] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMBreathXY[4] = ( 241 + INTERFACE_START_X );	sTEAMBreathXY[5] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMBreathXY[6] = ( 324 + INTERFACE_START_X );	sTEAMBreathXY[7] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMBreathXY[8] = ( 407 + INTERFACE_START_X );	sTEAMBreathXY[9] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMBreathXY[10] = ( 490 + INTERFACE_START_X );sTEAMBreathXY[11] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-
-	sTEAMMoraleXY[0] = ( 81 + INTERFACE_START_X );	sTEAMMoraleXY[1] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMMoraleXY[2] = ( 164 + INTERFACE_START_X );	sTEAMMoraleXY[3] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMMoraleXY[4] = ( 247 + INTERFACE_START_X );	sTEAMMoraleXY[5] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMMoraleXY[6] = ( 330 + INTERFACE_START_X );	sTEAMMoraleXY[7] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMMoraleXY[8] = ( 413 + INTERFACE_START_X );	sTEAMMoraleXY[9] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-	sTEAMMoraleXY[10] = ( 496 + INTERFACE_START_X );sTEAMMoraleXY[11] = ( ( 5 + INTERFACE_START_Y ) + TM_LIFEBAR_HEIGHT );
-
-	sTEAMApXY[0] = ( 68 + INTERFACE_START_X );	sTEAMApXY[1] = ( 52 + INTERFACE_START_Y );
-	sTEAMApXY[2] = ( 152 + INTERFACE_START_X );	sTEAMApXY[3] = ( 52 + INTERFACE_START_Y );
-	sTEAMApXY[4] = ( 233 + INTERFACE_START_X );	sTEAMApXY[5] = ( 52 + INTERFACE_START_Y );
-	sTEAMApXY[6] = ( 317 + INTERFACE_START_X );	sTEAMApXY[7] = ( 52 + INTERFACE_START_Y );
-	sTEAMApXY[8] = ( 400 + INTERFACE_START_X );	sTEAMApXY[9] = ( 52 + INTERFACE_START_Y );
-	sTEAMApXY[10] = ( 483 + INTERFACE_START_X );sTEAMApXY[11] = ( 52 + INTERFACE_START_Y );
-
-	sTEAMBarsXY[0] = ( 61 + INTERFACE_START_X );	sTEAMBarsXY[1] = ( 3 + INTERFACE_START_Y );
-	sTEAMBarsXY[2] = ( 145 + INTERFACE_START_X );	sTEAMBarsXY[3] = ( 3 + INTERFACE_START_Y );
-	sTEAMBarsXY[4] = ( 228 + INTERFACE_START_X );	sTEAMBarsXY[5] = ( 3 + INTERFACE_START_Y );
-	sTEAMBarsXY[6] = ( 311 + INTERFACE_START_X );	sTEAMBarsXY[7] = ( 3 + INTERFACE_START_Y );
-	sTEAMBarsXY[8] = ( 394 + INTERFACE_START_X );	sTEAMBarsXY[9] = ( 3 + INTERFACE_START_Y );
-	sTEAMBarsXY[10] = ( 477 + INTERFACE_START_X );	sTEAMBarsXY[11] = ( 3 + INTERFACE_START_Y );
-
-	sTEAMHandInvXY[0] = ( TM_INV_HAND1STARTX + ( 0 * TM_INV_HAND_SEP ));	sTEAMHandInvXY[1] = TM_INV_HAND1STARTY;
-	sTEAMHandInvXY[2] = ( TM_INV_HAND1STARTX + ( 1 * TM_INV_HAND_SEP ));	sTEAMHandInvXY[3] = TM_INV_HAND1STARTY;
-	sTEAMHandInvXY[4] = ( TM_INV_HAND1STARTX + ( 2 * TM_INV_HAND_SEP ));	sTEAMHandInvXY[5] = TM_INV_HAND1STARTY;
-	sTEAMHandInvXY[6] = ( TM_INV_HAND1STARTX + ( 3 * TM_INV_HAND_SEP ));	sTEAMHandInvXY[7] = TM_INV_HAND1STARTY;
-	sTEAMHandInvXY[8] = ( TM_INV_HAND1STARTX + ( 4 * TM_INV_HAND_SEP ));	sTEAMHandInvXY[9] = TM_INV_HAND1STARTY;
-	sTEAMHandInvXY[10] = ( TM_INV_HAND1STARTX + ( 5 * TM_INV_HAND_SEP ));	sTEAMHandInvXY[11] = TM_INV_HAND1STARTY;
-	// ufff to much copy&paste :D
-*/
 
 	return ( TRUE );
 }
@@ -5814,14 +5341,7 @@ BOOLEAN InitializeTEAMPanel(	)
 
 	//SQUAD10 FIX:  Use panels with more slots if SquadSize at current resolution is > 6
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		//if( FileExists("INTERFACE\\bottom_bar.png") )
-			//FilenameForBPP("INTERFACE\\bottom_bar.png", VObjectDesc.ImageFile);
-		//else
-			FilenameForBPP("INTERFACE\\bottom_bar.sti", VObjectDesc.ImageFile);
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		if (gGameOptions.ubSquadSize > 6)
 		{
@@ -6465,70 +5985,35 @@ void RenderTEAMPanel( BOOLEAN fDirty )
 								// clear pStr value
 								swprintf( pStr, L"");
 
-								if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+								UINT8 ubTempSkillArray[30];
+								INT8 bNumSkillTraits = 0;
+
+								// lets rearrange our skills to a temp array
+								// we also get the number of lines (skills) to be displayed 
+								for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 								{
-									UINT8 ubTempSkillArray[30];
-									INT8 bNumSkillTraits = 0;
+									if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
+									{
+										ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+										bNumSkillTraits++;
+									}
+									else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
+									{
+										ubTempSkillArray[bNumSkillTraits] = ubCnt;
+										bNumSkillTraits++;
+									}
+								}
 
-									// lets rearrange our skills to a temp array
-									// we also get the number of lines (skills) to be displayed 
-									for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-									{
-										if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
-										{
-											ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-											bNumSkillTraits++;
-										}
-										else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
-										{
-											ubTempSkillArray[bNumSkillTraits] = ubCnt;
-											bNumSkillTraits++;
-										}
-									}
-
-									if ( bNumSkillTraits == 0 )
-									{
-										swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-									}
-									else
-									{
-										for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-										{
-											swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-											wcscat( pStr, sTemp );
-										}
-									}
+								if ( bNumSkillTraits == 0 )
+								{
+									swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
 								}
 								else
 								{
-									INT8 bSkill1 = 0, bSkill2 = 0; 	
-									bSkill1 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[0];
-									bSkill2 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[1];
-
-									if ( bSkill1 == 0 && bSkill2 == 0 )
+									for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 									{
-										swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-									}
-									else
-									{
-										//if the 2 skills are the same, add the '(expert)' at the end
-										if( bSkill1 == bSkill2 )
-										{
-											swprintf( pStr, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-										}
-										else
-										{
-											//Display the first skill
-											if( bSkill1 != 0 )
-											{
-												swprintf( pStr, L"%s\n", gzMercSkillText[bSkill1] );
-											}
-											if( bSkill2 != 0 )
-											{
-												swprintf( sTemp, L"%s", gzMercSkillText[bSkill2] );
-												wcscat( pStr, sTemp );
-											}
-										}
+										swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+										wcscat( pStr, sTemp );
 									}
 								}
 								SetRegionFastHelpText( &(gTEAM_FaceRegions[ cnt ]), pStr );
@@ -6803,7 +6288,7 @@ void UpdateTEAMPanel( )
 #ifdef JA2EDITOR
 	DisableButton( iTEAMPanelButtons[ TEAM_DONE_BUTTON ] );
 #else
-	if ( (gTacticalStatus.ubCurrentTeam != gbPlayerNum) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
+	if ( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
 	{
 		DisableButton( iTEAMPanelButtons[ TEAM_DONE_BUTTON ] );
 	}
@@ -7441,7 +6926,7 @@ void HandleLocateSelectMerc(UINT8 ubID, INT8 bFlag, BOOLEAN fClearConsidered)
 	if (fClearConsidered)
 	{
 		// mark all soldiers as not considered yet
-		for (UINT8 cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++)
+		for (UINT8 cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++)
 		{
 			if (MercPtrs[cnt] && MercPtrs[cnt]->bActive)
 			{
@@ -7615,10 +7100,10 @@ void FinishAnySkullPanelAnimations( )
 	SOLDIERTYPE *pTeamSoldier;
 	INT32		cnt2;
 
-	cnt2 = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt2 = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// run through list
-	for ( pTeamSoldier = MercPtrs[ cnt2 ]; cnt2 <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt2++,pTeamSoldier++ )
+	for ( pTeamSoldier = MercPtrs[ cnt2 ]; cnt2 <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt2++,pTeamSoldier++ )
 	{
 		if ( pTeamSoldier->bActive && pTeamSoldier->stats.bLife == 0 )
 		{
@@ -7636,7 +7121,7 @@ void FinishAnySkullPanelAnimations( )
 
 void HandlePanelFaceAnimations( SOLDIERTYPE *pSoldier )
 {
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -7999,7 +7484,7 @@ void TMClickSecondHandInvCallback( MOUSE_REGION * pRegion, INT32 iReason )
 		{
 			ExitVehicle( MercPtrs[ ubSoldierID ] );
 		}
-		else if (UsingNewInventorySystem() && !AM_A_ROBOT(MercPtrs[ubSoldierID]))
+		else if (!AM_A_ROBOT(MercPtrs[ubSoldierID]))
 		{
 			MercPtrs[ubSoldierID]->SwitchWeapons();
 		}
@@ -8236,7 +7721,7 @@ void CheckForAndAddMercToTeamPanel( SOLDIERTYPE *pSoldier )
 	if ( pSoldier->bActive	)
 	{
 		// Add to interface if the are ours
-		if ( pSoldier->bTeam == gbPlayerNum )
+		if ( pSoldier->bTeam == OUR_TEAM )
 		{
 			// Are we in the loaded sector?
 			if ( pSoldier->sSectorX == gWorldSectorX && pSoldier->sSectorY == gWorldSectorY && pSoldier->bSectorZ == gbWorldSectorZ && !pSoldier->flags.fBetweenSectors && pSoldier->bInSector )
@@ -8350,7 +7835,7 @@ UINT8 FindNextMercInTeamPanel( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKLife
 
 			if ( fGoodForLessOKLife )
 			{
-				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
+				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
 				{
 					return( (UINT8)gTeamPanel[ cnt ].ubID );
 				}
@@ -8406,7 +7891,7 @@ UINT8 FindNextMercInTeamPanel( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKLife
 
 			if ( fGoodForLessOKLife )
 			{
-				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
+				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
 				{
 					return( (UINT8)gTeamPanel[ cnt ].ubID );
 				}
@@ -8473,10 +7958,7 @@ void BeginKeyPanelFromKeyShortcut( )
 		return;
 
 	//CHRISL: In OIV mode, we don't want to offset the keyring popup.
-	if(UsingNewInventorySystem() == false)
-		InitKeyRingPopup( pSoldier, 0, sStartYPosition, sWidth, sHeight );
-	else
-		InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
+	InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
 }
 
 
@@ -8540,10 +8022,7 @@ void KeyRingItemPanelButtonCallback( MOUSE_REGION * pRegion, INT32 iReason )
 		}
 
 		//CHRISL: In OIV mode, we don't want to offset the keyring popup.
-		if(UsingNewInventorySystem() == false)
-			InitKeyRingPopup( pSoldier, 0, sStartYPosition, sWidth, sHeight );
-		else
-			InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
+		InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
 	}
 }
 
@@ -8866,11 +8345,8 @@ void DisableSMPpanelButtonsWhenInShopKeeperInterface( BOOLEAN fDontDrawButtons )
 
 		ButtonList[ giSMStealthButton ]->uiFlags &= ~BUTTON_DIRTY;
 		// CHRISL: Backpack buttons for new inventory system
-		if((UsingNewInventorySystem() == true))
-		{
-			ButtonList[ giSMZipperButton ]->uiFlags &= ~BUTTON_DIRTY;
-			ButtonList[ giSMDropPackButton ]->uiFlags &= ~BUTTON_DIRTY;
-		}
+		ButtonList[ giSMZipperButton ]->uiFlags &= ~BUTTON_DIRTY;
+		ButtonList[ giSMDropPackButton ]->uiFlags &= ~BUTTON_DIRTY;
 
 
 		//Make sure the options button is disabled
@@ -8892,11 +8368,8 @@ void DisableSMPpanelButtonsWhenInShopKeeperInterface( BOOLEAN fDontDrawButtons )
 
 		ButtonList[ giSMStealthButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
 		// CHRISL: Backpack buttons for new inventory system
-		if((UsingNewInventorySystem() == true))
-		{
-			ButtonList[ giSMZipperButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
-			ButtonList[ giSMDropPackButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
-		}
+		ButtonList[ giSMZipperButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
+		ButtonList[ giSMDropPackButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
 	}
 }
 
@@ -9044,6 +8517,10 @@ void AbandonBoxingCallback( UINT8 ubExitValue )
 	if ( ubExitValue == MSG_BOX_RETURN_YES )
 	{
 		// ok, proceed!
+		// sevenfm_AI: cleanly exit boxing (reset AI boxer neutrality, clear flags, unlock UI) before entering map screen
+		ExitBoxing();
+		ClearAllBoxerFlags();
+		guiPendingOverrideEvent = LU_ENDUILOCK;
 		SetBoxingState( NOT_BOXING );
 		gfEnteringMapScreen = TRUE;
 	}
@@ -9496,153 +8973,88 @@ EXTENDED_PANEL_STRING *GetSkillsStrings(SOLDIERTYPE* pSoldier, UINT16 uiSkills)
 	EXTENDED_PANEL_STRING *sRet = new EXTENDED_PANEL_STRING[4];
 	if ( !AM_A_ROBOT(pSoldier) )
 	{
-		if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+		UINT8 ubTempSkillArray[30];
+		INT8 bNumSkillTraits = 0;
+		// lets rearrange our skills to a temp array
+		// we also get the number of lines (skills) to be displayed 
+		for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 		{
-			UINT8 ubTempSkillArray[30];
-			INT8 bNumSkillTraits = 0;
-			// lets rearrange our skills to a temp array
-			// we also get the number of lines (skills) to be displayed 
-			for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-			{
-				if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
-				{	
-					ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-					bNumSkillTraits++;
-				}
-				else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
-				{
-					ubTempSkillArray[bNumSkillTraits] = ubCnt;
-					bNumSkillTraits++;
-				}
+			if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
+			{	
+				ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+				bNumSkillTraits++;
 			}
-
-			if ( bNumSkillTraits == 0 )
+			else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
 			{
-				swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-				sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
-
-				swprintf( sRet[0].sPanelStringRight, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-				sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepAwfulColor;
-
-				for( INT16 iC = 1; iC<uiSkills; iC++ )
-				{
-					sRet[iC].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[iC].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf(sRet[iC].sPanelStringLeft, L"");	
-					swprintf(sRet[iC].sPanelStringRight, L"");	
-				}
-			}
-			else
-			{
-				CHAR16 sString2[1024];
-				swprintf( sString2, L"" );
-
-				BOOLEAN fDisplayMoreTraits = FALSE;
-
-				for (UINT8 ubCnt = 0; ubCnt < min(uiSkills, bNumSkillTraits); ubCnt++)
-				{
-					if ( (ubCnt + 1 == uiSkills) && (uiSkills<bNumSkillTraits)) // display "more..."
-					{
-						sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
-						if(ubCnt==0)
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );		
-						else
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-						sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
-						//swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ 2 * NEWTRAIT_MERCSKILL_OFFSET_ALL + 1 ] );
-						swprintf(sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[2 * NEWTRAIT_MERCSKILL_EXPERTOFFSET + 1]);
-					}
-					else
-					{
-						if ( ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET )
-							sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepAwesomeColor;// double major trait
-						else
-						{
-							if ( ubTempSkillArray[ubCnt] < NUM_MAJOR_TRAITS )
-								sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepGreatColor;//single major trait
-							else
-								sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;// minor trait
-						}
-						sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-						if(ubCnt==0)
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-						else
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-						swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-					}
-				}
-				//fill unfilled
-				for ( UINT8 ubCnt = bNumSkillTraits; ubCnt < uiSkills; ubCnt++ )
-				{
-					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-					swprintf( sRet[ubCnt].sPanelStringRight, L"");
-				}
+				ubTempSkillArray[bNumSkillTraits] = ubCnt;
+				bNumSkillTraits++;
 			}
 		}
-		else // old trait system, for crying out loud, more copy/paste
-		{						
-			INT8 bSkill1 = 0, bSkill2 = 0; 	
-			bSkill1 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[0];
-			bSkill2 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[1];
 
-			//if the 2 skills are the same, add the '(expert)' at the end
-			if( bSkill1 == bSkill2 && bSkill1 != 0 )
+		if ( bNumSkillTraits == 0 )
+		{
+			swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
+			sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
+
+			swprintf( sRet[0].sPanelStringRight, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
+			sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepAwfulColor;
+
+			for( INT16 iC = 1; iC<uiSkills; iC++ )
 			{
-				sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-				sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepGreatColor;	
-				swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-				swprintf( sRet[0].sPanelStringRight, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-				for ( UINT8 ubCnt = 1; ubCnt < uiSkills; ubCnt++ )
+				sRet[iC].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
+				sRet[iC].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
+				swprintf(sRet[iC].sPanelStringLeft, L"");	
+				swprintf(sRet[iC].sPanelStringRight, L"");	
+			}
+		}
+		else
+		{
+			CHAR16 sString2[1024];
+			swprintf( sString2, L"" );
+
+			BOOLEAN fDisplayMoreTraits = FALSE;
+
+			for (UINT8 ubCnt = 0; ubCnt < min(uiSkills, bNumSkillTraits); ubCnt++)
+			{
+				if ( (ubCnt + 1 == uiSkills) && (uiSkills<bNumSkillTraits)) // display "more..."
 				{
+					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
+					if(ubCnt==0)
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );		
+					else
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
+					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
+					//swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ 2 * NEWTRAIT_MERCSKILL_OFFSET_ALL + 1 ] );
+					swprintf(sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[2 * NEWTRAIT_MERCSKILL_EXPERTOFFSET + 1]);
+				}
+				else
+				{
+					if ( ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET )
+						sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepAwesomeColor;// double major trait
+					else
+					{
+						if ( ubTempSkillArray[ubCnt] < NUM_MAJOR_TRAITS )
+							sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepGreatColor;//single major trait
+						else
+							sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;// minor trait
+					}
 					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-					swprintf( sRet[ubCnt].sPanelStringRight, L"");
+					if(ubCnt==0)
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
+					else
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
+					swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
 				}
 			}
-			else
+			//fill unfilled
+			for ( UINT8 ubCnt = bNumSkillTraits; ubCnt < uiSkills; ubCnt++ )
 			{
-				UINT16 uiDisplayedSkills = 0; 
-				//Display the first skill
-				if( bSkill1 != 0 )
-				{
-					sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-					swprintf( sRet[0].sPanelStringRight, L"%s", gzMercSkillText[bSkill1] );
-					uiDisplayedSkills++;
-				}
-
-				//Display the second skill
-				if( bSkill2 != 0 )
-				{
-					sRet[1].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[1].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[1].sPanelStringLeft, L"");
-					swprintf( sRet[1].sPanelStringRight, L"%s", gzMercSkillText[bSkill2] );
-					uiDisplayedSkills++;
-				}
-
-				//if no skill was displayed
-				if( bSkill1 == 0 && bSkill2 == 0 )
-				{
-					sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepAwfulColor;	
-					swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-					swprintf( sRet[0].sPanelStringRight, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-					uiDisplayedSkills++;
-				}
-				for ( UINT16 ubCnt = uiDisplayedSkills; ubCnt < uiSkills; ubCnt++ )
-				{
-					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-					swprintf( sRet[ubCnt].sPanelStringRight, L"");
-				}
+				sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
+				sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
+				swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
+				swprintf( sRet[ubCnt].sPanelStringRight, L"");
 			}
-		}		
+		}
 	}
 	else // robot - skills n/a
 	{  
@@ -9678,15 +9090,9 @@ EXTENDED_PANEL_STRING GetDisabilityString(SOLDIERTYPE* pSoldier)
 EXTENDED_PANEL_STRING GetCharacterString(SOLDIERTYPE* pSoldier)
 {
 	EXTENDED_PANEL_STRING exps;
-	if (gGameOptions.fNewTraitSystem)			
-		swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[43]); //L"Character:"
-	else
-		swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[45]); //L"Attitudes:"
+	swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[43]); //L"Character:"
 
-	if ( gGameOptions.fNewTraitSystem)
-		swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bCharacterTrait]);
-	else
-		swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bAttitude]);
+	swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bCharacterTrait]);
 
 	exps.uiFontColorLeft = gExtendedPanelsSettings.uepDescriptionColor;
 	exps.uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
@@ -9696,16 +9102,8 @@ EXTENDED_PANEL_STRING GetCharacterString(SOLDIERTYPE* pSoldier)
 EXTENDED_PANEL_STRING GetAttitudeOldString(SOLDIERTYPE* pSoldier)
 {
 	EXTENDED_PANEL_STRING exps;
-	if (gGameOptions.fNewTraitSystem)		
-	{
-		swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[45]); //L"Attitudes:"
-		swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bAttitude]);
-	}
-	else
-	{
-		swprintf(exps.sPanelStringLeft, L"");
-		swprintf(exps.sPanelStringRight, L"");
-	}
+	swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[45]); //L"Attitudes:"
+	swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bAttitude]);
 
 	exps.uiFontColorLeft = gExtendedPanelsSettings.uepDescriptionColor;
 	exps.uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
@@ -9997,7 +9395,6 @@ BOOLEAN WriteStringOnPanel(EXTENDED_PANEL_STRING expsString, UINT16 uiLine, UINT
 }
 
 // sevenfm:
-extern INT32 InvItemType( UINT16 usItem );
 extern UINT8 GetTemperatureString( FLOAT overheatpercentage, UINT32* apRed, UINT32* apGreen, UINT32* abBlue );
 
 /*extern UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier );
@@ -10731,71 +10128,47 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 		{
 			if( pTarget->ubProfile != NO_PROFILE )
 			{
-				if (gGameOptions.fNewTraitSystem)
+				UINT8 ubTempSkillArray[30];
+				INT8 bNumSkillTraits = 0;
+
+				// lets rearrange our skills to a temp array
+				// we also get the number of lines (skills) to be displayed 
+				for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 				{
-					UINT8 ubTempSkillArray[30];
-					INT8 bNumSkillTraits = 0;
-
-					// lets rearrange our skills to a temp array
-					// we also get the number of lines (skills) to be displayed 
-					for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
+					if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 2 )
 					{
-						if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 2 )
-						{
-							ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-							bNumSkillTraits++;
-						}
-						else if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 1 )
-						{
-							ubTempSkillArray[bNumSkillTraits] = ubCnt;
-							bNumSkillTraits++;
-						}
+						ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+						bNumSkillTraits++;
 					}
-
-					if ( bNumSkillTraits == 0 )
+					else if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 1 )
 					{
-						if(CHEATER_CHEAT_LEVEL())
-						{
-							swprintf(pStr, buf_size, L"%s", pPersonnelScreenStrings[PRSNL_TXT_NOSKILLS]);
-
-							if (sTextOffsetY + GetFontHeight(TINYFONT1) < gsPanelWindowHeight)
-							{
-								sX = gsPanelWindowX;
-								sY = gsPanelWindowY + sTextOffsetY;
-								PrintCustomSaveBuffer(TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr);
-								sTextOffsetY += GetFontHeight(TINYFONT1);
-								if (sTextOffsetY > gsPanelWindowHeight - sCellY)
-									sItemsOffsetX = max(StringPixLength(pStr, TINYFONT1), sItemsOffsetX);
-							}
-						}
+						ubTempSkillArray[bNumSkillTraits] = ubCnt;
+						bNumSkillTraits++;
 					}
-					else
-					{
-						for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-						{
-							swprintf( pStr, buf_size, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+				}
 
-							if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-							{
-								sX = gsPanelWindowX;
-								sY = gsPanelWindowY + sTextOffsetY;
-								PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-								sTextOffsetY += GetFontHeight( TINYFONT1 );
-								if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-									sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-							}
+				if ( bNumSkillTraits == 0 )
+				{
+					if(CHEATER_CHEAT_LEVEL())
+					{
+						swprintf(pStr, buf_size, L"%s", pPersonnelScreenStrings[PRSNL_TXT_NOSKILLS]);
+
+						if (sTextOffsetY + GetFontHeight(TINYFONT1) < gsPanelWindowHeight)
+						{
+							sX = gsPanelWindowX;
+							sY = gsPanelWindowY + sTextOffsetY;
+							PrintCustomSaveBuffer(TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr);
+							sTextOffsetY += GetFontHeight(TINYFONT1);
+							if (sTextOffsetY > gsPanelWindowHeight - sCellY)
+								sItemsOffsetX = max(StringPixLength(pStr, TINYFONT1), sItemsOffsetX);
 						}
 					}
 				}
 				else
 				{
-					INT8 bSkill1 = 0, bSkill2 = 0; 	
-					bSkill1 = gMercProfiles[ pTarget->ubProfile ].bSkillTraits[0];
-					bSkill2 = gMercProfiles[ pTarget->ubProfile ].bSkillTraits[1];
-
-					if ( bSkill1 == 0 && bSkill2 == 0 )
+					for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 					{
-						swprintf( pStr, buf_size, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
+						swprintf( pStr, buf_size, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
 
 						if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
 						{
@@ -10805,56 +10178,6 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 							sTextOffsetY += GetFontHeight( TINYFONT1 );
 							if( sTextOffsetY > gsPanelWindowHeight - sCellY )
 								sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-						}
-					}
-					else
-					{
-						//if the 2 skills are the same, add the '(expert)' at the end
-						if( bSkill1 == bSkill2 )
-						{
-							swprintf( pStr, buf_size, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-
-							if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-							{
-								sX = gsPanelWindowX;
-								sY = gsPanelWindowY + sTextOffsetY;
-								PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-								sTextOffsetY += GetFontHeight( TINYFONT1 );
-								if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-									sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-							}
-						}
-						else
-						{
-							//Display the first skill
-							if( bSkill1 != 0 )
-							{
-								swprintf( pStr, buf_size, L"%s", gzMercSkillText[bSkill1] );
-
-								if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-								{
-									sX = gsPanelWindowX;
-									sY = gsPanelWindowY + sTextOffsetY;
-									PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-									sTextOffsetY += GetFontHeight( TINYFONT1 );
-									if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-										sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-								}
-							}
-							if( bSkill2 != 0 )
-							{
-								swprintf( pStr, buf_size, L"%s", gzMercSkillText[bSkill2] );
-
-								if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-								{
-									sX = gsPanelWindowX;
-									sY = gsPanelWindowY + sTextOffsetY;
-									PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-									sTextOffsetY += GetFontHeight( TINYFONT1 );
-									if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-										sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-								}
-							}
 						}
 					}
 				}
@@ -10868,55 +10191,34 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 				BOOLEAN fFound2 = FALSE;
 				BOOLEAN fFound3 = FALSE;
 
-				if ( gGameOptions.fNewTraitSystem )
+				if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[1] ) && pTarget->stats.ubSkillTraits[0] != 0 )
 				{
-					if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[1] ) && pTarget->stats.ubSkillTraits[0] != 0 )
+					swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
+					fFound1 = TRUE;
+					if( pTarget->stats.ubSkillTraits[2] != 0 )
 					{
-						swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
-						fFound1 = TRUE;
-						if( pTarget->stats.ubSkillTraits[2] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
-							fFound2= TRUE;
-						}
+						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
+						fFound2= TRUE;
 					}
-					else if (( pTarget->stats.ubSkillTraits[1] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[1] != 0 )
+				}
+				else if (( pTarget->stats.ubSkillTraits[1] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[1] != 0 )
+				{
+					swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
+					fFound1 = TRUE;
+					if( pTarget->stats.ubSkillTraits[0] != 0 )
 					{
-						swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
-						fFound1 = TRUE;
-						if( pTarget->stats.ubSkillTraits[0] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] ]);
-							fFound2= TRUE;
-						}
+						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] ]);
+						fFound2= TRUE;
 					}
-					else if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[0] != 0 )
+				}
+				else if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[0] != 0 )
+				{
+					swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
+					fFound1 = TRUE;
+					if( pTarget->stats.ubSkillTraits[1] != 0 )
 					{
-						swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
-						fFound1 = TRUE;
-						if( pTarget->stats.ubSkillTraits[1] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
-							fFound2= TRUE;
-						}
-					}
-					else
-					{
-						if( pTarget->stats.ubSkillTraits[0] != 0 )
-						{
-							swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] ]);
-							fFound1= TRUE;
-						}
-						if( pTarget->stats.ubSkillTraits[1] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
-							fFound2= TRUE;
-						}
-						if( pTarget->stats.ubSkillTraits[2] != 0 )
-						{
-							swprintf( pStr3, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
-							fFound3= TRUE;
-						}
+						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
+						fFound2= TRUE;
 					}
 				}
 				else
@@ -10930,6 +10232,11 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 					{
 						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
 						fFound2= TRUE;
+					}
+					if( pTarget->stats.ubSkillTraits[2] != 0 )
+					{
+						swprintf( pStr3, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
+						fFound3= TRUE;
 					}
 				}
 				if( fFound1 )
@@ -11088,9 +10395,6 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 	{
 		return;
 	}
-
-	if( !UsingNewInventorySystem() )
-		return;
 
 	// sets sTotalWidth, sWideX, sWideWidth, sWideY, sWideHeight, sWindowX, sWindowY, sWindowWidth, sWindowHeight
 	PrepareTacticalPanelData( TRUE, FALSE, 8, 6 );
@@ -11686,7 +10990,11 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 	{
 		// show remaining enemies in sector
 		UINT8 ubArmy = NumEnemiesInSector(gWorldSectorX, gWorldSectorY);
-		UINT8 ubReinforcements = NumEnemiesInFiveSectors(gWorldSectorX, gWorldSectorY, TRUE) - NumEnemiesInAnySector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ);
+		// sevenfm_AI: guard against underground underflow via ComputeNearbyReinforcementCount
+		UINT8 ubReinforcements = (UINT8)Reinforcements::ComputeNearbyReinforcementCount(
+			NumEnemiesInFiveSectors(gWorldSectorX, gWorldSectorY, TRUE),
+			NumEnemiesInAnySector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ),
+			gbWorldSectorZ);
 		UINT32 uiEnemyKnowledge = WhatPlayerKnowsAboutEnemiesInSector(gWorldSectorX, gWorldSectorY);
 		BOOLEAN fTeamListenArmy = FALSE;
 
@@ -11722,7 +11030,8 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 				sY = gsPanelWindowY;
 				if (SectorJammed())
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_BEIGE, sX, sY, pStr);
-				else if (gGameExternalOptions.fRadioOperatorReinforcements && gGameOptions.fNewTraitSystem && gGameExternalOptions.fAssignTraitsToEnemy && !TeamHasActiveRadioOperator(ENEMY_TEAM))
+				// sevenfm_AI: use unified ENEMY_RADIO_OPERATOR_REINFORCEMENTS (0/1/2) check
+				else if (DoesEnemyNeedRadioOperatorInSector(gWorldSectorX, gWorldSectorY) && !TeamHasActiveRadioOperator(ENEMY_TEAM))
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_METALGRAY, sX, sY, pStr);
 				else
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_KHAKI, sX, sY, pStr);
@@ -12831,346 +12140,6 @@ void InitializeActionPanelData(void)
 	}
 }
 
-extern COVER_DRAW_MODE gubDrawMode;
-extern MINES_DRAW_MODE gubDrawModeMine;
-extern void HandleCleanWeapons(BOOLEAN fEntireTeam);
-extern void HandleTBDropBackpacks(BOOLEAN fAll);
-extern void HandleTBPickUpBackpacks(BOOLEAN fAll);
-extern void BeginAutoBandage();
-extern void HandleTacticalCoverMenu(void);
-extern void HandleTacticalInventoryMenu(void);
-extern BOOLEAN ShouldTheHelpScreenComeUp(UINT8 ubScreenID, BOOLEAN fForceHelpScreenToComeUp);
-extern void HandleTBSwapGoggles(void);
-extern void HandleTBReload(void);
-extern void HandleTBReloadAll(void);
-extern void HandleTacticalMoveItems();
-extern void StackAndSort(BOOLEAN fRestrictToAmmo);
-extern void SeparateItems(void);
-extern void HandleTacticalAmmoCrates(UINT8 magType);
-extern void DisplayMines(const BOOLEAN& forceUpdate);
-extern void HandleTBUnjamGun(void);
-extern void HandleTacticalTransformItem(void);
-extern void HandleTacticalTransformLaser(void);
-extern void HandleTacticalTransformScope(void);
-extern void HandleTacticalTransformFlashlight(void);
-extern void HandleTacticalTransformStock(void);
-extern void HandleTacticalDrinkCanteen(void);
-
-extern BOOLEAN HandleTBCheckSkillsMenu(void);
-extern BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckAutoBandage(void);
-extern BOOLEAN HandleTBCheckWaterDrum(void);
-extern BOOLEAN HandleTBCheckBadWater(void);
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
-extern BOOLEAN HandleTBCheckCanCleanGun(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckCanCleanAllGuns(void);
-extern BOOLEAN HandleTBCheckMilitiaDropGear(void);
-extern BOOLEAN HandleTBCheckMilitiaTakeGear(void);
-extern BOOLEAN HandleTBCheckSwapGoggles(void);
-extern BOOLEAN HandleTBCheckActiveMerc(void);
-extern BOOLEAN HandleTBCheckManageItems(void);
-extern BOOLEAN HandleTBCheckUnjamGun(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformItem(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformLaser(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformScope(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformFlashlight(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformStock(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckDrinkCanteen(BOOLEAN fAPCheck);
-
-void ExecuteTacticalAction(UINT32 action_id)
-{
-	switch(action_id)
-	{
-	case TACTICAL_ACTION_DROP_BACKPACK:
-		HandleTBDropBackpacks(FALSE);
-		break;
-	case TACTICAL_ACTION_PICKUP_BACKPACK:
-		HandleTBPickUpBackpacks(FALSE);
-		break;
-	case TACTICAL_ACTION_SKILL_MENU:
-		if (gusSelectedSoldier != NOBODY && MercPtrs[gusSelectedSoldier] && !TileIsOutOfBounds(MercPtrs[gusSelectedSoldier]->sGridNo))
-		{
-			LocateGridNo(MercPtrs[gusSelectedSoldier]->sGridNo);
-			TraitsMenu(MercPtrs[gusSelectedSoldier]->sGridNo);
-		}
-		break;
-	case TACTICAL_ACTION_SECTOR_MENU:
-		if (gusSelectedSoldier != NOBODY)
-		{
-			//HandleTacticalFunctionSelection(MercPtrs[gusSelectedSoldier]);
-			HandleTBSectorMenu();
-		}
-		break;
-	case TACTICAL_ACTION_AUTO_BANDAGE:
-		BeginAutoBandage();
-		break;
-	case TACTICAL_ACTION_COVER_MENU:
-		HandleTacticalCoverMenu();
-		break;
-	case TACTICAL_ACTION_INVENTORY_MENU:
-		HandleTacticalInventoryMenu();
-		break;
-	case TACTICAL_ACTION_HELP_MENU:
-		ShouldTheHelpScreenComeUp(HELP_SCREEN_TACTICAL, TRUE);
-		break;
-	case TACTICAL_ACTION_WATER_DRUM:
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[WATER_DRUM_REFILL]);
-		SectorFillCanteensFromWaterDrum();
-		break;
-	case TACTICAL_ACTION_BAD_WATER:
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[BAD_WATER_REFILL]);
-		SectorFillCanteens(TRUE);
-		break;
-	case TACTICAL_ACTION_DISGUISE:
-		if(gusSelectedSoldier != NOBODY)
-		{
-			SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-
-			pSoldier->Disguise(TRUE);
-
-			if (pSoldier->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER))
-			{
-				pSoldier->usSoldierFlagMask2 |= SOLDIER_COVERT_AUTO_DISGUISE;
-				pSoldier->SpySelfTest();
-			}
-		}		
-		break;
-	case TACTICAL_ACTION_LOSE_DISGUISE:
-		if (gusSelectedSoldier != NOBODY)
-		{
-			SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-
-			if (pSoldier->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER))
-			{
-				pSoldier->usSoldierFlagMask2 &= ~SOLDIER_COVERT_AUTO_DISGUISE;
-				pSoldier->LooseDisguise();
-			}
-		}
-		break;
-	case TACTICAL_ACTION_TEST_DISGUISE:
-		if (gusSelectedSoldier != NOBODY)
-		{
-			SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-			if (pSoldier->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER))
-				pSoldier->SpySelfTest();
-		}
-		break;
-	case TACTICAL_ACTION_DRINK_CANTEEN:
-		HandleTacticalDrinkCanteen();
-		break;
-	case TACTICAL_ACTION_CLEAN_GUN:
-		HandleCleanWeapons(FALSE);
-		break;
-	case TACTICAL_ACTION_CLEAN_ALL_GUNS:
-		HandleCleanWeapons(TRUE);
-		break;
-	case TACTICAL_ACTION_MILITIA_DROP_GEAR:
-		TeamDropAll(MILITIA_TEAM);
-		break;
-	case TACTICAL_ACTION_MILITIA_TAKE_GEAR:
-		TeamRestock(MILITIA_TEAM);
-		break;
-	case TACTICAL_ACTION_SWAP_GOGGLES:
-		HandleTBSwapGoggles();
-		break;
-	case TACTICAL_ACTION_RELOAD:
-		HandleTBReload();
-		break;
-	case TACTICAL_ACTION_RELOAD_ALL:
-		HandleTBReloadAll();
-		break;
-	case TACTICAL_ACTION_MOVE_ITEMS:
-		HandleTacticalMoveItems();
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
-		break;
-	case TACTICAL_ACTION_SORT_ITEMS:
-		StackAndSort(TRUE);
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
-		break;
-	case TACTICAL_ACTION_MERGE_ITEMS:
-		StackAndSort(FALSE);
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
-		break;
-	case TACTICAL_ACTION_REMOVE_UNLOAD:
-		SeparateItems();
-		break;
-	case TACTICAL_ACTION_ORGANIZE_ITEMS:
-		SeparateItems();
-		StackAndSort(TRUE);
-		break;
-	case TACTICAL_ACTION_MAKE_BOXES:
-		HandleTacticalAmmoCrates(AMMO_BOX);
-		break;
-	case TACTICAL_ACTION_MAKE_CRATES:
-		HandleTacticalAmmoCrates(AMMO_CRATE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_OFF:
-		gubDrawModeMine = MINES_DRAW_OFF;
-		gubDrawMode = COVER_DRAW_OFF;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_ENEMY:
-		gubDrawMode = COVER_DRAW_ENEMY_VIEW;
-		gubDrawModeMine = MINES_DRAW_OFF;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_MERC:
-		gubDrawMode = COVER_DRAW_MERC_VIEW;
-		gubDrawModeMine = MINES_DRAW_OFF;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_TRAPS:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_PLAYERTEAM_NETWORKS;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_NETWORK:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NETWORKCOLOURING;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_DETECTOR:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_DETECT_ENEMY;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_NETWORK_A:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_A;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_NETWORK_B:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_B;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_NETWORK_C:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_C;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_DISPLAY_NETWORK_D:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_D;
-		DisplayMines(TRUE);
-		break;
-	case TACTICAL_ACTION_UNJAM_GUN:
-		HandleTBUnjamGun();
-		break;
-	case TACTICAL_ACTION_TRANSFORM_ITEM:
-		HandleTacticalTransformItem();
-		break;
-	case TACTICAL_ACTION_TRANSFORM_LASER:
-		HandleTacticalTransformLaser();
-		break;
-	case TACTICAL_ACTION_TRANSFORM_SCOPE:
-		HandleTacticalTransformScope();
-		break;
-	case TACTICAL_ACTION_TRANSFORM_FLASHLIGHT:
-		HandleTacticalTransformFlashlight();
-		break;
-	case TACTICAL_ACTION_TRANSFORM_STOCK:
-		HandleTacticalTransformStock();
-		break;
-	}
-}
-
-BOOLEAN TacticalActionActive(UINT32 action_id)
-{
-	// allow only at player's turn
-	if (gTacticalStatus.ubCurrentTeam != gbPlayerNum)
-		return FALSE;
-
-	switch (action_id)
-	{
-	case TACTICAL_ACTION_DROP_BACKPACK:
-		return HandleTBCheckDropBackpacks(FALSE);
-	case TACTICAL_ACTION_PICKUP_BACKPACK:		
-		return HandleTBCheckPickUpBackpacks(FALSE);
-	case TACTICAL_ACTION_SKILL_MENU:
-		return HandleTBCheckSkillsMenu();
-	case TACTICAL_ACTION_SECTOR_MENU:
-		return HandleTBCheckSkillsMenu();
-	case TACTICAL_ACTION_AUTO_BANDAGE:
-		return HandleTBCheckAutoBandage();
-	case TACTICAL_ACTION_COVER_MENU:
-		return HandleTBCheckSkillsMenu();
-	case TACTICAL_ACTION_INVENTORY_MENU:
-		return HandleTBCheckSkillsMenu();
-	case TACTICAL_ACTION_HELP_MENU:
-		return (gpItemPointer == 0);
-	case TACTICAL_ACTION_WATER_DRUM:
-		return HandleTBCheckWaterDrum();
-	case TACTICAL_ACTION_BAD_WATER:
-		return HandleTBCheckBadWater();
-	case TACTICAL_ACTION_DISGUISE:
-		return HandleTBCheckCanDisguise();
-	case TACTICAL_ACTION_LOSE_DISGUISE:
-		return HandleTBCheckCanLoseDisguise();
-	case TACTICAL_ACTION_TEST_DISGUISE:
-		return HandleTBCheckCanTestDisguise();
-	case TACTICAL_ACTION_DRINK_CANTEEN:
-		return HandleTBCheckDrinkCanteen(TRUE);
-	case TACTICAL_ACTION_CLEAN_GUN:
-		return HandleTBCheckCanCleanGun(TRUE);
-	case TACTICAL_ACTION_CLEAN_ALL_GUNS:
-		return HandleTBCheckCanCleanAllGuns();
-	case TACTICAL_ACTION_MILITIA_DROP_GEAR:
-		return HandleTBCheckMilitiaDropGear();
-	case TACTICAL_ACTION_MILITIA_TAKE_GEAR:
-		return HandleTBCheckMilitiaTakeGear();
-	case TACTICAL_ACTION_SWAP_GOGGLES:
-		return HandleTBCheckSwapGoggles();
-	case TACTICAL_ACTION_RELOAD:
-		return HandleTBCheckActiveMerc();
-	case TACTICAL_ACTION_RELOAD_ALL:
-		return HandleTBCheckActiveMerc();
-	case TACTICAL_ACTION_MOVE_ITEMS:
-	case TACTICAL_ACTION_SORT_ITEMS:
-	case TACTICAL_ACTION_MERGE_ITEMS:
-	case TACTICAL_ACTION_REMOVE_UNLOAD:
-	case TACTICAL_ACTION_ORGANIZE_ITEMS:
-	case TACTICAL_ACTION_MAKE_BOXES:
-	case TACTICAL_ACTION_MAKE_CRATES:
-		return HandleTBCheckManageItems();
-	case TACTICAL_ACTION_DISPLAY_OFF:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_OFF);
-	case TACTICAL_ACTION_DISPLAY_ENEMY:
-		return !(gubDrawMode == COVER_DRAW_ENEMY_VIEW && gubDrawModeMine == MINES_DRAW_OFF);
-	case TACTICAL_ACTION_DISPLAY_MERC:
-		return !(gubDrawMode == COVER_DRAW_MERC_VIEW && gubDrawModeMine == MINES_DRAW_OFF);
-	case TACTICAL_ACTION_DISPLAY_TRAPS:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_PLAYERTEAM_NETWORKS);
-	case TACTICAL_ACTION_DISPLAY_NETWORK:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NETWORKCOLOURING);
-	case TACTICAL_ACTION_DISPLAY_DETECTOR:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_DETECT_ENEMY);
-	case TACTICAL_ACTION_DISPLAY_NETWORK_A:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_A);
-	case TACTICAL_ACTION_DISPLAY_NETWORK_B:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_B);
-	case TACTICAL_ACTION_DISPLAY_NETWORK_C:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_C);
-	case TACTICAL_ACTION_DISPLAY_NETWORK_D:
-		return !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_D);
-	case TACTICAL_ACTION_UNJAM_GUN:
-		return HandleTBCheckUnjamGun(TRUE);
-	case TACTICAL_ACTION_TRANSFORM_ITEM:
-		return HandleTBCheckTransformItem(TRUE);
-	case TACTICAL_ACTION_TRANSFORM_LASER:
-		return HandleTBCheckTransformLaser(TRUE);
-	case TACTICAL_ACTION_TRANSFORM_SCOPE:
-		return HandleTBCheckTransformScope(TRUE);
-	case TACTICAL_ACTION_TRANSFORM_FLASHLIGHT:
-		return HandleTBCheckTransformFlashlight(TRUE);
-	case TACTICAL_ACTION_TRANSFORM_STOCK:
-		return HandleTBCheckTransformStock(TRUE);
-	}
-	return FALSE;
-}
 
 BOOLEAN UseLeftActionPanel(void)
 {

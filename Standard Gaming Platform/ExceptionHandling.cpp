@@ -1,18 +1,13 @@
-#ifdef JA2_PRECOMPILED_HEADERS
-	#include "JA2 SGP ALL.H"
-#elif defined( WIZ8_PRECOMPILED_HEADERS )
-	#include "WIZ8 SGP ALL.H"
-#else
 	#include "Types.h"
 	#include <stdlib.h>
 	#include <malloc.h>
 	#include <stdio.h>
 	#include "FileMan.h"
-#endif
 
 
 
 #ifdef JA2
+	#include "GameVersion.h"
 #endif
 
 //If we are to use exception handling
@@ -101,7 +96,8 @@ INT32 RecordExceptionInfo( EXCEPTION_POINTERS *pExceptInfo )
 #ifdef JA2
 
 	//Dispay Ja's version number
-	ErrorLog( hFile, "%S: %s.	%S",zVersionLabel, czVersionNumber, zTrackingNumber );
+	// sevenfm_AI: include full build revision info (hash + config) in crash report header
+	ErrorLog( hFile, "%S: %s.	%S",zVersionLabel, czBuildInfo, zTrackingNumber );
 
 	//Insert a new line
 	ErrorLog( hFile, zNewLine );

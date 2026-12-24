@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Map Screen Interface Bottom.h"
 	#include "Map Screen Interface Border.h"
 	#include "Types.h"
@@ -48,7 +45,6 @@
 	#include "Interface Control.h"
 	#include "Sys Globals.h"
 #include "game init.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25 Strategic Ai.h"
@@ -57,7 +53,6 @@
 #include "strategicmap.h"
 #endif
 
-#include "connect.h"
 
 /* CHRISL: Adjusted settings to allow new Map_Screen_Bottom_800x600.sti to work.  This is needed if we
 want to have the new inventory panel not overlap the message text area. */
@@ -236,11 +231,7 @@ void HandleLoadOfMapBottomGraphics( void )
 	// will create buttons for interface bottom
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		FilenameForBPP( "INTERFACE\\map_screen_bottom.sti", VObjectDesc.ImageFile );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		FilenameForBPP( "INTERFACE\\map_screen_bottom_800x600.sti", VObjectDesc.ImageFile );
 	}
@@ -318,9 +309,7 @@ void RenderMapScreenInterfaceBottom( BOOLEAN fForceMapscreenFullRender )
 
 		BltVideoObject( guiSAVEBUFFER , hHandle, 0, xResOffset + MAP_BOTTOM_X, MAP_BOTTOM_Y, VO_BLT_SRCTRANSPARENCY,NULL );
 	
-		// WANNE - MP: Radarmap image should be displayed on every sector in multiplayer game
-		if( GetSectorFlagStatus( sSelMapX, sSelMapY, ( UINT8 )iCurrentMapSectorZ, SF_ALREADY_VISITED ) == TRUE 
-			|| is_networked)
+		if( GetSectorFlagStatus( sSelMapX, sSelMapY, ( UINT8 )iCurrentMapSectorZ, SF_ALREADY_VISITED ) == TRUE )
 		{
 			GetMapFileName( sSelMapX, sSelMapY, ( UINT8 )iCurrentMapSectorZ, bFilename, TRUE, TRUE );
 			LoadRadarScreenBitmap( bFilename );
@@ -378,9 +367,6 @@ void RenderMapScreenInterfaceBottom( BOOLEAN fForceMapscreenFullRender )
 
 	fMapBottomDirtied = FALSE;
 	
-	#ifdef JA113DEMO
-	DisableButton (guiMapBottomExitButtons[MAP_EXIT_TO_LAPTOP]);
-	#endif
 	
 	return;
 }
@@ -1148,71 +1134,6 @@ void DisplayScrollBarSlider( )
 }
 
 
-/*
-void CheckForAndHandleAutoMessageScroll( void )
-{
-	// will check if we are not at the most recent message, if not, scroll to it
-	static INT32 iBaseScrollTime =0;
-	static INT32 iBaseScrollDelay =0;
-	static BOOLEAN fScrollMessage = FALSE;
-
-	// check if we are at the last message, if so, leave
-	if( IsThisTheLastMessageInTheList( ) )
-	{
-		// leave
-		// reset flag
-		fScrollMessage = FALSE;
-		return;
-	}
-
-	// we are not, check how long we have been here?
-	if( gfNewScrollMessage == TRUE )
-	{
-		// we just scrolled to a new message, reset timer
-		iBaseScrollTime = GetJA2Clock( );
-
-		// reset flag
-		gfNewScrollMessage = FALSE;
-		fScrollMessage = FALSE;
-	}
-
-	// check timer
-
-	if( GetJA2Clock( ) - iBaseScrollTime > DELAY_TO_START_MESSAGE_SCROLL )
-	{
-
-		if( fScrollMessage == FALSE )
-		{
-		// set up scroll delay
-		iBaseScrollDelay = GetJA2Clock( );
-
-		// start scroll
-		fScrollMessage = TRUE;
-
-		}
-
-		iBaseScrollTime = GetJA2Clock( );
-	}
-
-	if( fScrollMessage == TRUE )
-	{
-		if( GetJA2Clock( ) - iBaseScrollDelay > DELAY_PER_MESSAGE_SCROLL )
-		{
-			// scroll to next message
-			MoveCurrentMessagePointerDownList( );
-
-			// dirty region
-			fMapScreenBottomDirty = TRUE;
-
-			// reset delay timer
-			iBaseScrollDelay = GetJA2Clock( );
-		}
-	}
-
-
-	return;
-}
-*/
 
 
 
@@ -1312,12 +1233,6 @@ void EnableDisAbleMapScreenOptionsButton( BOOLEAN fEnable )
 
 BOOLEAN AllowedToTimeCompress( void )
 {
-	// WANNE - MP: In multiplayer mode we do not allow compress time, for now.
-	if (is_networked)
-	{
-		return ( FALSE );
-	}
-
 	// if already leaving, disallow any other attempts to exit
 	if ( fLeavingMapScreen )
 	{
@@ -1754,18 +1669,6 @@ void RequestTriggerExitFromMapscreen( INT8 bExitToWhere )
 				return;
 			}
 		}
-		else if (!(bExitToWhere == MAP_EXIT_TO_TACTICAL || bExitToWhere == MAP_EXIT_TO_MAINMENU))
-		{
-			// OJW - 20090301
-			if (is_networked && is_client)
-			{
-				if (client_ready[CLIENT_NUM-1]==1 && is_game_started == false)
-				{
-					// un-ready if we are not on map screen
-					start_battle();
-				}
-			}
-		}
 
 		// permit it, and get the ball rolling
 		gbExitingMapScreenToWhere = bExitToWhere;
@@ -1884,21 +1787,10 @@ BOOLEAN AllowedToExitFromMapscreenTo( INT8 bExitToWhere )
 		{
 			return( FALSE );
 		}
-		if ( (( sSelMapX != gWorldSectorX ) || ( sSelMapY != gWorldSectorY ) || (( UINT8 )iCurrentMapSectorZ ) != gbWorldSectorZ  ) && is_client) //hayden (PBI only)
-		{
-			return (FALSE);
-		}
 	}
 
 	//if we are map screen sector inventory
 	if( fShowMapInventoryPool )
-	{
-		//dont allow it
-		return( FALSE );
-	}
-
-	//hayden
-	if( bExitToWhere == MAP_EXIT_TO_LAPTOP && !allowlaptop && is_networked /*&& (is_client || is_server)*/)
 	{
 		//dont allow it
 		return( FALSE );

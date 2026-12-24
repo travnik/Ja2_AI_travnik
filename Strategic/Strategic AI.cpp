@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "types.h"
@@ -35,7 +31,6 @@
 	#include "Scheduling.h"
 	#include "Map Information.h"
 	#include "interface dialogue.h"
-#endif
 
 #define SAI_VERSION		29
 
@@ -2339,11 +2334,29 @@ BOOLEAN StrategicAILookForAdjacentGroups( GROUP *pGroup )
 			//send them home.
 			if( GroupAtFinalDestination( pGroup ) )
 			{
-				//Wake up the queen now, if she hasn't woken up already.
-				WakeUpQueen();
+				// travnik: a lua-spawned raid group that arrives at an empty sector before the queen
+				// wakes up must be removed cleanly. Otherwise StrategicAILookForAdjacentGroups() returns
+				// FALSE without touching the group, CalculateNextMoveIntention() falls into the ONE_WAY
+				// branch and calls the no-op DeployGroupToSector() stub, leaving a stranded "floating
+				// group" (ubNextX/Y = 0, non-empty pWaypoints) that later fails ValidateGroup() on load.
+				if( pGroup->uiFlags & GROUPFLAG_RAID_GROUP )
+				{
+					// travnik: the raid group was created via CreateEnemyGroup() without deducting troops
+					// from any garrison, so RemovePGroup() has no side effects on the strategic AI.
+					RemovePGroup( pGroup );
+					return TRUE;
+				}
+
+				// travnik: this exception is only for the A9 starter group. Wake the queen (and send the
+				// group home) ONLY when the group is actually at the default arrival / SAI spawn sector.
+				// Otherwise a one-way group that reaches its destination while the queen is still asleep
+				// (e.g. a night-ambush raid group after the player left the sector) would prematurely
+				// activate the strategic AI via WakeUpQueen() -> MassFortifyTowns().
 				if( pGroup->ubSectorX == gGameExternalOptions.ubDefaultArrivalSectorX && pGroup->ubSectorY == gGameExternalOptions.ubDefaultArrivalSectorY ||
 						pGroup->ubSectorX == gModSettings.ubSAISpawnSectorX && pGroup->ubSectorY == gModSettings.ubSAISpawnSectorY )
 				{
+					//Wake up the queen now, if she hasn't woken up already.
+					WakeUpQueen();
 					SendGroupToPool( &pGroup );
 					if( !pGroup )
 					{ //Group was transferred to the pool
@@ -5215,22 +5228,11 @@ void LogStrategicMsg( STR8	str, ... )
 {
 	va_list argptr;
 	CHAR8	string[512];
-#ifndef USE_VFS
-	FILE *fp;
-
-	fp = fopen( "Strategic Decisions.txt", "a" );
-	if( !fp )
-		return;
-#endif
 	va_start(argptr, str );
 	vsprintf( string, str, argptr);
 	va_end(argptr);
 
-#ifndef USE_VFS
-	fprintf( fp, "%s\n", string );
-#else
 	SGP_LOG(s_stratD.id, string);
-#endif
 
 	if( gfDisplayStrategicAILogs )
 	{
@@ -5241,32 +5243,17 @@ void LogStrategicMsg( STR8	str, ... )
 		OutputDebugString( (LPCSTR)String( "%s\n", string ) );
 	}
 
-#ifndef USE_VFS
-	fclose( fp );
-#endif
 }
 
 void LogStrategicEvent( STR8	str, ... )
 {
 	va_list argptr;
 	CHAR8	string[512];
-#ifndef USE_VFS
-	FILE *fp;
-
-	fp = fopen( "Strategic Decisions.txt", "a" );
-	if( !fp )
-		return;
-#endif
 	va_start(argptr, str );
 	vsprintf( string, str, argptr);
 	va_end(argptr);
 
-#ifndef USE_VFS
-	fprintf( fp, "\n%S:\n", WORLDTIMESTR );
-	fprintf( fp, "%s\n", string );
-#else
 	SGP_LOG(s_stratD.id) << sgp::endl << WORLDTIMESTR << ":" << sgp::endl << string << sgp::endl;
-#endif
 	if( gfDisplayStrategicAILogs )
 	{
 		ScreenMsg( FONT_LTKHAKI, MSG_DIALOG, L"%S", string );
@@ -5275,25 +5262,11 @@ void LogStrategicEvent( STR8	str, ... )
 	{
 		OutputDebugString( (LPCSTR)String( "%s\n", string ) );
 	}
-#ifndef USE_VFS
-	fclose( fp );
-#endif
 }
 
 void ClearStrategicLog()
 {
-#ifndef USE_VFS
-	FILE *fp;
-	fp = fopen( "Strategic Decisions.txt", "w" );
-	if( !fp )
-		return;
-
-	fprintf( fp, "STRATEGIC LOG\n" );
-
-	fclose( fp );
-#else
 	SGP_LOG(s_stratD.id) << sgp::flush;
-#endif
 }
 #endif
 
@@ -5589,84 +5562,6 @@ void RequestHighPriorityGarrisonReinforcements( INT32 iGarrisonID, UINT8 ubSoldi
 	ubDstSectorX = (UINT8)SECTORX( gGarrisonGroup[ iGarrisonID ].ubSectorID );
 	ubDstSectorY = (UINT8)SECTORY( gGarrisonGroup[ iGarrisonID ].ubSectorID );
 	
-	/* // Comment code calling reinforcements from patrol groups as they will not be replenished subsequently
-	if( iBestIndex != -1 )
-	{ //Send the group to the garrison
-		pGroup = GetGroup( gPatrolGroup[ iBestIndex ].ubGroupID );
-		if( pGroup->ubGroupSize > ubSoldiersRequested && pGroup->ubGroupSize - ubSoldiersRequested >= gubMinEnemyGroupSize )
-		{ //Split the group, and send to location
-			GROUP *pNewGroup;
-			pNewGroup = CreateNewEnemyGroupDepartingFromSector( (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ), 0, 0, 0 );
-			//Transfer the troops from group to new group
-			if( pGroup->pEnemyGroup->ubNumTroops >= ubSoldiersRequested )
-			{ //All of them are troops, so do it in one shot.
-				pGroup->pEnemyGroup->ubNumTroops -= ubSoldiersRequested;
-				pGroup->ubGroupSize -= ubSoldiersRequested;
-				pNewGroup->pEnemyGroup->ubNumTroops = ubSoldiersRequested;
-				pNewGroup->ubGroupSize += ubSoldiersRequested;
-				ValidateLargeGroup( pGroup );
-				ValidateLargeGroup( pNewGroup );
-			}
-			else while( ubSoldiersRequested )
-			{ //There aren't enough troops, so transfer other types when we run out of troops, prioritizing admins, then elites.
-				if( pGroup->pEnemyGroup->ubNumTroops )
-				{
-					pGroup->pEnemyGroup->ubNumTroops--;
-					pGroup->ubGroupSize--;
-					pNewGroup->pEnemyGroup->ubNumTroops++;
-					pNewGroup->ubGroupSize++;
-					ubSoldiersRequested--;
-					ValidateLargeGroup( pGroup );
-					ValidateLargeGroup( pNewGroup );
-				}
-				else if( pGroup->pEnemyGroup->ubNumAdmins )
-				{
-					pGroup->pEnemyGroup->ubNumAdmins--;
-					pGroup->ubGroupSize--;
-					pNewGroup->pEnemyGroup->ubNumAdmins++;
-					pNewGroup->ubGroupSize++;
-					ubSoldiersRequested--;
-					ValidateLargeGroup( pGroup );
-					ValidateLargeGroup( pNewGroup );
-				}
-				else if( pGroup->pEnemyGroup->ubNumElites )
-				{
-					pGroup->pEnemyGroup->ubNumElites--;
-					pGroup->ubGroupSize--;
-					pNewGroup->pEnemyGroup->ubNumElites++;
-					pNewGroup->ubGroupSize++;
-					ubSoldiersRequested--;
-					ValidateLargeGroup( pGroup );
-					ValidateLargeGroup( pNewGroup );
-				}
-				else
-				{
-					AssertMsg( 0, "Strategic AI group transfer error.	KM : 0" );
-					return;
-				}
-			}
-			pNewGroup->ubOriginalSector = (UINT8)SECTOR( ubDstSectorX, ubDstSectorY );
-			gGarrisonGroup[ iGarrisonID ].ubPendingGroupID = pNewGroup->ubGroupID;
-			RecalculatePatrolWeight( iBestIndex );
-
-			MoveSAIGroupToSector( &pNewGroup, gGarrisonGroup[ iGarrisonID ].ubSectorID, EVASIVE, REINFORCEMENTS );
-		}
-		else
-		{ //Send the whole group and kill it's patrol assignment.
-			gPatrolGroup[ iBestIndex ].ubGroupID = 0;
-			gGarrisonGroup[ iGarrisonID ].ubPendingGroupID = pGroup->ubGroupID;
-			pGroup->ubOriginalSector = (UINT8)SECTOR( ubDstSectorX, ubDstSectorY );
-			RecalculatePatrolWeight( iBestIndex );
-			//The ONLY case where the group is told to move somewhere else when they could be BETWEEN sectors.	The movegroup functions
-			//don't work if this is the case.	Teleporting them to their previous sector is the best and easiest way to deal with this.
-			SetEnemyGroupSector( pGroup, (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ) );
-
-			MoveSAIGroupToSector( &pGroup, gGarrisonGroup[ iGarrisonID ].ubSectorID, EVASIVE, REINFORCEMENTS );
-			ValidateGroup( pGroup );
-		}
-	}
-	else
-	*/
 	{ //There are no groups that have enough troops. Send a new force from the palace instead.
 		if ( giReinforcementPool > 0 )
 		{
@@ -6191,6 +6086,12 @@ void ReassignAIGroup( GROUP **pGroup )
  Ensure_RepairedGarrisonGroup( &gGarrisonGroup, &giGarrisonArraySize );	/* added NULL fix, 2007-03-03, Sgt. Kolja */
 	ClearPreviousAIGroupAssignment( *pGroup );
 
+	// travnik: a reassigned group may still carry one-shot raid/ambush flags (set by the night-ambush
+	// Lua script). ReassignAIGroup() is reached from HandleNonCombatGroupArrival(), which returns early
+	// before clearing uiFlags, so those flags would otherwise leak onto the new route and force an
+	// ENEMY_AMBUSH_CODE on the next encounter even far from a forest. Clear them here.
+	(*pGroup)->uiFlags &= ~( GROUPFLAG_RAID_GROUP | GROUPFLAG_HIGH_POTENTIAL_FOR_AMBUSH );
+
 	//First thing to do, is teleport the group to be AT the sector he is currently moving from.	Otherwise, the
 	//strategic pathing can break if the group is between sectors upon reassignment.
 	SetEnemyGroupSector( *pGroup, ubSectorID );
@@ -6560,6 +6461,11 @@ void MoveSAIGroupToSector( GROUP **pGroup, UINT8 ubSectorID, UINT32 uiMoveCode, 
 
 	(*pGroup)->pEnemyGroup->ubIntention = ubIntention;
 	(*pGroup)->ubMoveType = ONE_WAY;
+
+	// travnik: drop one-shot raid/ambush flags whenever an enemy group is re-tasked. These are set by the
+	// night-ambush Lua script for a single trip; if the group is redirected (reinforcement/patrol/pursuit)
+	// they must not carry over to the new order, otherwise the next encounter becomes a forced ambush.
+	(*pGroup)->uiFlags &= ~( GROUPFLAG_RAID_GROUP | GROUPFLAG_HIGH_POTENTIAL_FOR_AMBUSH );
 
 	if( (*pGroup)->ubSectorX == ubDstSectorX && (*pGroup)->ubSectorY == ubDstSectorY )
 	{ //The destination sector is the current location.	Instead of causing code logic problems,

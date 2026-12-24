@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "laptop.h"
 	#include "insurance.h"
 	#include "insurance Contract.h"
@@ -26,7 +23,6 @@
 	#include "Assignments.h"
 	#include "Map Screen Interface.h"
 	#include "Interface.h"				// added by Flugente
-#endif
 #include <vector>
 
 #ifdef JA2UB
@@ -192,7 +188,7 @@ BOOLEAN		AreAnyAimMercsOnTeam( );
 
 void GameInitInsuranceContract()
 {
-	gsCurrentInsuranceMercIndex = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	gsCurrentInsuranceMercIndex = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 }
 
 
@@ -394,7 +390,7 @@ void RenderInsuranceContract()
 
 
 	sNextMercID =	gsCurrentInsuranceMercIndex;
-	while( ( ubCount < gubNumberofDisplayedInsuranceGrids ) && ( sNextMercID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID ) )
+	while( ( ubCount < gubNumberofDisplayedInsuranceGrids ) && ( sNextMercID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID ) )
 	{
 		sMercID = gubInsuranceMercArray[ sNextMercID ];
 
@@ -946,8 +942,8 @@ INT8 CountInsurableMercs()
 	INT8					bCount=0;
 
 	// Set locator to first merc
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
 	{
@@ -1093,8 +1089,8 @@ void DailyUpdateOfInsuredMercs()
 	INT16		bLastTeamID;
 	SOLDIERTYPE		*pSoldier;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
 	{
@@ -1253,8 +1249,8 @@ void BuildInsuranceArray()
 	SOLDIERTYPE		*pSoldier;
 	INT16					bLastTeamID;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 	gsMaxPlayersOnTeam = 0;
 
 	// store profile #s of all insurable mercs in an array
@@ -1424,6 +1420,20 @@ void EndInsuranceInvestigation(UINT8	ubPayoutID)
 		}		
 #else
 		AddEmailWithSpecialData(INSUR_1HOUR_FRAUD, INSUR_1HOUR_FRAUD_LENGTH, INSURANCE_COMPANY, GetWorldTotalMin(), LaptopSaveInfo.pLifeInsurancePayouts[ubPayoutID].iPayOutPrice, LaptopSaveInfo.pLifeInsurancePayouts[ubPayoutID].ubMercID, TYPE_EMAIL_EMAIL_EDT, TYPE_E_NONE);
+#endif
+	}
+	// sevenfm_AI: also deny payout when death was flagged as SUSPICIOUS_DEATH (e.g. friendly fire / no enemies)
+	else if (gMercProfiles[LaptopSaveInfo.pLifeInsurancePayouts[ubPayoutID].ubMercID].ubSuspiciousDeath == SUSPICIOUS_DEATH)
+	{
+		// fraud, no payout!
+#ifdef JA2UB
+		if( gubQuest[ QUEST_FIX_LAPTOP ] == QUESTDONE || gGameUBOptions.LaptopQuestEnabled == FALSE )
+		{
+			if ( gGameUBOptions.LaptopLinkInsurance == TRUE )
+				AddEmailWithSpecialData( INSUR_CHEAT_FRAUD, INSUR_CHEAT_FRAUD_LENGTH, INSURANCE_COMPANY, GetWorldTotalMin(), LaptopSaveInfo.pLifeInsurancePayouts[ ubPayoutID ].iPayOutPrice, LaptopSaveInfo.pLifeInsurancePayouts[ ubPayoutID ].ubMercID, TYPE_EMAIL_INSURANCE_COMPANY_EMAIL_JA2_EDT, TYPE_E_INSURANCE_L2 );
+		}
+#else
+		AddEmailWithSpecialData( INSUR_CHEAT_FRAUD, INSUR_CHEAT_FRAUD_LENGTH, INSURANCE_COMPANY, GetWorldTotalMin(), LaptopSaveInfo.pLifeInsurancePayouts[ ubPayoutID ].iPayOutPrice, LaptopSaveInfo.pLifeInsurancePayouts[ ubPayoutID ].ubMercID, TYPE_EMAIL_EMAIL_EDT, TYPE_E_NONE );
 #endif
 	}
 	else
@@ -1777,7 +1787,7 @@ BOOLEAN AreAnyAimMercsOnTeam()
 {
 	SOLDIERTYPE *pSoldier = NULL;
 
-	for (int cnt = 0; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++cnt)
+	for (int cnt = 0; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++cnt)
 	{
 		pSoldier = MercPtrs[cnt];
 
