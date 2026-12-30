@@ -48,7 +48,7 @@
     <ClCompile Include="..\..\pngwutil.c" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{94BA4C03-5EDB-5239-A3B4-FB5D24D5B1B0}</ProjectGuid>
+    <ProjectGuid>{631E2BC9-BFDE-514F-B83E-0F6C6E630C65}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>libpng</RootNamespace>
     <ProjectName>libpng</ProjectName>
@@ -115,8 +115,6 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <IntDir>..\..\..\..\build\VS2026\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'">
     <IntDir>..\..\..\..\build\VS2026\$(ProjectName)_$(Configuration)\</IntDir>
@@ -124,8 +122,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <OutDir>..\..\..\..\lib\VS2026\$(Configuration)\</OutDir>
     <IntDir>..\..\..\..\build\VS2026\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'">
     <OutDir>..\..\..\..\lib\VS2026\$(Configuration)\</OutDir>

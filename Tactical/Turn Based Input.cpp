@@ -43,6 +43,7 @@
 #include "soldier profile.h"
 #include "soldier create.h"
 #include "soldier add.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 #include "dialogue control.h"
 #include "interface dialogue.h"
 #include "opplist.h"
@@ -58,6 +59,7 @@
 #include "SaveLoadGame.h"
 #include "los.h"
 #include "Exit Grids.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "Strategic Exit GUI.h"
 #include "auto bandage.h"
 #include	"Options Screen.h"
@@ -734,6 +736,12 @@ void	QueryTBLeftButton( UINT32 *puiNewEvent )
 												{
 													if(	GetSoldier( &pSoldier, gusSelectedSoldier ) )
 													{
+														// sevenfm_AI: single-click toggle/activate binoculars recon watching mode
+														if ( BinocsRecon::HandleActionModeClick( pSoldier, puiNewEvent ) )
+														{
+															break;
+														}
+
 														if ( !HandleUIReloading( pSoldier ) )
 														{
 															// ATE: Reset refine aim..
@@ -4078,7 +4086,12 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				break;
 
 			case 'j':
-				if( fAlt )
+				// sevenfm_AI: Ctrl+Alt+J exports the in-save campaign log to Logs\SaveCampaignLog.txt
+				if ( fCtrl && fAlt )
+				{
+					CampaignLog::HandleDumpHotkey();
+				}
+				else if( fAlt )
 				{
 					if ( CHEATER_CHEAT_LEVEL( ) )
 					{
@@ -5051,7 +5064,9 @@ BOOLEAN HandleCheckForExitArrowsInput( BOOLEAN fAdjustConfirm )
 			}
 			else
 			{
-				if ( !GetMouseMapPos( &usMapPos ) )
+				// sevenfm_AI: recheck exit grid in case mouse moved off it since cursor update (ported from 1dot13)
+				EXITGRID ExitGrid;
+				if ( !GetMouseMapPos( &usMapPos ) || !GetExitGrid( usMapPos, &ExitGrid ) )
 				{
 					return( FALSE );
 				}

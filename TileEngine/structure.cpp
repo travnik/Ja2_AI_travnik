@@ -42,6 +42,7 @@
 #include "overhead.h"
 #include "message.h"
 #include "Explosion Control.h"
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 // anv: for ramming people with vehicles
 #include "Soldier macros.h"
 #include "Overhead.h"
@@ -1259,6 +1260,15 @@ STRUCTURE * InternalAddStructureToWorld(INT32 sBaseGridNo, INT8 bLevel, DB_STRUC
 	pBaseStructure = ppStructure[BASE_TILE];
 	pLevelNode->pStructureData = pBaseStructure;
 
+	// sevenfm_AI: invalidate cached 2.5D visibility tile summaries for non-person structure changes
+	if ((pDBStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE)) == 0)
+	{
+		for (ubLoop = BASE_TILE; ubLoop < pDBStructure->ubNumberOfTiles; ubLoop++)
+		{
+			AIVisibilityMap::MarkTileDirty(ppStructure[ubLoop]->sGridNo);
+		}
+	}
+
 	MemFree(ppStructure);
 	// And we're done! return a pointer to the base structure!
 
@@ -1348,7 +1358,7 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 	if (TileIsOutOfBounds(pBaseStructure->sGridNo))
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "DeleteStructureFromWorld: invalid structure grid, skipped" );
+		sgp::LogAssertDiagnostic( "DeleteStructureFromWorld: invalid structure grid, skipped" );
 #endif
 		return(FALSE);
 	}
@@ -1369,6 +1379,7 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 	ppTile = pBaseStructure->pDBStructureRef->ppTile;
 	sBaseGridNo = pBaseStructure->sGridNo;
 	ubNumberOfTiles = pBaseStructure->pDBStructureRef->pDBStructure->ubNumberOfTiles;
+	BOOLEAN fMarkVisDirty = ((pBaseStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE)) == 0);
 	// Free all the tiles
 	for (ubLoop = BASE_TILE; ubLoop < ubNumberOfTiles; ubLoop++)
 	{
@@ -1380,6 +1391,11 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 		if (pCurrent)
 		{
 			DeleteStructureFromTile(&gpWorldLevelData[sGridNo], pCurrent);
+			// sevenfm_AI: invalidate cached 2.5D visibility tile summary on non-person structure removal
+			if (fMarkVisDirty)
+			{
+				AIVisibilityMap::MarkTileDirty(sGridNo);
+			}
 		}
 
 		if (!gfEditMode && (fRecompileMPs))
@@ -1649,7 +1665,7 @@ STRUCTURE* FindLastStructure(INT32 sGridNo, UINT32 fFlags)
 		if (++uiSearchGuard > MAX_STRUCTURE_SEARCH_STEPS)
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "FindLastStructure: structure list looks cyclic, aborting" );
+			sgp::LogAssertDiagnostic( "FindLastStructure: structure list looks cyclic, aborting" );
 #endif
 			return(NULL);
 		}
@@ -1702,7 +1718,7 @@ STRUCTURE * FindStructureByID(INT32 sGridNo, UINT16 usStructureID)
 		if (++uiSearchGuard > MAX_STRUCTURE_SEARCH_STEPS)
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "FindStructureByID: structure list looks cyclic, aborting" );
+			sgp::LogAssertDiagnostic( "FindStructureByID: structure list looks cyclic, aborting" );
 #endif
 			return(NULL);
 		}
@@ -1910,52 +1926,20 @@ UINT8 StructureHitPoints(INT32 sSpot, INT8 bLevel)
 
 INT8 GetStructureTargetHeight(INT32 sGridNo, BOOLEAN fOnRoof)
 {
-	STRUCTURE *		pCurrent;
-	INT8					iHeight;
-	INT8					iTallest = 0;
-	INT16					sDesiredHeight;
+	// sevenfm_AI: only prioritize doors/openables on the targeted level (ported from 1dot13)
+	const INT16 sDesiredHeight = fOnRoof ? STRUCTURE_ON_ROOF : STRUCTURE_ON_GROUND;
+	const UINT32 fFlags = STRUCTURE_DOOR | STRUCTURE_OPENABLE;
 
-	if (fOnRoof)
+	for ( STRUCTURE *pCurrent = FindStructure( sGridNo, fFlags ); pCurrent != NULL; pCurrent = FindNextStructure( pCurrent, fFlags ) )
 	{
-		sDesiredHeight = STRUCTURE_ON_ROOF;
-	}
-	else
-	{
-		sDesiredHeight = STRUCTURE_ON_GROUND;
-	}
-
-	// prioritize openable structures and doors
-	pCurrent = FindStructure(sGridNo, (STRUCTURE_DOOR | STRUCTURE_OPENABLE));
-	if (pCurrent)
-	{
-		// use this structure
-		if (pCurrent->fFlags & STRUCTURE_DOOR)
+		if ( pCurrent->sCubeOffset == sDesiredHeight )
 		{
-			iTallest = 3; // don't aim at the very top of the door
-		}
-		else
-		{
-			iTallest = StructureHeight(pCurrent);
+			// don't aim at the very top of the door
+			return (pCurrent->fFlags & STRUCTURE_DOOR) ? 3 : StructureHeight( pCurrent );
 		}
 	}
-	else
-	{
-		pCurrent = gpWorldLevelData[sGridNo].pStructureHead;
-		while (pCurrent != NULL)
-		{
-			if (pCurrent->sCubeOffset == sDesiredHeight)
-			{
-				iHeight = StructureHeight(pCurrent);
 
-				if (iHeight > iTallest)
-				{
-					iTallest = iHeight;
-				}
-			}
-			pCurrent = pCurrent->pNext;
-		}
-	}
-	return(iTallest);
+	return GetTallestStructureHeight( sGridNo, fOnRoof );
 }
 
 
@@ -2104,19 +2088,22 @@ BOOLEAN DamageStructure(STRUCTURE * pStructure, UINT8 ubDamage, UINT8 ubReason, 
 		ubDamage = 0;
 	}
 
-	if (ubOwner != NOBODY && MercPtrs[ubOwner])
+	// sevenfm_AI: only suppress direct gunfire structure damage for flame weapons (and inspect underbarrel weapon via GetUsedWeapon)
+	if (ubReason == STRUCTURE_DAMAGE_GUNFIRE && ubOwner != NOBODY && MercPtrs[ubOwner])
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ubOwner];
-		UINT16 usWeapon = MercPtrs[ubOwner]->inv[MercPtrs[ubOwner]->ubAttackingHand].usItem;
-		UINT8 ubCalibre = Weapon[usWeapon].ubCalibre;
-		UINT8 ubAmmoType = MercPtrs[ubOwner]->inv[MercPtrs[ubOwner]->ubAttackingHand][0]->data.gun.ubGunAmmoType;
-		UINT32 usAmmoFlag = AmmoTypes[ubAmmoType].ammoflag;
-
-		//ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"owner %d %s weapon %d ammo type %d calibre %d ammo flag %d", ubOwner, pSoldier->GetName(), usWeapon, ubAmmoType, ubCalibre, usAmmoFlag);
-		if (usWeapon == FLAMETHROWER || usAmmoFlag & AMMOFLAG_FLAME)
+		OBJECTTYPE *pUsedObj = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
+		if (pUsedObj != NULL && pUsedObj->exists() && Item[pUsedObj->usItem].usItemClass == IC_GUN)
 		{
-			// sevenfm: no damage to structure from flame ammo
-			return FALSE;
+			UINT16 usWeapon = pUsedObj->usItem;
+			UINT8 ubAmmoType = (*pUsedObj)[0]->data.gun.ubGunAmmoType;
+			UINT32 usAmmoFlag = AmmoTypes[ubAmmoType].ammoflag;
+
+			if (usWeapon == FLAMETHROWER || (usAmmoFlag & AMMOFLAG_FLAME))
+			{
+				// sevenfm: no damage to structure from flame ammo
+				return FALSE;
+			}
 		}
 	}
 

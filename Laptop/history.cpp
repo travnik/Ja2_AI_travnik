@@ -13,6 +13,7 @@
 	#include "text.h"
 	#include "message.h"
 	#include "LaptopSave.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 #define TOP_X											LAPTOP_SCREEN_UL_X
@@ -53,7 +54,6 @@
 #define BTN_Y											iScreenHeightOffset + 53
 
 // graphics handles
-extern UINT32 guiTITLE; // symbol already defined in laptop.cpp (jonathanl)
 //UINT32 guiGREYFRAME;
 extern UINT32 guiTOP; // symbol already defined in finances.cpp (jonathanl)
 //UINT32 guiMIDDLE;
@@ -333,11 +333,6 @@ BOOLEAN LoadHistory( void )
 	VOBJECT_DESC	VObjectDesc;
 	// load History video objects into memory
 
-	// title bar
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\programtitlebar.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &guiTITLE));
-
 	// top portion of the screen background
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("LAPTOP\\historywindow.sti", VObjectDesc.ImageFile);
@@ -370,7 +365,6 @@ void RemoveHistory( void )
 	// delete history video objects from memory
 	DeleteVideoObjectFromIndex(guiLONGLINE);
 	DeleteVideoObjectFromIndex(guiTOP);
-	DeleteVideoObjectFromIndex(guiTITLE);
 	DeleteVideoObjectFromIndex(guiSHADELINE);
 
 	return;
@@ -382,11 +376,8 @@ void RenderHistoryBackGround( void )
 	// render generic background for history system
 	HVOBJECT hHandle;
 
-	// get title bar object
-	GetVideoObject(&hHandle, guiTITLE);
-
-	// blt title bar to screen
-	BltVideoObject(FRAME_BUFFER, hHandle, 0,TOP_X, TOP_Y -2 , VO_BLT_SRCTRANSPARENCY,NULL);
+	// sevenfm_AI: reuse shared laptop title bar (ported from 1dot13)
+	BlitLaptopTitleBar();
 
 
 	// get and blt the top part of the screen, video object and blt to screen
@@ -913,7 +904,8 @@ void DrawHistoryRecordsText( void )
 	//FindFontCenterCoordinates(RECORD_DATE_X + RECORD_DATE_WIDTH,0,RECORD_HISTORY_WIDTH,0,	pHistoryStrings[pCurHistory->ubCode], HISTORY_TEXT_FONT,&usX, &usY);
 		ProcessHistoryTransactionString(sString, pCurHistory);
 //	mprintf(RECORD_DATE_X + RECORD_DATE_WIDTH + 25, RECORD_Y + ( iCounter * ( BOX_HEIGHT ) ) + 3, pHistoryStrings[pCurHistory->ubCode] );
-		mprintf(RECORD_DATE_X + RECORD_LOCATION_WIDTH +RECORD_DATE_WIDTH + 15, RECORD_Y + ( iCounter * ( BOX_HEIGHT ) ) + 3, sString );
+		// sevenfm_AI: pass L"%s" so literal '%' characters in history text can never be interpreted as printf format specifiers
+		mprintf(RECORD_DATE_X + RECORD_LOCATION_WIDTH +RECORD_DATE_WIDTH + 15, RECORD_Y + ( iCounter * ( BOX_HEIGHT ) ) + 3, L"%s", sString );
 
 
 		// no location
@@ -1072,6 +1064,12 @@ void DisplayPageNumberAndDateRange( void )
 void ProcessHistoryTransactionString(STR16 pString, HistoryUnitPtr pHistory)
 {
 	CHAR16 sString[ 128 ];
+
+	// sevenfm_AI: allow active campaign mod to format custom or overlapping history codes
+	if ( CampaignMod::GetCustomHistoryText( pHistory->ubCode, pHistory->ubSecondCode, pHistory->sSectorX, pHistory->sSectorY, pString, 512 ) )
+	{
+		return;
+	}
 
 	switch( pHistory->ubCode)
 	{

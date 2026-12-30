@@ -49,6 +49,7 @@
 #include "MilitiaSquads.h"
 #include "Vehicles.h"
 #include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #ifdef JA2UB
 #include "Ja25Update.h"
@@ -5218,8 +5219,13 @@ void PlayerGroupArrivedSafelyInSector( GROUP *pGroup, BOOLEAN fCheckForNPCs )
 	Assert( pGroup->fPlayer );
 
 
+	// sevenfm_AI: allow campaign mod to intercept sector entry before generic NPC prompts (e.g. Legion 2 border checkpoints)
+	if ( fCheckForNPCs && CampaignMod::OnPlayerGroupEnteringSector( pGroup ) )
+	{
+		fPlayerPrompted = TRUE;
+	}
 	// if we haven't already checked for NPCs, and the group isn't empty
-	if ( fCheckForNPCs && ( HandlePlayerGroupEnteringSectorToCheckForNPCsOfNote( pGroup ) == TRUE ) )
+	else if ( fCheckForNPCs && ( HandlePlayerGroupEnteringSectorToCheckForNPCsOfNote( pGroup ) == TRUE ) )
 	{
 		// wait for player to answer/confirm prompt before doing anything else
 		fPlayerPrompted = TRUE;

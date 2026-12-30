@@ -33,6 +33,7 @@
 	#include "Campaign Types.h"
 	#include "Squads.h"
 	#include "Random.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #define MAX_MEANWHILE_PROFILES	10
 
@@ -308,6 +309,12 @@ void RecountNPCSaves( void )
 
 void ScheduleMeanwhileEvent( MEANWHILE_DEFINITION *pMeanwhileDef, UINT32 uiTime )
 {
+	// sevenfm_AI: allow active campaign mod to disable vanilla Arulco meanwhiles
+	if ( !CampaignMod::AllowVanillaMeanwhiles() )
+	{
+		return;
+	}
+
 	// event scheduled to happen before, ignore
 	if( GetMeanWhileFlag( pMeanwhileDef->ubMeanwhileID )== TRUE )
 	{
@@ -346,6 +353,12 @@ void ScheduleMeanwhileEvent( MEANWHILE_DEFINITION *pMeanwhileDef, UINT32 uiTime 
 BOOLEAN BeginMeanwhile( UINT8 ubMeanwhileID )
 {
 	INT32 cnt;
+
+	// sevenfm_AI: allow active campaign mod to disable vanilla Arulco meanwhiles
+	if ( !CampaignMod::AllowVanillaMeanwhiles() )
+	{
+		return FALSE;
+	}
 
 	// copy meanwhile data from array to structure for current
 	memcpy( &gCurrentMeanwhileDef, &(gMeanwhileDef[ubMeanwhileID]), sizeof( MEANWHILE_DEFINITION ) );
@@ -392,6 +405,12 @@ void BringupMeanwhileBox( )
 
 void CheckForMeanwhileOKStart( )
 {
+	// sevenfm_AI: allow active campaign mod to disable vanilla Arulco meanwhiles
+	if ( !CampaignMod::AllowVanillaMeanwhiles() )
+	{
+		return;
+	}
+
 	if ( gfMeanwhileTryingToStart )
 	{
 		// Are we in prebattle interface?
@@ -678,6 +697,12 @@ BOOLEAN AreInMeanwhile( )
 {
 	STRATEGICEVENT *curr;
 
+	// sevenfm_AI: allow active campaign mod to disable vanilla Arulco meanwhiles
+	if ( !CampaignMod::AllowVanillaMeanwhiles() )
+	{
+		return FALSE;
+	}
+
 	//KM:	April 6, 1999
 	//Tactical traversal needs to take precedence over meanwhile events.	When tactically traversing, we
 	//expect to make it to the other side without interruption.
@@ -904,7 +929,7 @@ void DoneFadeOutMeanwhileOnceDone( )
 	else
 	{
 		#ifdef _DEBUG
-			LogAssertDiagnostic( "TrashWorld call: Meanwhile done fade out" );
+			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: Meanwhile done fade out" );
 		#endif
 		TrashWorld( );
 		// NB no world is loaded!
@@ -1340,6 +1365,12 @@ void HandleFirstBattleEndingWhileInTown( INT16 sSectorX, INT16 sSectorY, INT16 b
 {
 	INT8 bTownId = 0;
 	INT16 sSector = 0;
+
+	// sevenfm_AI: allow active campaign mod to disable vanilla Arulco meanwhiles
+	if ( !CampaignMod::AllowVanillaMeanwhiles() )
+	{
+		return;
+	}
 
 	if ( GetMeanWhileFlag( END_OF_PLAYERS_FIRST_BATTLE ) )
 	{

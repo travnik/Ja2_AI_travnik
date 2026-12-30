@@ -27,6 +27,7 @@
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -441,7 +442,11 @@ void HandleNPCSystemEvent( UINT32 uiEvent )
 #ifdef JA2UB
 // no UB
 #else
-				AddEmail( ENRICO_MIGUEL, ENRICO_MIGUEL_LENGTH, MAIL_ENRICO, GetWorldTotalMin(), -1, -1 , TYPE_EMAIL_EMAIL_EDT);
+				// sevenfm_AI: suppress vanilla Enrico/Miguel email in campaign mods that replace the storyline
+				if ( CampaignMod::AllowVanillaEnricoEmails() )
+				{
+					AddEmail( ENRICO_MIGUEL, ENRICO_MIGUEL_LENGTH, MAIL_ENRICO, GetWorldTotalMin(), -1, -1 , TYPE_EMAIL_EMAIL_EDT);
+				}
 #endif
 				break;
 
@@ -717,6 +722,9 @@ void HandleEarlyMorningEvents( void )
 		CheckForMissingHospitalSupplies();
 	}
 #endif
+
+	// sevenfm_AI: notify active campaign mod of early morning update
+	CampaignMod::OnEarlyMorningUpdate();
 }
 
 void MakeCivGroupHostileOnNextSectorEntrance( UINT8 ubCivGroup )

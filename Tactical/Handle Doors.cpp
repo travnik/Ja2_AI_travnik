@@ -48,6 +48,7 @@
 #include "mercs.h"
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 BOOLEAN gfSetPerceivedDoorState = FALSE;
 
@@ -453,36 +454,44 @@ void ProcessImplicationsOfPCMessingWithDoor( SOLDIERTYPE * pSoldier )
 	//UINT8						ubRoom;
 	UINT16	usRoom;
 	SOLDIERTYPE *		pGoon;
-	// if player is hacking at a door in the brothel and a kingpin guy can see him
-	if ( (InARoom( pSoldier->sGridNo, &usRoom ) && IN_BROTHEL( usRoom )) || (gWorldSectorX == 5 && gWorldSectorY == MAP_ROW_D && gbWorldSectorZ == 0 && (pSoldier->sGridNo == gModSettings.iBrothelDoor1 || pSoldier->sGridNo == gModSettings.iBrothelDoor2 || pSoldier->sGridNo == gModSettings.iBrothelDoor3 ) ) )//11010,11177,11176
-	{
-		UINT8		ubLoop;
 
-		// see if a kingpin goon can see us
-		for ( ubLoop = gTacticalStatus.Team[ CIV_TEAM ].bFirstID; ubLoop <= gTacticalStatus.Team[ CIV_TEAM ].bLastID; ubLoop++ )
+	// sevenfm_AI: notify active campaign mod of player messing with door
+	CampaignMod::OnDoorTouched( pSoldier );
+
+	// sevenfm_AI: skip vanilla Arulco brothel and Tixa door reactions in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		// if player is hacking at a door in the brothel and a kingpin guy can see him
+		if ( (InARoom( pSoldier->sGridNo, &usRoom ) && IN_BROTHEL( usRoom )) || (gWorldSectorX == 5 && gWorldSectorY == MAP_ROW_D && gbWorldSectorZ == 0 && (pSoldier->sGridNo == gModSettings.iBrothelDoor1 || pSoldier->sGridNo == gModSettings.iBrothelDoor2 || pSoldier->sGridNo == gModSettings.iBrothelDoor3 ) ) )//11010,11177,11176
 		{
-			pGoon = MercPtrs[ ubLoop ];
-			if ( pGoon->ubCivilianGroup == KINGPIN_CIV_GROUP && pGoon->bActive && pGoon->bInSector && pGoon->stats.bLife >= OKLIFE && pGoon->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY )
+			UINT8		ubLoop;
+
+			// see if a kingpin goon can see us
+			for ( ubLoop = gTacticalStatus.Team[ CIV_TEAM ].bFirstID; ubLoop <= gTacticalStatus.Team[ CIV_TEAM ].bLastID; ubLoop++ )
 			{
-				MakeCivHostile( pGoon );
-				if ( ! (gTacticalStatus.uiFlags & INCOMBAT) )
+				pGoon = MercPtrs[ ubLoop ];
+				if ( pGoon->ubCivilianGroup == KINGPIN_CIV_GROUP && pGoon->bActive && pGoon->bInSector && pGoon->stats.bLife >= OKLIFE && pGoon->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY )
 				{
-					EnterCombatMode( pGoon->bTeam );
+					MakeCivHostile( pGoon );
+					if ( ! (gTacticalStatus.uiFlags & INCOMBAT) )
+					{
+						EnterCombatMode( pGoon->bTeam );
+					}
 				}
 			}
 		}
-	}
 
-	if ( gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
-	{
-		pGoon = FindSoldierByProfileID( WARDEN, FALSE );
-		if ( pGoon && pGoon->aiData.bAlertStatus < STATUS_RED && PythSpacesAway( pSoldier->sGridNo, pGoon->sGridNo ) <= 5 )
+		if ( gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
 		{
-			// alert her if she hasn't been alerted
-			pGoon->aiData.bAlertStatus = STATUS_RED;
-			CheckForChangingOrders( pGoon );
-			DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: tixa door"));
-			CancelAIAction( pGoon, TRUE );
+			pGoon = FindSoldierByProfileID( WARDEN, FALSE );
+			if ( pGoon && pGoon->aiData.bAlertStatus < STATUS_RED && PythSpacesAway( pSoldier->sGridNo, pGoon->sGridNo ) <= 5 )
+			{
+				// alert her if she hasn't been alerted
+				pGoon->aiData.bAlertStatus = STATUS_RED;
+				CheckForChangingOrders( pGoon );
+				DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: tixa door"));
+				CancelAIAction( pGoon, TRUE );
+			}
 		}
 	}
 
@@ -1316,7 +1325,8 @@ BOOLEAN HandleDoorsOpenClose( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE * 
 			}
 		}
 
-		if (gWorldSectorX == gModSettings.ubInitialPOWSectorX && gWorldSectorY == gModSettings.ubInitialPOWSectorY && gbWorldSectorZ == 0)
+		// sevenfm_AI: skip vanilla Arulco POW sector door check in total-conversion campaign mods
+		if (CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && gWorldSectorX == gModSettings.ubInitialPOWSectorX && gWorldSectorY == gModSettings.ubInitialPOWSectorY && gbWorldSectorZ == 0)
 		{
 			DoPOWPathChecks();
 		}

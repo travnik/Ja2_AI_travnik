@@ -45,6 +45,8 @@
 
 // anv: Waldo The Mechanic - for fact checking with helicopter
 #include "Vehicles.h"
+#include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 #define TESTQUESTS
 
@@ -62,6 +64,16 @@ extern void	GuaranteeAtLeastXItemsOfIndex( UINT8 ubArmsDealer, UINT16 usItemInde
 extern void GiveQuestRewardPoint( INT16 sQuestSectorX, INT16 sQuestsSectorY, INT8 bExpReward, UINT8 bException );
 
 extern void DebugQuestInfo(STR szOutput);
+
+// sevenfm_AI: bounds-checked lookup for QuestDescText (ported from 1dot13)
+extern STR16 QuestDescText[];
+
+STR16 QuestName( UINT8 ubQuest )
+{
+	static CHAR16 zNoName[] = L"";
+
+	return ( ubQuest < NUM_QUEST_NAMES ) ? QuestDescText[ ubQuest ] : zNoName;
+}
 
 STR szQuest[] = {
 	"QUEST_DELIVER_LETTER",
@@ -526,6 +538,12 @@ void SetFactTrue( UINT16 usFact )
 		DebugQuestInfo(String("guarantee X items of %d (GAS_CAN) for dealer %d (ARMS_DEALER_JAKE)", GAS_CAN, ARMS_DEALER_JAKE));
 	}
 
+	// sevenfm_AI: record state-changing fact flips in the in-save campaign log
+	if ( usFact < NUM_FACTS && !gubFact[usFact] )
+	{
+		CampaignLog::LogFactChanged( usFact, TRUE, FALSE );
+	}
+
 	gubFact[usFact] = TRUE;	
 }
 
@@ -541,6 +559,12 @@ void SetFactFalse( UINT16 usFact )
 		DebugQuestInfo(String("FACT_CONVO_MANUEL false"));
 	else
 		DebugQuestInfo(String("fact %d false", usFact));
+
+	// sevenfm_AI: record state-changing fact flips in the in-save campaign log
+	if ( usFact < NUM_FACTS && gubFact[usFact] )
+	{
+		CampaignLog::LogFactChanged( usFact, FALSE, FALSE );
+	}
 
 	gubFact[usFact] = FALSE;
 }
@@ -1131,6 +1155,11 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Quests");
 
 BOOLEAN CheckFact( UINT16 usFact, UINT8 ubProfileID )
 {
+	// sevenfm_AI: allow active campaign mod to evaluate custom or overlapping fact IDs
+	if ( CampaignMod::HandleCheckFact( usFact, ubProfileID ) )
+	{
+		return gubFact[ usFact ];
+	}
 
 
 //	LuaCheckFact ( usFact, ubProfileID, 0 );
@@ -1698,35 +1727,36 @@ BOOLEAN CheckFact( UINT16 usFact, UINT8 ubProfileID )
 			gubFact[usFact] = PCInSameRoom( ubProfileID );
 			break;
 
+		// sevenfm_AI: skip Arulco head-miner fact queries in total-conversion campaign mods
 		case FACT_PLAYER_SPOKE_TO_DRASSEN_MINER:
-			gubFact[usFact] = SpokenToHeadMiner( MINE_DRASSEN );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() ? SpokenToHeadMiner( MINE_DRASSEN ) : FALSE;
 			break;
 		case FACT_PLAYER_IN_CONTROLLED_DRASSEN_MINE:
-			gubFact[usFact] = ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_DRASSEN && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_DRASSEN && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
 			break;
 		case FACT_PLAYER_SPOKE_TO_CAMBRIA_MINER:
-			gubFact[usFact] = SpokenToHeadMiner( MINE_CAMBRIA );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() ? SpokenToHeadMiner( MINE_CAMBRIA ) : FALSE;
 			break;
 		case FACT_PLAYER_IN_CONTROLLED_CAMBRIA_MINE:
-			gubFact[usFact] = ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_CAMBRIA && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_CAMBRIA && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
 			break;
 		case FACT_PLAYER_SPOKE_TO_CHITZENA_MINER:
-			gubFact[usFact] = SpokenToHeadMiner( MINE_CHITZENA );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() ? SpokenToHeadMiner( MINE_CHITZENA ) : FALSE;
 			break;
 		case FACT_PLAYER_IN_CONTROLLED_CHITZENA_MINE:
-			gubFact[usFact] = ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_CHITZENA && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_CHITZENA && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
 			break;
 		case FACT_PLAYER_SPOKE_TO_ALMA_MINER:
-			gubFact[usFact] = SpokenToHeadMiner( MINE_ALMA );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() ? SpokenToHeadMiner( MINE_ALMA ) : FALSE;
 			break;
 		case FACT_PLAYER_IN_CONTROLLED_ALMA_MINE:
-			gubFact[usFact] = ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_ALMA && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_ALMA && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
 			break;
 		case FACT_PLAYER_SPOKE_TO_GRUMM_MINER:
-			gubFact[usFact] = SpokenToHeadMiner( MINE_GRUMM );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() ? SpokenToHeadMiner( MINE_GRUMM ) : FALSE;
 			break;
 		case FACT_PLAYER_IN_CONTROLLED_GRUMM_MINE:
-			gubFact[usFact] = ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_GRUMM && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
+			gubFact[usFact] = CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && ( GetIdOfMineForSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == MINE_GRUMM && !(StrategicMap[ gWorldSectorX + MAP_WORLD_X * gWorldSectorY ].fEnemyControlled) );
 			break;
 
 		case FACT_ENOUGH_LOYALTY_TO_TRAIN_MILITIA:
@@ -1853,6 +1883,8 @@ void InternalStartQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN 
 #ifdef LUA_QUESTS
 		LuaInternalQuest( ubQuest, sSectorX, sSectorY, fUpdateHistory, 1);
 #else
+	// sevenfm_AI: log quest state transitions in the in-save campaign log
+	UINT8 ubPrevQuestState = (ubQuest < MAX_QUESTS) ? gubQuest[ubQuest] : QUESTNOTSTARTED;
 	if ( gubQuest[ubQuest ] == QUESTNOTSTARTED )
 	{
 		gubQuest[ubQuest] = QUESTINPROGRESS;
@@ -1865,6 +1897,10 @@ void InternalStartQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN 
 	else
 	{
 		gubQuest[ubQuest] = QUESTINPROGRESS;
+	}
+	if ( ubQuest < MAX_QUESTS && gubQuest[ubQuest] != ubPrevQuestState )
+	{
+		CampaignLog::LogQuestChanged( ubQuest, ubPrevQuestState, gubQuest[ubQuest], 0 );
 	}
 #endif
 }
@@ -1949,6 +1985,8 @@ void InternalEndQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN fU
 		}
 	}
 
+	// sevenfm_AI: log quest completion in the in-save campaign log
+	UINT8 ubPrevEndQuestState = (ubQuest < MAX_QUESTS) ? gubQuest[ubQuest] : QUESTNOTSTARTED;
 	if ( gubQuest[ubQuest ] == QUESTINPROGRESS )
 	{	
 		gubQuest[ubQuest] = QUESTDONE;
@@ -1961,6 +1999,10 @@ void InternalEndQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN fU
 	else
 	{
 		gubQuest[ubQuest] = QUESTDONE;
+	}
+	if ( ubQuest < MAX_QUESTS && gubQuest[ubQuest] != ubPrevEndQuestState )
+	{
+		CampaignLog::LogQuestChanged( ubQuest, ubPrevEndQuestState, gubQuest[ubQuest], 1 );
 	}
 
 	if ( ubQuest == QUEST_RESCUE_MARIA )

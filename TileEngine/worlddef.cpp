@@ -63,6 +63,9 @@
 ///ddd
 	#include "gamesettings.h"
 	#include "editscreen.h"
+	#include "Feature/WindowPathing/WindowPathing.h"
+	#include "Feature/JumpOverPathing/JumpOverPathing.h"
+	#include "Feature/WireFencePathing/WireFencePathing.h"
 	//#include "Button Defines.h"
 	#include "Editor Taskbar Utils.h"
 
@@ -74,6 +77,7 @@
 
 // travnik: дополнительные типы тайлов для фортификаций
 #include "Feature/FortificationTiles/FortificationTiles.h"
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 
 #define	SET_MOVEMENTCOST( a, b, c, d )				( ( gubWorldMovementCosts[ a ][ b ][ c ] < d ) ? ( gubWorldMovementCosts[ a ][ b ][ c ] = d ) : 0 );
 #define	FORCE_SET_MOVEMENTCOST( a, b, c, d )	( gubWorldMovementCosts[ a ][ b ][ c ] = d )
@@ -273,7 +277,8 @@ void DOIT( )
 		{
 			pNewStruct = pStruct->pNext;
 
-			if ( pStruct->usIndex >= DEBRISWOOD1 && pStruct->usIndex <= DEBRISWEEDS10 )
+			// sevenfm_AI: match expanded DEBRISWEEDS tile-slot range
+			if ( pStruct->usIndex >= DEBRISWOOD1 && pStruct->usIndex <= DEBRISWEEDS100 )
 			{
 				AddObjectToHead( uiLoop, pStruct->usIndex );
 
@@ -352,7 +357,7 @@ BOOLEAN InitializeWorld( )
 void DeinitializeWorld()
 {
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: DeinitializeWorld" );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: DeinitializeWorld" );
 	#endif
 	TrashWorld();
 	if(gubGridNoMarkers)
@@ -365,6 +370,10 @@ void DeinitializeWorld()
 		MemFree(gusWorldRoomInfo);
 	if(gubWorldMovementCosts)
 		MemFree(gubWorldMovementCosts);
+	// sevenfm_AI: release runtime window/jump-over/wire-fence pathing flags alongside world movement costs
+	WindowPathing::Shutdown();
+	JumpOverPathing::Shutdown();
+	WireFencePathing::Shutdown();
 	if(gpWorldLevelData)
 		MemFree(gpWorldLevelData);
 #ifdef _DEBUG
@@ -899,6 +908,10 @@ void CompileTileMovementCosts( INT32 usGridNo )
 		}
 		if (gpWorldLevelData[usGridNo].pStructureHead == NULL)
 		{
+			// sevenfm_AI: mark off-visible tile for window, jump-over, and wire-fence pathing
+			WindowPathing::CompileTile( usGridNo );
+			JumpOverPathing::CompileTile( usGridNo );
+			WireFencePathing::CompileTile( usGridNo );
 			return;
 		}
 	}
@@ -1546,12 +1559,25 @@ void CompileTileMovementCosts( INT32 usGridNo )
 			}
 		}
 	}
+	// sevenfm_AI: update runtime jumpable window-edge, jump-over, landing, and cuttable wire-fence flags for this tile
+	WindowPathing::CompileTile( usGridNo );
+	JumpOverPathing::CompileTile( usGridNo );
+	WireFencePathing::CompileTile( usGridNo );
 }
 
 #define LOCAL_RADIUS 4
 
+// sevenfm_AI: monotonic generation bumped whenever world/local movement costs change (doors, walls, fences, map load)
+static UINT32 sguiWorldMovementCostGen = 1;
+
+UINT32 GetWorldMovementCostGeneration( void )
+{
+	return sguiWorldMovementCostGen;
+}
+
 void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT16		sCentreGridX, sCentreGridY;
@@ -1572,6 +1598,10 @@ void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 					gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 					gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 				}
+				// sevenfm_AI: clear cached window/jump-over/wire-fence flags before local recompilation
+				WindowPathing::ClearTile( usGridNo );
+				JumpOverPathing::ClearTile( usGridNo );
+				WireFencePathing::ClearTile( usGridNo );
 			}
 		}
 	}
@@ -1594,6 +1624,7 @@ void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 
 void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT16		sCentreGridX, sCentreGridY;
@@ -1608,6 +1639,10 @@ void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 			gubWorldMovementCosts[sCentreGridNo][bDirLoop][0] = 0;
 			gubWorldMovementCosts[sCentreGridNo][bDirLoop][1] = 0;
 		}
+		// sevenfm_AI: clear cached window/jump-over/wire-fence flags before single-tile recompilation
+		WindowPathing::ClearTile( sCentreGridNo );
+		JumpOverPathing::ClearTile( sCentreGridNo );
+		WireFencePathing::ClearTile( sCentreGridNo );
 		CompileTileMovementCosts( sCentreGridNo );
 	}
 	else
@@ -1626,6 +1661,10 @@ void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 						gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 						gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 					}
+					// sevenfm_AI: clear cached window/jump-over/wire-fence flags before local radius recompilation
+					WindowPathing::ClearTile( usGridNo );
+					JumpOverPathing::ClearTile( usGridNo );
+					WireFencePathing::ClearTile( usGridNo );
 				}
 			}
 		}
@@ -1689,6 +1728,7 @@ void AddTileToRecompileArea( INT32 sGridNo )
 
 void RecompileLocalMovementCostsInAreaWithFlags( void )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT8		bDirLoop;
@@ -1706,6 +1746,10 @@ void RecompileLocalMovementCostsInAreaWithFlags( void )
 					gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 					gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 				}
+				// sevenfm_AI: clear cached window/jump-over/wire-fence flags before area recompilation
+				WindowPathing::ClearTile( usGridNo );
+				JumpOverPathing::ClearTile( usGridNo );
+				WireFencePathing::ClearTile( usGridNo );
 				// reset flag
 				gpWorldLevelData[ usGridNo ].usExtFlags[0] &= (~MAPELEMENT_EXT_RECALCULATE_MOVEMENT); 
 			}
@@ -1727,6 +1771,7 @@ void RecompileLocalMovementCostsInAreaWithFlags( void )
 
 void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 {
+	sguiWorldMovementCostGen++;
 	INT8		bDirLoop;
 	INT16		sUp, sDown, sLeft, sRight;
 	INT16		sX, sY;
@@ -1762,6 +1807,10 @@ void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 				gubWorldMovementCosts[sTempGridNo][bDirLoop][0] = 0;
 				gubWorldMovementCosts[sTempGridNo][bDirLoop][1] = 0;
 			}
+			// sevenfm_AI: clear cached window/jump-over/wire-fence flags before wall recompilation
+			WindowPathing::ClearTile( sTempGridNo );
+			JumpOverPathing::ClearTile( sTempGridNo );
+			WireFencePathing::ClearTile( sTempGridNo );
 
 			CompileTileMovementCosts( sTempGridNo );
 		}
@@ -1771,7 +1820,12 @@ void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 // GLOBAL WORLD MANIPULATION FUNCTIONS
 void CompileWorldMovementCosts(void)//dnl ch56 151009
 {
+	sguiWorldMovementCostGen++;
 	memset(gubWorldMovementCosts, 0, sizeof(UINT8)*WORLD_MAX*MAXDIR*2);
+	// sevenfm_AI: reset runtime window/jump-over/wire-fence pathing flags before full compilation
+	WindowPathing::ClearAll();
+	JumpOverPathing::ClearAll();
+	WireFencePathing::ClearAll();
 	CompileWorldTerrainIDs();
  	for(INT32 usGridNo=0; usGridNo<WORLD_MAX; usGridNo++)
 		CompileTileMovementCosts(usGridNo);
@@ -2833,7 +2887,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	{
 		CHAR8 zLoadText[256];
 		snprintf( zLoadText, sizeof( zLoadText ), "LoadWorld: begin file=%s force=%s", puiFilename, gfForceLoad ? gzForceLoadFile : "-" );
-		LogAssertDiagnostic( zLoadText );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, zLoadText );
 	}
 #endif
 
@@ -2856,7 +2910,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	if(!hfile)
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "LoadWorld: cannot open map file" );
+		sgp::LogAssertDiagnostic( "LoadWorld: cannot open map file" );
 #endif
 #ifndef JA2EDITOR
 		SET_ERROR("Could not load map file %S", aFilename);
@@ -2864,7 +2918,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 		return(FALSE);
 	}
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: map file opened" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "LoadWorld: map file opened" );
 #endif
 	// Get the file size and alloc one huge buffer for it. We will use this buffer to transfer all of the data from.
 	uiFileSize = FileGetSize(hfile);
@@ -2872,7 +2926,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	{
 		CHAR8 zSizeText[96];
 		snprintf( zSizeText, sizeof( zSizeText ), "LoadWorld: file size=%u", (unsigned)uiFileSize );
-		LogAssertDiagnostic( zSizeText );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, zSizeText );
 	}
 #endif
 	// travnik: пустой или неадекватно большой файл карты - не пытаемся его читать
@@ -2881,14 +2935,23 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	{
 		FileClose( hfile );
 #ifdef _DEBUG
-		LogAssertDiagnostic( "LoadWorld: invalid map file size, aborting load" );
+		sgp::LogAssertDiagnostic( "LoadWorld: invalid map file size, aborting load" );
 #endif
 		return( FALSE );
 	}
 	pBuffer = (INT8*)MemAlloc(uiFileSize);
 	pBufferHead = pBuffer;
+	// travnik: on out-of-memory MemAlloc returned NULL - do not pass it to FileRead
+	if (pBuffer == NULL)
+	{
 #ifdef _DEBUG
-	LogAssertDiagnostic( pBuffer ? "LoadWorld: buffer allocated" : "LoadWorld: buffer allocation FAILED" );
+		sgp::LogAssertDiagnostic( "LoadWorld: buffer allocation FAILED" );
+#endif
+		FileClose(hfile);
+		return( FALSE );
+	}
+#ifdef _DEBUG
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "LoadWorld: buffer allocated" );
 #endif
 	FileRead(hfile, pBuffer, uiFileSize, &uiBytesRead);
 	FileClose(hfile);
@@ -2896,7 +2959,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	{
 		CHAR8 zReadText[96];
 		snprintf( zReadText, sizeof( zReadText ), "LoadWorld: read %u bytes", (unsigned)uiBytesRead );
-		LogAssertDiagnostic( zReadText );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, zReadText );
 	}
 #endif
 
@@ -2908,19 +2971,19 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	if(!gfEditMode)//dnl ch74 211013
 		SetNewLoadScreenHint();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: load screen hint set" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "LoadWorld: load screen hint set" );
 #endif
 
 	SetRelativeStartAndEndPercentage(0, 0, 1, L"Trashing world...");
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: progress set, calling TrashWorld" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "LoadWorld: progress set, calling TrashWorld" );
 #endif
 #ifdef JA2TESTVERSION
 	uiStartTime = GetJA2Clock();
 #endif
 	TrashWorld();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: TrashWorld done" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "LoadWorld: TrashWorld done" );
 #endif
 #ifdef JA2TESTVERSION
 	uiTrashWorldTime = GetJA2Clock() - uiStartTime;
@@ -3410,7 +3473,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	MemFree(pBufferHead);
 	MemFree(bCounts);
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: finished ok" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "LoadWorld: finished ok" );
 #endif
 	return(TRUE);
 }
@@ -3719,7 +3782,7 @@ BOOLEAN NewWorld( INT32 nMapRows,  INT32 nMapCols )
 	AdjustSoldierCreationStartValues( );
 
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: NewWorld" );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: NewWorld" );
 	#endif
 	TrashWorld();
 
@@ -3752,7 +3815,7 @@ void TrashWorld( void )
 	{
 		CHAR8 zTrashText[128];
 		snprintf( zTrashText, sizeof( zTrashText ), "TrashWorld: begin depth=%d", (INT32)( giTrashWorldDepth + 1 ) );
-		LogAssertDiagnostic( zTrashText );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, zTrashText );
 	}
 #endif
 
@@ -3761,12 +3824,21 @@ void TrashWorld( void )
 		// travnik: повторный вход во время очистки мира (например, из обратного вызова одновременно с загрузкой сектора)
 		// travnik: оставляет висячие указатели структур и ломает загрузку - такой вызов игнорируем
 #ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld: nested call ignored" );
+		sgp::LogAssertDiagnostic( "TrashWorld: nested call ignored" );
 #endif
 		return;
 	}
 
 	giTrashWorldDepth++;
+
+	// travnik: the world-cleanup body is wrapped in __try/__finally so that on an SEH exception
+	// (an assert in -DOMAPSBIG -> RaiseException, caught in MapUtility) the nesting counter is
+	// always restored. Otherwise giTrashWorldDepth stuck at 1 and every later TrashWorld call
+	// was silently ignored ("nested call ignored")
+	__try
+	{
+	// sevenfm_AI: reset cached 2.5D AI visibility geometry when unloading sector
+	AIVisibilityMap::ResetWorld();
 
 	MAP_ELEMENT		*pMapTile;
 	LEVELNODE			*pLandNode;
@@ -3783,8 +3855,8 @@ void TrashWorld( void )
 
 	if( !gfWorldLoaded )
 	{
-		giTrashWorldDepth--;
-		return;
+		// travnik: the counter is restored by __finally below; __leave avoids a local SEH unwind (C6242)
+		__leave;
 	}
 
 
@@ -3793,18 +3865,18 @@ void TrashWorld( void )
 	{
 		CHAR8 zItemsText[96];
 		snprintf( zItemsText, sizeof( zItemsText ), "TrashWorld: trashing %u world items", (unsigned)guiNumWorldItems );
-		LogAssertDiagnostic( zItemsText );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, zItemsText );
 	}
 #endif
 	TrashWorldItems(  );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: items trashed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: items trashed" );
 #endif
 
 	// Trash the overhead map
 	TrashOverheadMap( );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: overhead map trashed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: overhead map trashed" );
 #endif
 
 	//Reset the smoke effects.
@@ -3813,7 +3885,7 @@ void TrashWorld( void )
 	//Reset the light effects
 	ResetLightEffects();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: smoke/light effects reset" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: smoke/light effects reset" );
 #endif
 
 	// Set soldiers to not active!
@@ -3841,18 +3913,18 @@ void TrashWorld( void )
 	// Reset attack busy since a militia might have been in the middle of radioing
 	gTacticalStatus.ubAttackBusyCount = 0;
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: soldiers processed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: soldiers processed" );
 #endif
 
 	RemoveCorpses( );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: corpses removed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: corpses removed" );
 #endif
 
 	// Remove all ani tiles...
 	DeleteAniTiles( );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: ani tiles deleted" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: ani tiles deleted" );
 #endif
 
 
@@ -3862,13 +3934,13 @@ void TrashWorld( void )
 	UseEditorOriginalList();
 	KillSoldierInitList();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: soldier init lists killed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: soldier init lists killed" );
 #endif
 
 	//Remove the schedules
 	DestroyAllSchedules();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: schedules destroyed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: schedules destroyed" );
 #endif
 #ifdef JA2UB
 //Ja25 no meanwhiles
@@ -3877,7 +3949,7 @@ void TrashWorld( void )
 	HandleFirstMeanWhileSetUpWithTrashWorld( );
 #endif
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: meanwhile setup done, freeing tile lists" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: meanwhile setup done, freeing tile lists" );
 #endif
 	// Create world randomly from tiles
 	for ( cnt = 0; cnt < WORLD_MAX; cnt++ )
@@ -3961,7 +4033,7 @@ void TrashWorld( void )
 	}
 
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: tile lists freed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: tile lists freed" );
 #endif
 
 	// Zero world
@@ -3982,11 +4054,15 @@ void TrashWorld( void )
 	gfWorldLoaded = FALSE;
 	sprintf( gubFilename, "none" );
 
-	giTrashWorldDepth--;
-
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: end" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld: end" );
 #endif
+	}
+	__finally
+	{
+		// travnik: the nesting counter is always restored, even on an SEH exception inside the cleanup
+		giTrashWorldDepth--;
+	}
 }
 
 
@@ -4699,6 +4775,10 @@ void SetWorldSize(INT32 nWorldRows, INT32 nWorldCols)
 		MemFree(gubWorldMovementCosts);
 	gubWorldMovementCosts = (UINT8(*)[MAXDIR][2])MemAlloc(WORLD_MAX*MAXDIR*2);
 	memset(gubWorldMovementCosts, 0, sizeof(UINT8)*WORLD_MAX*MAXDIR*2);
+	// sevenfm_AI: allocate/resize runtime window/jump-over/wire-fence pathing flags alongside world movement costs
+	WindowPathing::ResizeWorld(WORLD_MAX);
+	JumpOverPathing::ResizeWorld(WORLD_MAX);
+	WireFencePathing::ResizeWorld(WORLD_MAX);
 
 	if(gpWorldLevelData != NULL)
 		MemFree(gpWorldLevelData);

@@ -337,7 +337,7 @@ void DeleteAniTile( ANITILE *pAniTile )
 		if ( ++uiSearchGuard > MAX_ANI_TILE_SEARCH_STEPS )
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "DeleteAniTile: ANI TILE LIST LOOKS CYCLIC, aborting search" );
+			sgp::LogAssertDiagnostic( "DeleteAniTile: ANI TILE LIST LOOKS CYCLIC, aborting search" );
 #endif
 			return;
 		}
@@ -384,7 +384,11 @@ void DeleteAniTile( ANITILE *pAniTile )
 
 				case ANI_ONROOF_LEVEL:
 
-					RemoveOnRoof( pAniNode->sGridNo, pAniNode->usTileIndex );
+					// travnik: remove the node by pointer, not by usTileIndex. Two corpses of the
+					// same type on one roof tile share usTileIndex, and RemoveOnRoof() freed the
+					// first matching node (the other corpse's), leaving a dangling pointer in the
+					// second corpse's pAniTile->pLevelNode (use-after-free / crash)
+					RemoveOnRoofFromLevelNode( pAniNode->sGridNo, pAniNode->pLevelNode );
 					break;
 
 				case ANI_TOPMOST_LEVEL:
@@ -576,6 +580,15 @@ void UpdateAniTiles( )
 						switch( pNode->uiKeyFrame2Code )
 						{
 						case ANI_KEYFRAME_BEGIN_DAMAGE:
+
+							// sevenfm_AI: require explosion tile flag and valid item/explosion indices before triggering damage or gas
+							if ( !( pNode->uiFlags & ANITILE_EXPLOSION ) ||
+								pNode->uiUserData >= MAXITEMS ||
+								Item[ (UINT16)pNode->uiUserData ].ubClassIndex > MAXITEMS ||
+								pNode->uiUserData3 >= NUM_EXPLOSION_SLOTS )
+							{
+								break;
+							}
 
 							ubExpType = Explosive[ Item[ (UINT16)pNode->uiUserData ].ubClassIndex ].ubType;
 

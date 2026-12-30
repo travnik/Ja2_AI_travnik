@@ -13,6 +13,8 @@
 	#include "screens.h"
 	#include "gameloop.h"
 	#include "overhead.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
+	#include "Feature/CampaignLog/CampaignLog.h"
 	#include "sysutil.h"
 	#include "input.h"
 	#include "Event Pump.h"
@@ -44,6 +46,9 @@
 	#include "PopUpBox.h"
 	#include "Game Clock.h"
 	#include "items.h"
+	#include "Handle Items.h"
+	#include "Drugs And Alcohol.h"
+	#include "Food.h"
 	#include "vobject.h"
 	#include "Cursor Control.h"
 	#include "text.h"
@@ -96,6 +101,10 @@
 	#include "cheats.h"
 	#include "Strategic Town Loyalty.h"
 	#include "GameSettings.h"
+	// travnik: Auto-Restock + Camouflage (Squad Loadout)
+	#include "Feature/SquadLoadout/SquadLoadout.h"
+	#include "Feature/SquadLoadout/SquadLoadoutMenu.h"
+	#include "Feature/SquadLoadout/SquadLoadoutPanel.h"
 	#include "Militia Control.h"
 	#include "Tactical Save.h"
 	#include "Explosion Control.h"
@@ -543,6 +552,14 @@ extern void SwapGoggles(SOLDIERTYPE *pTeamSoldier);
 extern void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision);
 
 extern void InternalMAPBeginItemPointer( SOLDIERTYPE *pSoldier );
+
+// travnik: whether the held item can be applied to the shown merc (drives the
+// body-panel highlight subimage). Defined in Tactical/Interface Items.cpp.
+extern INT8 gbCompatibleApplyItem;
+
+// travnik: source slot of the held item (used to detect a hydration bladder, as
+// in the tactical SMInvClickCamoCallback). Defined in Tactical/Interface Items.cpp.
+extern INT8 gbItemPointerSrcSlot;
 
 // sevenfm
 extern INT8 GetStealth(SOLDIERTYPE* pSoldier);
@@ -4638,6 +4655,9 @@ UINT32 MapScreenHandle(void)
 	// pop up display boxes
 	DisplayBoxes(FRAME_BUFFER);
 
+	// travnik: refresh the Squad Loadout panel button availability before drawing.
+	SquadLoadoutPanel::UpdateButtonStates();
+
 	// render buttons
 	RenderButtons( );
 
@@ -5648,6 +5668,131 @@ void InitializeWorldSize(INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ)
 }
 
 
+// travnik: the input layer drops the CTRL/ALT modifier from the queued key char
+// (Standard Gaming Platform/input.cpp compares gfCtrlState/gfAltState with == TRUE
+// but they hold 0x02/0x04), so a Ctrl+R / Alt+S event arrives as a plain 'r'/'s'.
+// This helper matches a queued key event against the configured Squad Loadout
+// restock key, so the event can be consumed in the dequeue loop and never also
+// reach the normal map-screen key switch below (which would double-fire).
+extern UINT16 gsKeyTranslationTable[1024];
+
+// travnik: KeyChange() in input.cpp remaps the extended navigation keys (INSERT..
+// PGUP) and the NUMPAD keys into its own private ubKey range 223..254 BEFORE
+// indexing gsKeyTranslationTable. Indexing the table with the raw VK (e.g.
+// VK_INSERT == 45) therefore returns the wrong char and the hotkey never matches
+// for those keys. This fills the ubKey value(s) KeyChange() can produce for a
+// configured main VK so the table lookup (and the SHIFT +256 offset) stays
+// consistent.
+//
+// Note the physical overlap: with NUMLOCK OFF a numpad key reports the matching
+// navigation VK (numpad-0 -> VK_INSERT, numpad-1 -> VK_END, ...), so a single VK
+// value has two possible ubKeys - the dedicated key (extended) and the numpad
+// (non-extended) one. Both are returned so the hotkey works in either NUMLOCK
+// state. Returns 1 or 2 candidate ubKeys.
+static int SquadLoadoutCandidateKeysFromVk( int vk, int outKeys[2] )
+{
+	switch ( vk )
+	{
+		// travnik: navigation cluster: {dedicated key, numpad with NUMLOCK off}.
+		case VK_INSERT:		outKeys[0] = 245; outKeys[1] = 234; return 2;
+		case VK_DELETE:		outKeys[0] = 246; outKeys[1] = 235; return 2;
+		case VK_END:		outKeys[0] = 247; outKeys[1] = 236; return 2;
+		case VK_DOWN:		outKeys[0] = 248; outKeys[1] = 237; return 2;
+		case VK_NEXT:		outKeys[0] = 249; outKeys[1] = 238; return 2;
+		case VK_LEFT:		outKeys[0] = 250; outKeys[1] = 239; return 2;
+		case VK_RIGHT:		outKeys[0] = 251; outKeys[1] = 241; return 2;
+		case VK_HOME:		outKeys[0] = 252; outKeys[1] = 242; return 2;
+		case VK_UP:			outKeys[0] = 253; outKeys[1] = 243; return 2;
+		case VK_PRIOR:		outKeys[0] = 254; outKeys[1] = 244; return 2;
+
+		// travnik: NUMPAD0..9 / PERIOD: {NUMLOCK on, NUMLOCK off}. With NUMLOCK on
+		// these yield the plain digit/period chars; with it off they yield the
+		// matching navigation ubKey above.
+		case VK_NUMPAD0:	outKeys[0] = 223; outKeys[1] = 234; return 2;
+		case VK_NUMPAD1:	outKeys[0] = 225; outKeys[1] = 236; return 2;
+		case VK_NUMPAD2:	outKeys[0] = 226; outKeys[1] = 237; return 2;
+		case VK_NUMPAD3:	outKeys[0] = 227; outKeys[1] = 238; return 2;
+		case VK_NUMPAD4:	outKeys[0] = 228; outKeys[1] = 239; return 2;
+		case VK_NUMPAD5:	outKeys[0] = 229; outKeys[1] = 240; return 2;
+		case VK_NUMPAD6:	outKeys[0] = 230; outKeys[1] = 241; return 2;
+		case VK_NUMPAD7:	outKeys[0] = 231; outKeys[1] = 242; return 2;
+		case VK_NUMPAD8:	outKeys[0] = 232; outKeys[1] = 243; return 2;
+		case VK_NUMPAD9:	outKeys[0] = 233; outKeys[1] = 244; return 2;
+		case VK_DECIMAL:	outKeys[0] = 224; outKeys[1] = 235; return 2;
+
+		// travnik: numpad-5 with NUMLOCK off reports VK_CLEAR; KeyChange() maps it
+		// unconditionally to ubKey 240.
+		case VK_CLEAR:		outKeys[0] = 240; return 1;
+
+		// travnik: all other keys keep ubKey == VK.
+		default:			outKeys[0] = vk;  return 1;
+	}
+}
+
+static BOOLEAN SquadLoadoutRestockKeyMatches( const InputAtom& ev )
+{
+	const int key = gGameExternalOptions.iSquadLoadoutRestockKey;
+	if ( key == 0 )
+		return FALSE;
+
+	BOOLEAN fNeedCtrl = FALSE, fNeedAlt = FALSE, fNeedShift = FALSE;
+	int mainVk = 0;
+
+	const UINT8* ptr = (const UINT8*)&key;
+	for ( int i = 0; i < (int)sizeof( int ) && ptr[i]; ++i )
+	{
+		switch ( ptr[i] )
+		{
+			// travnik: english.h CTRL/ALT/SHIFT equal the VK codes stored by the
+			// KeyMap table (VK_CONTROL/VK_MENU/VK_SHIFT). The explicit left/right
+			// variants (LCONTROL/RCONTROL/LSHIFT/RSHIFT/LMENU/RMENU) are treated as
+			// the matching modifier so a combo like "LCONTROL|R" still works.
+			case CTRL:       fNeedCtrl = TRUE;  break;
+			case VK_LCONTROL:
+			case VK_RCONTROL: fNeedCtrl = TRUE;  break;
+			case ALT:        fNeedAlt = TRUE;   break;
+			case VK_LMENU:
+			case VK_RMENU:   fNeedAlt = TRUE;   break;
+			case SHIFT:      fNeedShift = TRUE; break;
+			case VK_LSHIFT:
+			case VK_RSHIFT:  fNeedShift = TRUE; break;
+			default:         mainVk = ptr[i];   break;
+		}
+	}
+
+	if ( mainVk == 0 )
+		return FALSE;
+
+	if ( fNeedCtrl != ((ev.usKeyState & CTRL_DOWN) != 0) )
+		return FALSE;
+	if ( fNeedAlt != ((ev.usKeyState & ALT_DOWN) != 0) )
+		return FALSE;
+	if ( fNeedShift != ((ev.usKeyState & SHIFT_DOWN) != 0) )
+		return FALSE;
+
+	// travnik: translate the configured VK into the ubKey(s) input.cpp would
+	// produce, so extended navigation / numpad keys match the table the same way
+	// the engine looks them up. input.cpp only applies the SHIFT translation (its
+	// CTRL/ALT branches are dead), so the expected char is the shifted table entry
+	// for SHIFT and the plain one otherwise.
+	int ubKeys[2];
+	const int nCandidates = SquadLoadoutCandidateKeysFromVk( mainVk, ubKeys );
+	for ( int c = 0; c < nCandidates; ++c )
+	{
+		const int idx = fNeedShift ? (ubKeys[c] + 256) : ubKeys[c];
+		if ( idx < 0 || idx >= 1024 )
+			continue;
+		// travnik: some remapped ubKeys translate to 0 (e.g. table[240] for numpad-5
+		// with NUMLOCK off), which would match any unassigned key reporting usParam
+		// 0. Require a non-zero table entry.
+		const UINT16 expected = gsKeyTranslationTable[idx];
+		if ( expected != 0 && (int)ev.usParam == (int)expected )
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
 void GetMapKeyboardInput( UINT32 *puiNewEvent )
 {
 	InputAtom InputEvent;
@@ -5662,10 +5807,33 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 	fCtrl = _KeyDown( CTRL );
 	fAlt = _KeyDown( ALT );
 
+	// travnik: strategic-screen hotkey - restock selected mercs from the sector.
+	// The key only fires when the map screen is interactive: the game window must
+	// be focused (so it never triggers from the background after Alt-Tab), the
+	// feature and a hotkey are configured, and no modal popup/menu/description/
+	// help/held-item state is active (see SquadLoadoutPanel::IsMapScreenInteractive,
+	// shared with the panel buttons). The event is consumed inside the DequeueEvent()
+	// loop below so a configured key that also has a normal map binding (e.g. the
+	// plain 'r' handler) never fires twice.
+	const BOOLEAN fRestockHotkeyContextOk =
+		gGameExternalOptions.fEnableSquadLoadout &&
+		gGameExternalOptions.iSquadLoadoutRestockKey != 0 &&
+		GetForegroundWindow( ) == ghWindow &&
+		SquadLoadoutPanel::IsMapScreenInteractive();
+
 	while( DequeueEvent( &InputEvent ) )
 	{
 		if( InputEvent.usEvent == KEY_DOWN )
 		{
+			// travnik: Squad Loadout restock hotkey. Handled here (and the event
+			// swallowed) so it never also reaches the switch() below and triggers a
+			// second action bound to the same physical key.
+			if ( fRestockHotkeyContextOk && SquadLoadoutRestockKeyMatches( InputEvent ) )
+			{
+				SquadLoadout::HotkeyRestockSelectedMercs( );
+				continue;
+			}
+
 			// if game is paused because of player, unpause with any key
 			if ( gfPauseDueToPlayerGamePause )
 			{
@@ -5691,8 +5859,6 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 			{
 				case ESC:
 					gfDontStartTransitionFromLaptop = TRUE;
-
-
 					if( gfPreBattleInterfaceActive && !gfPersistantPBI )
 					{ //Non persistant PBI.	Allow ESC to close it and return to mapscreen.
 						KillPreBattleInterface();
@@ -5774,6 +5940,16 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 						else if( fShowFacilityMenu == TRUE )
 						{
 							fShowFacilityMenu = FALSE;
+						}
+						// travnik: Squad Loadout sub-menus close one level at a time,
+						// returning to the assignment menu instead of closing it whole.
+						else if( g_SquadLoadoutMenu.IsEquipShown( ) )
+						{
+							g_SquadLoadoutMenu.CloseEquip( );
+						}
+						else if( g_SquadLoadoutMenu.IsCamoShown( ) )
+						{
+							g_SquadLoadoutMenu.CloseCamo( );
 						}
 						else
 						{
@@ -6670,6 +6846,11 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					}
 					break;
 				case 'j':
+					// sevenfm_AI: Ctrl+Alt+J exports the in-save campaign log to Logs\SaveCampaignLog.txt
+					if ( fCtrl && fAlt )
+					{
+						CampaignLog::HandleDumpHotkey();
+					}
 					break;
 				case 'K':
 					//CHRISL: Swap gunsling
@@ -6863,6 +7044,12 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 #endif
 					break;
 				case 'r':
+					// travnik: the plain 'r' binding must not fire when a modifier is
+					// held (Ctrl+R is the Squad Loadout restock hotkey; the input
+					// layer drops the modifier from the queued char, so check the
+					// live key state instead).
+					if ( fCtrl || fAlt )
+						break;
 					if( gfPreBattleInterfaceActive )
 					{ //activate autoresolve in prebattle interface.
 						ActivatePreBattleRetreatAction();
@@ -8123,6 +8310,9 @@ void CreateDestroyMapInvButton()
 		}
 	}
 
+	// travnik: Squad Loadout panel buttons (reload/camo shortcuts under the panel).
+	SquadLoadoutPanel::CreateButtons();
+
 	MSYS_EnableRegion(&gMPanelRegion);
 	MSYS_EnableRegion(&gMapMercWeightRegion);
 	MSYS_EnableRegion(&gMapMercCamoRegion);
@@ -8141,6 +8331,8 @@ void CreateDestroyMapInvButton()
  {
 	// destroy inventory button
 	ShutdownInvSlotInterface( );
+	// travnik: tear down the Squad Loadout panel buttons with the inventory panel.
+	SquadLoadoutPanel::DestroyButtons();
 	fOldShowInventoryFlag=FALSE;
 	//RemoveButton( giMapInvButton );
 	//UnloadButtonImage( giMapInvButtonImage );
@@ -8205,6 +8397,10 @@ void BltCharInvPanel()
 	
 	Assert( pSoldier );
 	CreateDestroyMapInvButton();
+
+	// travnik: fill the strip that extends the merc panel down for the Squad
+	// Loadout buttons (drawn into the save buffer, buttons render on top later).
+	SquadLoadoutPanel::DrawBackground();
 
 	if (gfCheckForMouseOverItem)
 	{
@@ -8445,14 +8641,182 @@ void BltCharInvPanel()
 
 void MAPInvClickCamoCallback( MOUSE_REGION *pRegion, INT32 iReason )
 {
+	SOLDIERTYPE	*pSoldier;
+	BOOLEAN		fGoodAPs;
 
+	if (iReason & MSYS_CALLBACK_REASON_INIT)
+	{
+		return;
+	}
 
+	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN)
+	{
+		// travnik: apply the camouflage kit in the cursor onto the selected merc
+		// shown on the strategic inventory panel. Mirrors the tactical
+		// SMInvClickCamoCallback (including the AP cost - if the merc is in the
+		// current sector and lacks the action points, ApplyCammo() reports bad
+		// APs and nothing is applied).
+		if (gpItemPointer == NULL)
+			return;
+
+		if (bSelectedInfoChar < 0 || gCharactersList[bSelectedInfoChar].fValid == FALSE)
+			return;
+
+		pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+		if (pSoldier == NULL)
+			return;
+
+		// travnik: only living mercs can wear camouflage. Vehicles, robots and
+		// EPCs have no camo (and no face to repaint): applying a kit would consume
+		// it, write bCamo into the vehicle struct and allocate a bogus FACETYPE.
+		if ((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) || AM_A_ROBOT(pSoldier) || AM_AN_EPC(pSoldier))
+			return;
+
+		// travnik: respect the same booby-trap check the inventory click path uses,
+		// so a trapped kit cannot be applied from the body figure.
+		if (ContinuePastBoobyTrapInMapScreen(gpItemPointer, pSoldier) == FALSE)
+			return;
+
+		if (pSoldier->stats.bLife >= CONSCIOUSNESS)
+		{
+			// travnik: mirror the tactical SMInvClickCamoCallback apply chain, not
+			// just ApplyCammo(). CompatibleItemForApplyingOnMerc() highlights the
+			// body figure for camo/rag AND for canteens, elixir, drugs, food and
+			// disguise clothes, so every highlighted item must be handled here too
+			// (otherwise the click is silently ignored) and a fallback message shown
+			// for anything else, exactly like the tactical path.
+			BOOLEAN fApplied = FALSE;
+			// travnik: mirror the tactical SMInvClickCamoCallback sound rules - the
+			// acknowledge BATTLE_SOUND_COOL1 is only played for camo/elixir/food/clothes.
+			// ApplyCanteen() plays its own drink sound and ApplyDrugs() plays HUMM/COOL1
+			// itself, so adding COOL1 here would double up (two lines at once).
+			BOOLEAN fPlayCoolSound = FALSE;
+
+			if (ApplyCammo(pSoldier, gpItemPointer, &fGoodAPs))
+			{
+				if (fGoodAPs)
+				{
+					// travnik: refresh the portrait through the shared helper (same
+					// as the sub-menu camo action), so the two never drift apart.
+					SquadLoadout::RefreshCamoFace(pSoldier);
+					fApplied = TRUE;
+					fPlayCoolSound = TRUE;
+				}
+			}
+			// sevenfm: halve AP when using hydration bladder from water slot in backpack
+			// travnik: gbItemPointerSrcSlot is only maintained by the TACTICAL item
+			// pointer (BeginItemPointer/EndItemPointer); MAPBeginItemPointer sets it
+			// too now, but guard it anyway - GetPocketIndex() asserts bSlot >= 0 and
+			// otherwise reads icLBE[-1] out of bounds (Debug assert / Release OOB).
+			// Also require the source slot to belong to THIS merc, else the LBE pocket
+			// lookup would describe a different soldier's slot.
+			else if (!gGameOptions.fFoodSystem &&
+				ApplyCanteen(pSoldier, gpItemPointer, &fGoodAPs, TRUE,
+					Item[gpItemPointer->usItem].HydrationBladder &&
+					gbItemPointerSrcSlot >= 0 && gbItemPointerSrcSlot < NUM_INV_SLOTS &&
+					gpItemPointerSoldier == pSoldier &&
+					LBEPocketType[GetPocketIndex(pSoldier, gbItemPointerSrcSlot)].pHydrationBladder))
+			{
+				if (fGoodAPs)
+					fApplied = TRUE;
+			}
+			else if (ApplyElixir(pSoldier, gpItemPointer, &fGoodAPs))
+			{
+				if (fGoodAPs)
+				{
+					fApplied = TRUE;
+					fPlayCoolSound = TRUE;
+				}
+			}
+			else if (ApplyDrugs(pSoldier, gpItemPointer, TRUE))
+			{
+				// travnik: ApplyDrugs() plays its own HUMM/COOL1 sound.
+				fApplied = TRUE;
+			}
+			else if (gGameOptions.fFoodSystem && ApplyFood(pSoldier, gpItemPointer, FALSE, FALSE))
+			{
+				fApplied = TRUE;
+				fPlayCoolSound = TRUE;
+			}
+			// travnik: ApplyClothes() is only safe for a merc in the loaded sector.
+			// It drops a removed vest/pants via AddItemToPool(pSoldier->sGridNo, ...)
+			// when it does not fit, and calls LoadSoldierAnimationSurface() /
+			// CreateSoldierPalettes() - for a merc outside the loaded sector sGridNo is
+			// 0/NOWHERE, so the item would be lost/teleported into the current sector.
+			// Skip the branch and fall through to the CANNOT_DO_INV_STUFF_STR message.
+			else if (pSoldier->bInSector && ApplyClothes(pSoldier, gpItemPointer))
+			{
+				fApplied = TRUE;
+				fPlayCoolSound = TRUE;
+			}
+			else
+			{
+				// Send message (matches the tactical fallback).
+				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[CANNOT_DO_INV_STUFF_STR]);
+			}
+
+			if (fApplied)
+			{
+				// Dirty the inventory panel and the character info (face) panel
+				fTeamPanelDirty = TRUE;
+				fCharacterInfoPanelDirty = TRUE;
+				fInterfacePanelDirty = DIRTYLEVEL2;
+
+				// Check if it's the same now!
+				if (gpItemPointer->exists() == false)
+				{
+					gbCompatibleApplyItem = FALSE;
+					MAPEndItemPointer();
+				}
+
+				// Say OK acknowledge.... Only for the branches that do not play
+				// their own sound (camo/elixir/food/clothes), matching tactical.
+				if (fPlayCoolSound)
+					pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
+			}
+		}
+	}
 }
 
 void MAPInvMoveCamoCallback( MOUSE_REGION *pRegion, INT32 iReason )
 {
+	// travnik: map-screen counterpart of SMInvMoveCammoCallback. The camo region
+	// here is the merc's body figure, so the move callback only drives the
+	// "mouse over item" timer and clears any compatible-ammo highlight.
+	if (iReason & MSYS_CALLBACK_REASON_INIT)
+	{
+		return;
+	}
 
+	if (iReason == MSYS_CALLBACK_REASON_GAIN_MOUSE)
+	{
+		if (gpItemPointer == NULL)
+		{
+			// Setup a timer....
+			guiMouseOverItemTime = GetJA2Clock();
+			gfCheckForMouseOverItem = TRUE;
+			gbCheckForMouseOverItemPos = NO_SLOT;
+		}
+	}
+	else if (iReason == MSYS_CALLBACK_REASON_LOST_MOUSE)
+	{
+		if (gpItemPointer == NULL)
+		{
+			// travnik: this callback also serves gMapMercCamoRegion (the camo-%
+			// tooltip), which may be hovered with no merc selected, so guard the
+			// selected-mer lookup instead of asserting.
+			if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid)
+			{
+				SOLDIERTYPE *pSoldier;
+				GetSoldier( &pSoldier, gCharactersList[ bSelectedInfoChar ].usSolID );
+				if (pSoldier != NULL)
+					HandleCompatibleAmmoUI( pSoldier, (INT8)NO_SLOT, FALSE );
+			}
 
+			gfCheckForMouseOverItem = FALSE;
+			gbCheckForMouseOverItemPos = NO_SLOT;
+		}
+	}
 }
 
 
@@ -8542,6 +8906,16 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 	if (iReason & MSYS_CALLBACK_REASON_INIT)
 	{
 		return;
+	}
+
+	// travnik: a map-screen inventory click can move ammo/gear in or out of the
+	// shown merc's pockets or a selected vehicle's cargo. The strict Squad Loadout
+	// probes read the merc's own inventory (covered by the selection signature) but
+	// also a parked vehicle's inventory (NOT covered), so drop the cached
+	// availability here to keep the panel buttons / sub-menu greying in sync.
+	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
+	{
+		SquadLoadout::InvalidateQueryCache();
 	}
 
 	// make sure we're here legally
@@ -8815,6 +9189,10 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 					sObjectSourceGridNo = pSoldier->sGridNo;
 					// and who owned it last
 					gpItemPointerSoldier = pSoldier;
+					// travnik: after a swap the cursor now holds the item that WAS in
+					// uiHandPos, so that is the new source slot (keeps the strategic
+					// canteen/hydration check reading the right slot).
+					gbItemPointerSrcSlot = (INT8)uiHandPos;
 
 					ReevaluateItemHatches( pSoldier, FALSE );
 				}
@@ -8871,6 +9249,9 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 				{
 					EmptyWeaponMagazine( &(pSoldier->inv[ uiHandPos ]), &gItemPointer, uiHandPos );
 					InternalMAPBeginItemPointer( pSoldier );
+					// travnik: record the source slot for the strategic canteen path
+					// (see MAPBeginItemPointer).
+					gbItemPointerSrcSlot = (INT8)uiHandPos;
 				}
 				else
 				{
@@ -8914,6 +9295,10 @@ void InternalMAPBeginItemPointer( SOLDIERTYPE *pSoldier )
 	// Set global indicator
 	gpItemPointer = &gItemPointer;
 	gpItemPointerSoldier = pSoldier;
+	// travnik: reset the source slot; callers that know it (MAPBeginItemPointer /
+	// the EmptyWeaponMagazine branch) set it right after, but a stale slot from a
+	// previous tactical drag must never leak into the strategic canteen check.
+	gbItemPointerSrcSlot = NO_SLOT;
 
 	// Set mouse
 	guiExternVo = GetInterfaceGraphicForItem( &(Item[ gpItemPointer->usItem ]) );
@@ -9009,6 +9394,10 @@ void MAPBeginItemPointer( SOLDIERTYPE *pSoldier, UINT8 ubHandPos )
 	if ( gItemPointer.exists() == true )
 	{
 		InternalMAPBeginItemPointer( pSoldier );
+		// travnik: record the source slot - MAPBeginItemPointer/InternalMAPBeginItemPointer
+		// did not set gbItemPointerSrcSlot, so a strategic-screen canteen/hydration
+		// check would otherwise read a stale/-1 slot (GetPocketIndex() OOB).
+		gbItemPointerSrcSlot = (INT8)ubHandPos;
 	}
 }
 
@@ -9036,6 +9425,9 @@ void MAPEndItemPointer( )
 	if ( gpItemPointer != NULL )
 	{
 		gpItemPointer = NULL;
+		// travnik: clear the recorded source slot so a later strategic canteen
+		// check never reads a stale slot (mirrors tactical EndItemPointer).
+		gbItemPointerSrcSlot = NO_SLOT;
 		MSYS_ChangeRegionCursor( &gMPanelRegion , CURSOR_NORMAL );
 		MSYS_SetCurrentCursor( CURSOR_NORMAL );
 		fMapInventoryItem=FALSE;
@@ -11716,7 +12108,11 @@ void TrashCanMoveCallback( MOUSE_REGION *pRegion, INT32 iReason)
 
 void MapInvDoneButtonfastHelpCall( )
 {
-	SetPendingNewScreen( LAPTOP_SCREEN );
+	// sevenfm_AI: guard dead helper with campaign mod laptop accessibility check
+	if ( CampaignMod::IsLaptopAccessible() )
+	{
+		SetPendingNewScreen( LAPTOP_SCREEN );
+	}
 }
 
 
@@ -12924,7 +13320,8 @@ void DisplayIconsForMercsAsleep( void )
 //		mapscreen and we have new email to read.
 void CheckForAndRenderNewMailOverlay()
 {
-	if( fNewMailFlag )
+	// sevenfm_AI: allow campaign mod to suppress new-mail icon when internet/Laptop is unavailable
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		if( GetJA2Clock() % 1000 < 667 )
 		{

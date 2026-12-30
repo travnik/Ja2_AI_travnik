@@ -13,6 +13,7 @@
 	#include "Game Clock.h"
 	#include "AimMembers.h"
 	#include "Random.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Text.h"
 	#include "LaptopSave.h"
 	#include "finances.h"
@@ -247,7 +248,6 @@ MOUSE_REGION pSortMailRegions[3];
 RecordPtr pMessageRecordList=NULL;
 
 // video handles
-UINT32 guiEmailTitle;
 UINT32 guiEmailStamp;
 UINT32 guiEmailBackground;
 UINT32 guiEmailIndicator;
@@ -411,11 +411,6 @@ BOOLEAN EnterEmail()
 
 	iCurrentPage = LaptopSaveInfo.iCurrentEmailPage;
 
-	// title bar
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\programtitlebar.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &guiEmailTitle));
-
 	// the list background
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("LAPTOP\\Mailwindow.sti", VObjectDesc.ImageFile);
@@ -500,7 +495,6 @@ void ExitEmail()
 	SetUnNewMessages();
 
 	// remove video objects being used by email screen
-	DeleteVideoObjectFromIndex(guiEmailTitle);
 	DeleteVideoObjectFromIndex(guiEmailBackground);
 	DeleteVideoObjectFromIndex(guiMAILDIVIDER);
 	DeleteVideoObjectFromIndex(guiEmailIndicator);
@@ -525,7 +519,8 @@ void HandleEmail( void )
 	UpDateMessageRecordList( );
 
 	// does email list need to be draw, or can be drawn
-	if( ( (!fDisplayMessageFlag)&&(!fNewMailFlag) && ( !fDeleteMailFlag ) )&&( fEmailListBeenDrawAlready == FALSE ) )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( ( (!fDisplayMessageFlag)&&(!(fNewMailFlag && CampaignMod::CanReceiveNewEmail())) && ( !fDeleteMailFlag ) )&&( fEmailListBeenDrawAlready == FALSE ) )
 	{
 		DisplayEmailList();
 		fEmailListBeenDrawAlready = TRUE;
@@ -639,9 +634,8 @@ void RenderEmail( void )
 	BltVideoObject( FRAME_BUFFER, hHandle, 0,LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y + 22, VO_BLT_SRCTRANSPARENCY,NULL);
 
 
-	// get and blt the email title bar
-	GetVideoObject( &hHandle, guiEmailTitle );
-	BltVideoObject( FRAME_BUFFER, hHandle, 0,LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y - 2, VO_BLT_SRCTRANSPARENCY,NULL );
+	// sevenfm_AI: reuse shared laptop title bar (ported from 1dot13)
+	BlitLaptopTitleBar();
 
 	// show text on titlebar
 	DisplayTextOnTitleBar( );
@@ -2334,7 +2328,8 @@ void CreateDestroyNewMailButton()
 	}
 
 
-	if((fNewMailFlag)&&(!fOldNewMailFlag))
+	// sevenfm_AI: suppress new-mail popup while campaign mod reports internet/email unavailable
+	if((fNewMailFlag)&&(!fOldNewMailFlag)&&CampaignMod::CanReceiveNewEmail())
 	{
 		// create new mail dialog box button
 
@@ -2357,7 +2352,7 @@ void CreateDestroyNewMailButton()
 		MarkAButtonDirty(	giNewMailButton[0] );
 		fReDrawScreenFlag = TRUE;
 	}
-	else if((!fNewMailFlag)&&(fOldNewMailFlag))
+	else if(((!fNewMailFlag)||(!CampaignMod::CanReceiveNewEmail()))&&(fOldNewMailFlag))
 	{
 		// reset old flag
 		fOldNewMailFlag=FALSE;
@@ -2397,8 +2392,9 @@ BOOLEAN DisplayNewMailBox( void )
 		return ( FALSE );
 	}
 
-	// not even set, leave NOW!
-	if( !fNewMailFlag )
+	// not even set (or email offline in active campaign mod), leave NOW!
+	// sevenfm_AI: match CreateDestroyNewMailButton() so the popup never renders without its OK button
+	if( !fNewMailFlag || !CampaignMod::CanReceiveNewEmail() )
 		return ( FALSE );
 
 	// is set but already drawn, LEAVE NOW!
@@ -2456,7 +2452,8 @@ void ReDrawNewMailBox( void )
 	// this function will check to see if the new mail region needs to be redrawn
 	if( fReDrawNewMailFlag == TRUE )
 	{
-		if( fNewMailFlag )
+		// sevenfm_AI: only redraw new-mail popup while email is available
+		if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 		{
 			// set display flag back to orginal
 			fNewMailFlag = FALSE;
@@ -2886,7 +2883,8 @@ BOOLEAN DisplayDeleteNotice(EmailPtr pMail)
 
 	// invalidate screen area, for refresh
 
-	if( ! fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( !(fNewMailFlag && CampaignMod::CanReceiveNewEmail()) )
 	{
 		// draw buttons
 	MarkButtonsDirty( );
@@ -3472,7 +3470,8 @@ void ReDisplayBoxes( void )
 	DisplayDeleteNotice(GetEmailMessage(iDeleteId));
 	}
 
-	if(fNewMailFlag)
+	// sevenfm_AI: suppress offline new-mail box redraw when campaign mod blocks email signal
+	if(fNewMailFlag && CampaignMod::CanReceiveNewEmail())
 	{
 		// if new mail, redisplay box
 	DisplayNewMailBox( );

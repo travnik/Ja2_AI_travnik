@@ -76,6 +76,7 @@
 #include "LuaInitNPCs.h"
 #include "BriefingRoom_Data.h"
 #include "AimArchives.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 extern INT16 APBPConstants[TOTAL_APBP_VALUES] = {0};
 extern INT16 gubMaxActionPoints[28];//MAXBODYTYPES = 28... JUST GETTING IT TO WORK NOW.  GOTTHARD 7/2/08
@@ -1485,10 +1486,12 @@ BackupBRandEncyclopedia ( gBriefingRoomData, gBriefingRoomDataBackup, 0);
 		#endif
 	LuaState::INIT(lua::LUA_STATE_STRATEGIC_MINES_AND_UNDERGROUND, true);
 	LuaState::INIT(lua::LUA_STATE_STRATEGIC_MAP, true);
-	LuaState::INIT(lua::LUA_STATE_OVERHEAD, true);
 	g_luaUnderground.LoadScript(GetLanguagePrefix());
 	// load Lua for Strategic Mines initialization
 	g_luaMines.LoadScript();
+
+	// sevenfm_AI: allow active campaign mod to load mod-specific external data
+	CampaignMod::OnInitGameplayData();
 
 	return TRUE;
 }
@@ -1770,6 +1773,10 @@ void ShutdownJA2(void)
 	RemoveTextMercPopupImages( );
 
 	ClearOutVehicleList();
+
+	// sevenfm_AI: close persistent Lua VMs cleanly on game shutdown
+	LuaState::CLOSE(lua::LUA_STATE_STRATEGIC_MAP);
+	LuaState::CLOSE(lua::LUA_STATE_STRATEGIC_MINES_AND_UNDERGROUND);
 }
 
 

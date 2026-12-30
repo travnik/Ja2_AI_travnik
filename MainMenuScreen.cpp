@@ -1,5 +1,6 @@
 	#include "sgp.h"
 	#include "screenids.h"
+	#include "Sys Globals.h"
 	#include "Timer Control.h"
 	#include "sysutil.h"
 	#include "vobject_blitters.h"
@@ -129,10 +130,18 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 		{ "CURSORS\\watertap_r.sti", L"watertap_r.sti", 3 },
 		{ "CURSORS\\sodamachine.sti", L"sodamachine.sti", 3 },
 		{ "CURSORS\\sodamachine_r.sti", L"sodamachine_r.sti", 3 },
+		// sevenfm_AI: tactical binoculars recon watching mode cursors
+		{ "CURSORS\\binocs.sti", L"binocs.sti", 1 },
+		{ "CURSORS\\binocs_r.sti", L"binocs_r.sti", 1 },
+		// sevenfm_AI: manual IMP gear selection screen graphics (5 subimages)
+		{ "INTERFACE\\ImpGearSelection.sti", L"ImpGearSelection.sti", 5 },
+		// travnik: Squad Loadout panel buttons (3 subimages each: raised/sunken/grayed)
+		{ "INTERFACE\\SquadLoadout_Reload.sti", L"SquadLoadout_Reload.sti", 3 },
+		{ "INTERFACE\\SquadLoadout_ReloadAll.sti", L"SquadLoadout_ReloadAll.sti", 3 },
 	};
 
-	// travnik: 1024, not 512 - all 12 assets missing/outdated would otherwise overflow
-	// (4 interface + 8 cursor lines, ~527 chars) and truncate the tail of the message.
+	// travnik: 1024, not 512 - all interface/cursor assets missing/outdated would
+	// otherwise overflow the buffer and truncate the tail of the message.
 	CHAR16 wzWarning[1024];
 	CHAR16 wzLine[128];
 	BOOLEAN fHasIssues = FALSE;
@@ -140,14 +149,16 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 	const UINT32 uiLineCap = sizeof(wzLine) / sizeof(wzLine[0]);
 	const UINT32 uiCount = sizeof(aAssets) / sizeof(aAssets[0]);
 
-	wcsncpy( wzWarning, L"Missing or outdated +AI asset files:\n", uiWarningCap - 1 );	// travnik: "asset" covers the cursor .sti too, not only interface files
+	// sevenfm_AI: DoMessageBox/LineWrap does not treat '\n' as a newline (GetIndex maps it to 'A'); format as a comma-separated list
+	wcsncpy( wzWarning, L"Missing or outdated +AI asset files: ", uiWarningCap - 1 );	// travnik: "asset" covers the cursor .sti too, not only interface files
 	wzWarning[uiWarningCap - 1] = L'\0';
 
 	for ( UINT32 i = 0; i < uiCount; ++i )
 	{
+		const CHAR16 *szSep = fHasIssues ? L", " : L"";
 		if ( !FileExists( (STR)aAssets[i].szPath ) )
 		{
-			_snwprintf( wzLine, uiLineCap - 1, L"- %s (missing)\n", aAssets[i].szDisplayName );
+			_snwprintf( wzLine, uiLineCap - 1, L"%s%s (missing)", szSep, aAssets[i].szDisplayName );
 			wzLine[uiLineCap - 1] = L'\0';
 			wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
 			fHasIssues = TRUE;
@@ -163,7 +174,7 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 			HVOBJECT hVObj = CreateVideoObject( &VObjectDesc );
 			if ( hVObj == NULL )
 			{
-				_snwprintf( wzLine, uiLineCap - 1, L"- %s (failed to load)\n", aAssets[i].szDisplayName );
+				_snwprintf( wzLine, uiLineCap - 1, L"%s%s (failed to load)", szSep, aAssets[i].szDisplayName );
 				wzLine[uiLineCap - 1] = L'\0';
 				wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
 				fHasIssues = TRUE;
@@ -175,8 +186,8 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 
 				if ( usFound < aAssets[i].usMinSubImages )
 				{
-					_snwprintf( wzLine, uiLineCap - 1, L"- %s (outdated: %u/%u)\n",
-						aAssets[i].szDisplayName, (UINT32)usFound, (UINT32)aAssets[i].usMinSubImages );
+					_snwprintf( wzLine, uiLineCap - 1, L"%s%s (outdated: %u/%u)",
+						szSep, aAssets[i].szDisplayName, (UINT32)usFound, (UINT32)aAssets[i].usMinSubImages );
 					wzLine[uiLineCap - 1] = L'\0';
 					wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
 					fHasIssues = TRUE;
@@ -187,7 +198,7 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 
 	if ( fHasIssues )
 	{
-		wcsncat( wzWarning, L"Fallback icons/cursors will be used. Update Data-User files.",	// travnik: cursors are covered too
+		wcsncat( wzWarning, L". Fallback icons/cursors will be used. Update Data-User files.",	// travnik: cursors are covered too
 			uiWarningCap - wcslen(wzWarning) - 1 );
 		DebugMsg( TOPIC_JA2, DBG_LEVEL_0, String("Startup asset check failed: %S", wzWarning) );
 		DoMessageBox( MSG_BOX_BASIC_STYLE, wzWarning, MAINMENU_SCREEN, MSG_BOX_FLAG_OK, StartupAssetWarningMsgBoxCallback, NULL );
@@ -207,6 +218,33 @@ UINT32	MainMenuScreenInit( )
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Tracking #:	%S", zTrackingNumber ));
 
 	return( TRUE );
+}
+
+// sevenfm_AI: skip main menu button redraws on idle frames (ported from 1dot13)
+static BOOLEAN gfMainMenuButtonsDirty = FALSE;
+
+static BOOLEAN MainMenuButtonsNeedRedraw()
+{
+	// A modal screen can consume dirty flags while the menu is covered.
+	static UINT32 uiLastMenuFrame = 0;
+	const BOOLEAN fConsecutive = (guiGameCycleCounter == uiLastMenuFrame + 1) ? TRUE : FALSE;
+	uiLastMenuFrame = guiGameCycleCounter;
+	if ( !fConsecutive || gfMainMenuButtonsDirty )
+		return( TRUE );
+
+	// Match the changes RenderButtons detects, including the end of one-frame suppression.
+	const UINT32 uiStateFlags = BUTTON_CLICKED_ON | BUTTON_ENABLED | BUTTON_FORCE_UNDIRTY;
+	for ( UINT32 cnt = 0; cnt < NUM_MENU_ITEMS; ++cnt )
+	{
+		const GUI_BUTTON *pButton = GetButtonPtr( iMenuButtons[ cnt ] );
+		if ( pButton == NULL )
+			continue;
+
+		if ( (pButton->uiFlags & (BUTTON_DIRTY | BUTTON_SAVEBACKGROUND)) ||
+			((pButton->uiFlags ^ pButton->uiOldFlags) & uiStateFlags) )
+			return( TRUE );
+	}
+	return( FALSE );
 }
 
 UINT32	MainMenuScreenHandle( )
@@ -262,12 +300,16 @@ UINT32	MainMenuScreenHandle( )
 		fInitialRender = FALSE;
 	}
 
-	RestoreButtonBackGrounds();
-
-	// Render buttons
-	for ( cnt = 0; cnt < NUM_MENU_ITEMS; cnt++ )
+	if ( MainMenuButtonsNeedRedraw() )
 	{
-		MarkAButtonDirty( iMenuButtons[ cnt ] );
+		// Redraw the whole set together for transparent or overlapping button images.
+		RestoreButtonBackGrounds();
+		for ( cnt = 0; cnt < NUM_MENU_ITEMS; cnt++ )
+		{
+			if ( GetButtonPtr( iMenuButtons[ cnt ] ) != NULL )
+				MarkAButtonDirty( iMenuButtons[ cnt ] );
+		}
+		gfMainMenuButtonsDirty = FALSE;
 	}
 
 	RenderButtons( );
@@ -884,6 +926,7 @@ void RenderMainMenu()
 	}
 #endif
 
+	gfMainMenuButtonsDirty = TRUE;
 	InvalidateRegion( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT );
 }
 
