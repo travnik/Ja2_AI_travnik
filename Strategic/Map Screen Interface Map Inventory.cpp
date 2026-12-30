@@ -26,6 +26,8 @@
 	#include "Game Clock.h"
 	#include "Sound Control.h"
 	#include "interface panels.h"
+	// travnik: invalidate the Squad Loadout availability cache on manual edits.
+	#include "Feature/SquadLoadout/SquadLoadout.h"
 	#include "wordwrap.h"
 	#include "Soldier macros.h"
 	#include "rt time defines.h"
@@ -40,6 +42,7 @@
 #include "Food.h"	// added by Flugente
 #include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 #include "Campaign Types.h"	// added by Flugente
+#include "Queen Command.h"
 
 // Flugente: gear templates
 #include "GearTemplate.h" // Подключаем новый класс менеджера шаблонов
@@ -2676,6 +2679,10 @@ void BeginInventoryPoolPtr( OBJECTTYPE *pInventorySlot )
 
 	if (fOk)
 	{
+		// travnik: taking an item out of the pool changes its contents; drop the
+		// Squad Loadout availability cache so the next greying query recomputes.
+		SquadLoadout::InvalidateQueryCache();
+
 		if (pInventorySlot->exists() == false) {
 			pInventorySlot->initialize();
 		}
@@ -2887,6 +2894,10 @@ void BeginInventoryPoolPtr( OBJECTTYPE *pInventorySlot )
 
 BOOLEAN PlaceObjectInInventoryStash( OBJECTTYPE *pInventorySlot, OBJECTTYPE *pItemPtr, INT32 iDestSlot, INT32 iSrcSlot )
 {
+	// travnik: dropping an item into the pool changes its contents; drop the
+	// Squad Loadout availability cache so the next greying query recomputes.
+	SquadLoadout::InvalidateQueryCache();
+
 	// if there is something there, swap it, if they are of the same type and stackable then add to the count
 	if (pInventorySlot->exists() == false)
 	{
@@ -5471,6 +5482,10 @@ void SortSectorInventoryStackAndMerge(bool ammoOnly )
 // NOTE: Never run this function when the pool is closed or not yet created!
 void RefreshSeenAndUnseenPools()
 {
+	// travnik: manual sector-inventory edits (drop/pick/filter/sort) change the pool
+	// the availability cache was computed from - force recompute.
+	SquadLoadout::InvalidateQueryCache();
+
 #ifdef INVFIX_Moa//dnl ch75 011113
 	INT32 iItemCount = 0;
 
@@ -6287,14 +6302,19 @@ BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, 
 					if ((*pObj)[i]->data.objectStatus > beststatus)
 					{
 						// ignore if there are inseparable attachments - we wouldn't be able to change those by hand
+						// sevenfm_AI: actually skip outer item element when an inseparable attachment is found
+						BOOLEAN fHasInseparable = FALSE;
 						attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
 						for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter)
 						{
 							if (iter->exists() && Item[iter->usItem].inseparable)
 							{
-								continue;
+								fHasInseparable = TRUE;
+								break;
 							}
 						}
+						if (fHasInseparable)
+							continue;
 
 						beststatus = (*pObj)[i]->data.objectStatus;
 						arLoop = uiLoop;
@@ -6341,13 +6361,16 @@ void TemplateNameInputCallBack(UINT8 ubResult)
 {
 	if (ubResult == MSG_BOX_RETURN_OK && wcscmp(gszMsgBoxInputString, L"") > 0)
 	{
-		//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
-		SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
-		if (pSoldier)
+		// sevenfm_AI: validate bSelectedInfoChar and usSolID bounds
+		if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid &&
+			gCharactersList[bSelectedInfoChar].usSolID < TOTAL_SOLDIERS)
 		{
-			// ИСПРАВЛЕНО: Создаем экземпляр нового класса менеджера на стеке и вызываем его метод
-			GearTemplateManager gearManager;
-			gearManager.CreateFromSoldier(pSoldier, gszMsgBoxInputString);
+			SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+			if (pSoldier && pSoldier->bActive)
+			{
+				GearTemplateManager gearManager;
+				gearManager.CreateFromSoldier(pSoldier, gszMsgBoxInputString);
+			}
 
 			// The refresh function moves the necessary items from the Seen to the Unseen inventories, and vice versa.
 			RefreshSeenAndUnseenPools();
@@ -6379,15 +6402,19 @@ void MapInventoryWriteEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 			// ИСПРАВЛЕНИЕ: Сразу снимаем флаг нажатия, чтобы кнопка вернулась в исходное состояние
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
-			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
-			SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
-			if (pSoldier)
+			// sevenfm_AI: validate bSelectedInfoChar and usSolID bounds
+			if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid &&
+				gCharactersList[bSelectedInfoChar].usSolID < TOTAL_SOLDIERS)
 			{
-				DoMessageBox(MSG_BOX_BASIC_SMALL_BUTTONS, szGearTemplateText[0],
-					guiCurrentScreen,
-					MSG_BOX_FLAG_INPUTBOX,
-					TemplateNameInputCallBack,
-					NULL);
+				SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+				if (pSoldier && pSoldier->bActive)
+				{
+					DoMessageBox(MSG_BOX_BASIC_SMALL_BUTTONS, szGearTemplateText[0],
+						guiCurrentScreen,
+						MSG_BOX_FLAG_INPUTBOX,
+						TemplateNameInputCallBack,
+						NULL);
+				}
 			}
 		}
 	}
@@ -6412,13 +6439,23 @@ void MapInventoryReadEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 			// ИСПРАВЛЕНИЕ: Снимаем флаг нажатия. Меню откроется рядом, а кнопка визуально отожмется.
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
-			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
-			SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
-			if (pSoldier &&
+			// sevenfm_AI: validate bSelectedInfoChar/usSolID and check enemies in the selected sector
+			SOLDIERTYPE* pSoldier = NULL;
+			if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid &&
+				gCharactersList[bSelectedInfoChar].usSolID < TOTAL_SOLDIERS)
+			{
+				pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+			}
+			if (pSoldier && pSoldier->bActive &&
 				pSoldier->sSectorX == sSelMapX && pSoldier->sSectorY == sSelMapY && pSoldier->bSectorZ == iCurrentMapSectorZ &&
 				!pSoldier->flags.fBetweenSectors)
 			{
-				if ((gTacticalStatus.uiFlags & INCOMBAT || gTacticalStatus.fEnemyInSector))
+				BOOLEAN fHostileOrCombat = (NumEnemiesInAnySector(sSelMapX, sSelMapY, (INT8)iCurrentMapSectorZ) > 0);
+				if (!fHostileOrCombat && sSelMapX == gWorldSectorX && sSelMapY == gWorldSectorY && iCurrentMapSectorZ == gbWorldSectorZ)
+				{
+					fHostileOrCombat = ((gTacticalStatus.uiFlags & INCOMBAT) || gTacticalStatus.fEnemyInSector) ? TRUE : FALSE;
+				}
+				if (fHostileOrCombat)
 				{
 					DoScreenIndependantMessageBox(szGearTemplateText[1], MSG_BOX_FLAG_OK, NULL);
 				}

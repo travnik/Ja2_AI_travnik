@@ -59,7 +59,7 @@
     <ResourceCompile Include="..\..\..\zlib\win32\zlib1.rc" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{9EE6BB8E-900C-57AE-B6B6-DE31B7969B2A}</ProjectGuid>
+    <ProjectGuid>{93C2BA33-042B-5E47-9054-9690DF552ECC}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>zlib</RootNamespace>
     <ProjectName>zlib</ProjectName>
@@ -121,8 +121,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <OutDir>..\..\..\..\lib\VS2026\$(Configuration)\</OutDir>
     <IntDir>..\..\..\..\build\VS2026\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'">
     <OutDir>..\..\..\..\lib\VS2026\$(Configuration)\</OutDir>
@@ -131,8 +129,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <OutDir>..\..\..\..\lib\VS2026\$(Configuration)\</OutDir>
     <IntDir>..\..\..\..\build\VS2026\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'">
     <OutDir>..\..\..\..\lib\VS2026\$(Configuration)\</OutDir>

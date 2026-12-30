@@ -40,7 +40,7 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 
 ---
 
-## 2. Dual-Dialect C++ Rules (MSVC v143 / VS2022)
+## 2. Dual-Dialect C++ Rules (MSVC v143 / VS2022, v145 / VS2026)
 
 ### A. New Feature Files (`.h` / `.cpp`) — ISO C++14
 - **Target Standard:** Full ISO C++14 (MSVC `v143` default, also compatible with `v141_xp`; legacy VS2013/`v120` workarounds are no longer required).
@@ -116,18 +116,21 @@ if ( CNewFeature::Evaluate( pEntity ) )
 ## 5. Project & Build File Rules
 
 - **Maintained Visual Studio Projects:**
-  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the sole maintained Visual Studio project set.
-  - When adding new `.h` / `.cpp` files, register them in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files.
+  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** (`PlatformToolset=v143`, `ja2_VS2022.sln`) is the **primary** maintained Visual Studio project set.
+  - **`*_VS2026.vcxproj` / `.vcxproj.filters`** (`PlatformToolset=v145`, `ja2_VS2026.sln`) is the **secondary** Visual Studio project set and **must be kept in sync** with VS2022.
+  - When adding or removing `.h` / `.cpp` files, register the change in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files first, then run `python tools/sync_vs2026.py` (or mirror the exact file and `<Filter>` registration in the matching **VS2026** files) and verify parity with `python tools/sync_vs2026.py --check`.
+- **Portable Paths Only (No Local Machine Paths):** Do **not** commit machine-local `OutDir`, `IntDir`, `TargetName`, or third-party drive paths into any `*_VS2022.vcxproj` or `*_VS2026.vcxproj` file. For local output/path overrides, copy `ja2.user.props.example` to gitignored `ja2.user.props` (auto-imported via `Directory.Build.props`) or use gitignored `*.vcxproj.user`.
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
-- **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
+- **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files (and keeping `*_VS2026.*` synchronized with `*_VS2022.*`).
 
 ---
 
-## 6. Source File Encoding & Comments
+## 6. Source File Encoding, Comments & In-Game Text
 
 - **New `Feature/` Files:** Save new `.h` / `.cpp` files as **UTF-8 without BOM** (enforced automatically by `.editorconfig`). Prefer ASCII/English comments; if a file ever needs non-ASCII wide string literals (`L"..."`), it **must** use **UTF-8 with BOM** because project files do not pass `/utf-8` to MSVC.
 - **Existing Legacy Files:** Preserve the file's existing encoding and BOM state—never add a UTF-8 BOM to a BOM-less legacy file, and never mix encodings within one file. Write all edits and `// author:` comments in legacy files using plain ASCII.
 - **Localization Files (`Utils/_*Text.cpp`, `Laptop/email.cpp`):** **Never strip the UTF-8 BOM** from files containing non-ASCII `L"..."` wide string literals; MSVC requires the BOM (without `/utf-8`) to compile localized text correctly.
+- **In-Game UI Text & Special Symbols:** Whenever adding control codes or special symbols (`\n`, `\t`, `|`, `NEWLINE_CHAR`, em/en-dashes `—`/`–`, bullets `•`, ellipsis `…`, curly quotes, etc.) to any in-game string, verify that both the target text renderer and the bitmap font translation table (`GetIndex()` / `CreateEnglishTransTable()` in `Standard Gaming Platform/Font.cpp`) recognize them. Unrecognized characters silently render as `'A'` (glyph index `0`), and control-code support varies by renderer (e.g., `\n` works in `FastHelp` tooltips, not in `DoMessageBox()` / `LineWrap()` / `ScreenMsg()`). Prefer plain ASCII punctuation (plus the target language's supported glyphs) unless verified in the renderer.
 
 ---
 

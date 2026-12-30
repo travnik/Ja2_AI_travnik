@@ -14,6 +14,7 @@
 	// HEADROCK PROFEX: This is required to display the proper facial image.
 	#include "Soldier Profile.h"
 	#include "GameSettings.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -90,7 +91,6 @@ BOOLEAN fWaitAFrame = FALSE;
 BOOLEAN fNewFilesInFileViewer = FALSE;
 
 // graphics handles
-extern UINT32 guiTITLE; // symbol already defined in laptop.cpp (jonathanl)
 UINT32 guiFileBack;
 extern UINT32 guiTOP; // symbol already defined in finances.cpp (jonathanl)
 UINT32 guiHIGHLIGHT;
@@ -235,6 +235,9 @@ void GameInitFiles( )
 	}
 
 	ClearFilesList( );
+	// sevenfm_AI: reset stale file viewer selection at game init (ported from 1dot13)
+	iHighLightFileLine = -1;
+	giFilesPage = 0;
 
 	// add background check by RIS
 
@@ -242,7 +245,11 @@ void GameInitFiles( )
 	//if ( gGameUBOptions.RISRAPORT == TRUE )
 	//	AddFilesToPlayersLog( ENRICO_BACKGROUND, 0,255, NULL, NULL );
 	//#else
-	AddFilesToPlayersLog( ENRICO_BACKGROUND, 0,255, NULL, NULL );
+	// sevenfm_AI: skip vanilla Arulco Enrico RIS background file in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		AddFilesToPlayersLog( ENRICO_BACKGROUND, 0,255, NULL, NULL );
+	}
 	//#endif
 	
 	//mission briefing by Jazz
@@ -345,11 +352,8 @@ void RenderFilesBackGround( void )
 	// render generic background for file system
 	HVOBJECT hHandle;
 
-	// get title bar object
-	GetVideoObject(&hHandle, guiTITLE);
-
-	// blt title bar to screen
-	BltVideoObject(FRAME_BUFFER, hHandle, 0,TOP_X, TOP_Y - 2, VO_BLT_SRCTRANSPARENCY,NULL);
+	// sevenfm_AI: reuse shared laptop title bar (ported from 1dot13)
+	BlitLaptopTitleBar();
 
 	// get and blt the top part of the screen, video object and blt to screen
 	GetVideoObject( &hHandle, guiTOP );
@@ -382,11 +386,6 @@ BOOLEAN LoadFiles( void )
 	VOBJECT_DESC	VObjectDesc;
 	// load files video objects into memory
 
-	// title bar
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\programtitlebar.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &guiTITLE));
-
 	// top portion of the screen background
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("LAPTOP\\fileviewer.sti", VObjectDesc.ImageFile);
@@ -413,7 +412,6 @@ void RemoveFiles( void )
 
 
 	DeleteVideoObjectFromIndex(guiTOP);
-	DeleteVideoObjectFromIndex(guiTITLE);
 	DeleteVideoObjectFromIndex(guiHIGHLIGHT);
 	DeleteVideoObjectFromIndex(guiFileBack);
 
@@ -848,10 +846,19 @@ BOOLEAN DisplayFormattedText( void )
 	fWaitAFrame = FALSE;
 
 	// get the file that was highlighted
-	while(iCounter < iHighLightFileLine)
+	// sevenfm_AI: guard against stale selection past end of files list (ported from 1dot13)
+	while( pFilesList && iCounter < iHighLightFileLine )
 	{
-	iCounter++;
-		pFilesList=pFilesList->Next;
+		iCounter++;
+		pFilesList = pFilesList->Next;
+	}
+
+	if ( !pFilesList || iHighLightFileLine < 0 )
+	{
+		iHighLightFileLine = -1;
+		giFilesPage = 0;
+		HandleFileViewerButtonStates( );
+		return FALSE;
 	}
 
 	// message code found, reset counter
@@ -2109,6 +2116,12 @@ BOOLEAN HandleSpecialTerroristFile( INT32 iFileNumber, STR sPictureName )
 // add a file about this terrorist
 BOOLEAN AddFileAboutTerrorist( INT32 iProfileId )
 {
+	// sevenfm_AI: skip vanilla Arulco terrorist files in total-conversion campaign mods
+	if ( !CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		return( FALSE );
+	}
+
 	INT32 iCounter = 0;
 
 	for( iCounter = 1; iCounter < 7; iCounter++ )

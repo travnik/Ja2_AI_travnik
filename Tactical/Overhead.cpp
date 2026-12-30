@@ -63,6 +63,8 @@
 #include "soldier functions.h"
 #include "auto bandage.h"
 #include "Game Event Hook.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 #include "Explosion Control.h"
 #include "SkillCheck.h"
 #include "World Items.h"
@@ -125,6 +127,13 @@
 #include "XML.h"
 // travnik: reserved ContainerLoot lock template initialization.
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
+#include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
+// travnik: invalidate the Squad Loadout availability cache when combat starts.
+#include "Feature/SquadLoadout/SquadLoadout.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -332,7 +341,7 @@ CHAR8 gzActionStr[][ 30 ] =
 	"SELFDETONATE",
 	"SWITCH FLASHLIGHT",
 	"FAKE_ALERT",
-	"STOP_MEDIC"
+	"STOP_MEDIC",
 	"DRINK_CANTEEN",
 	"USE_DRUG",
 	"CANCEL_DRAG",
@@ -1851,10 +1860,11 @@ static void HandleMercsWaitingToExitSector( void )
     }
 }
 
-BOOLEAN ExecuteOverhead( )
+// sevenfm_AI: removed unused BOOLEAN return value from ExecuteOverhead (ported from 1dot13)
+void ExecuteOverhead( )
 {
     if( !COUNTERDONE( TOVERHEAD ) )
-        return TRUE; // FIXME: return value is ignored and should be void
+        return;
     RESETCOUNTER( TOVERHEAD );
 
     UINT32                          cnt;
@@ -1896,7 +1906,8 @@ BOOLEAN ExecuteOverhead( )
         gubAICounter = 0;
         if (!((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
         {
-            if ((iTimerVal - giRTAILastUpdateTime ) > RT_DELAY_BETWEEN_AI_HANDLING)
+            // sevenfm_AI: adapt real-time AI handling interval under dynamic complexity pressure
+            if ((iTimerVal - giRTAILastUpdateTime ) > AIComplexity::GetRTDelayBetweenAIHandlingMs())
             {
                 giRTAILastUpdateTime = iTimerVal;
                 // figure out which AI guy to handle this time around, starting with the slot AFTER the current AI guy
@@ -1933,7 +1944,8 @@ BOOLEAN ExecuteOverhead( )
                 HandleSoldierAI( pSoldier );
                 if ( !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)) )
                 {
-                    if (GetJA2Clock() - iTimerVal > RT_AI_TIMESLICE)
+                    // sevenfm_AI: adapt real-time AI frame timeslice under dynamic complexity pressure
+                    if (GetJA2Clock() - iTimerVal > AIComplexity::GetRTAITimesliceMs())
                     {
                         // don't do any more AI this time!
                         fHandleAI = FALSE;
@@ -1991,7 +2003,7 @@ BOOLEAN ExecuteOverhead( )
                 gubNPCAPBudget = 0;
                 gubNPCDistLimit = 0;
 
-                return( TRUE );
+                return;
             }
         }
     }
@@ -2011,7 +2023,6 @@ BOOLEAN ExecuteOverhead( )
     // reset these AI-related global variables to 0 to ensure they don't interfere with the UI
     gubNPCAPBudget = 0;
     gubNPCDistLimit = 0;
-    return( TRUE );
 }
 
 void HaltGuyFromNewGridNoBecauseOfNoAPs( SOLDIERTYPE *pSoldier )
@@ -2170,6 +2181,148 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
 
         return( FALSE );
     }
+    // sevenfm_AI: begin - execute seamless AI window jump along plotted path
+    else if ( gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] == TRAVELCOST_WALL &&
+        WindowPathing::IsSoldierWindowStep( pSoldier, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, NULL ) )
+    {
+        INT8 bWindowDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        BOOLEAN fIntactWindow = FALSE;
+        WindowPathing::IsSoldierWindowStep( pSoldier, usNewGridNo, bWindowDir, pSoldier->pathing.bLevel, usAnimState, &fIntactWindow );
+
+        sAPCost = ActionPointCost( pSoldier, usNewGridNo, bWindowDir, usAnimState );
+        sBPCost = TerrainBreathPoints( pSoldier, usNewGridNo, bWindowDir, usAnimState );
+
+        if ( EnoughPoints( pSoldier, sAPCost, sBPCost, FALSE ) )
+        {
+            if ( HandleNextTile( pSoldier, bWindowDir, usNewGridNo, pSoldier->pathing.sFinalDestination ) )
+            {
+                BOOLEAN fTeleported = FALSE;
+                BOOLEAN fHasAnim = IsAnimationValidForBodyType( pSoldier, JUMPWINDOWS );
+                if ( fHasAnim )
+                {
+                    pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+                    pSoldier->SoldierGotoStationaryStance( );
+                }
+
+                if ( pSoldier->BeginSoldierJumpWindowPath( bWindowDir, usNewGridNo, fIntactWindow, &fTeleported ) )
+                {
+                    if ( fTeleported )
+                    {
+                        pSoldier->pathing.usPathIndex++;
+                        if ( pSoldier->pathing.usPathIndex < pSoldier->pathing.usPathDataSize &&
+                            pSoldier->sGridNo != pSoldier->pathing.sFinalDestination &&
+                            !pSoldier->flags.fNoAPToFinishMove )
+                        {
+                            pSoldier->EVENT_InitNewSoldierAnim( pSoldier->usMovementMode, 0, FALSE );
+                        }
+                        else
+                        {
+                            pSoldier->SoldierGotoStationaryStance( );
+                            (*pfKeepMoving) = FALSE;
+                        }
+                    }
+                    else
+                    {
+                        // Do NOT pre-increment usPathIndex here: window is 1 step, and
+                        // Soldier Ani.cpp increments usPathIndex once when fContinueMoveAfterStanceChange == 2 finishes.
+                        pSoldier->flags.fContinueMoveAfterStanceChange = 2;
+                    }
+                }
+                else
+                {
+                    if ( fHasAnim )
+                    {
+                        pSoldier->flags.uiStatusFlags &= (~SOLDIER_LOCKPENDINGACTIONCOUNTER);
+                    }
+                    UnMarkMovementReserved( pSoldier );
+                    (*pfKeepMoving) = FALSE;
+                }
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
+    // sevenfm_AI: begin - execute seamless AI 2-tile jump-over along plotted path reusing HOPFENCE
+    else if ( pSoldier->pathing.usPathIndex + 1 < pSoldier->pathing.usPathDataSize &&
+        pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex + 1 ] == pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] &&
+        gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] != TRAVELCOST_WALL &&
+        JumpOverPathing::IsSoldierJumpOverStep( pSoldier, pSoldier->sGridNo, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, TRUE ) )
+    {
+        INT8 bJumpDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        sAPCost = ActionPointCost( pSoldier, usNewGridNo, bJumpDir, usAnimState );
+        sBPCost = TerrainBreathPoints( pSoldier, usNewGridNo, bJumpDir, usAnimState );
+
+        if ( EnoughPoints( pSoldier, sAPCost, sBPCost, FALSE ) )
+        {
+            sOverFenceGridNo = NewGridNo( usNewGridNo, DirectionInc( (UINT8)bJumpDir ) );
+
+            if ( HandleNextTile( pSoldier, bJumpDir, sOverFenceGridNo, pSoldier->pathing.sFinalDestination ) )
+            {
+                pSoldier->pathing.usPathIndex++;
+                pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+                pSoldier->SoldierGotoStationaryStance( );
+
+                if ( pSoldier->BeginSoldierJumpOverPath( bJumpDir, sOverFenceGridNo ) )
+                {
+                    pSoldier->flags.fContinueMoveAfterStanceChange = 2;
+                }
+                else
+                {
+                    pSoldier->pathing.usPathIndex--;
+                    pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+                    UnMarkMovementReserved( pSoldier );
+                    (*pfKeepMoving) = FALSE;
+                }
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
+    // sevenfm_AI: begin - execute seamless AI wire-fence / concertina cut along plotted path
+    else if ( gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] == TRAVELCOST_OBSTACLE &&
+        WireFencePathing::IsSoldierCutFenceStep( pSoldier, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, NULL ) )
+    {
+        INT8 bCutDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        sAPCost = GetAPsToCutFence( pSoldier );
+
+        if ( EnoughPoints( pSoldier, sAPCost, 0, FALSE ) && WhoIsThere2( usNewGridNo, pSoldier->pathing.bLevel ) == NOBODY )
+        {
+            pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+            pSoldier->SoldierGotoStationaryStance( );
+            pSoldier->EVENT_SoldierBeginCutFence( usNewGridNo, (UINT8)bCutDir );
+
+            if ( pSoldier->usAnimState == CUTTING_FENCE || pSoldier->usPendingAnimation == CUTTING_FENCE )
+            {
+                // Do NOT advance usPathIndex here: soldier cuts from current tile A, then Soldier Ani.cpp resumes crouched across F.
+                pSoldier->flags.fContinueMoveAfterStanceChange = 3;
+            }
+            else
+            {
+                pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+                (*pfKeepMoving) = FALSE;
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
     else if ( InternalDoorTravelCost( pSoldier, usNewGridNo, gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ], (BOOLEAN) (pSoldier->bTeam == OUR_TEAM), NULL, TRUE ) == TRAVELCOST_DOOR )
     {
         STRUCTURE * pStructure;
@@ -4023,6 +4176,8 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 #ifdef JA2UB
 
 #else //Ja25: none of these characters are in the exp.		
+        // sevenfm_AI: allow campaign mod to suppress colliding vanilla NPC death effects
+        if ( CampaignMod::AllowVanillaNpcDeathEffects( pSoldierOld->ubProfile ) )
         switch( pSoldierOld->ubProfile )
         {
 
@@ -4212,7 +4367,8 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         // Ja25no queen
 #else
         // Are we looking at the queen?
-        if ( pSoldierOld->ubProfile == QUEEN )
+        // sevenfm_AI: allow active campaign mod to disable vanilla Deidranna endgame trigger
+        if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubProfile == QUEEN )
         {
             if ( pSoldierOld->ubAttackerID != NOBODY )
             {
@@ -4312,12 +4468,13 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 #ifdef JA2UB
         //no queen, or queen monster
 #else
-        if ( pSoldierOld->ubProfile == QUEEN )
+        // sevenfm_AI: allow active campaign mod to disable vanilla Queen / Queen Monster death bonuses
+        if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubProfile == QUEEN )
         {
             HandleMoraleEvent( NULL, MORALE_DEIDRANNA_KILLED, gWorldSectorX, gWorldSectorY, gbWorldSectorZ  );
             MaximizeLoyaltyForDeidrannaKilled( );
         }
-        else if ( pSoldierOld->ubBodyType == QUEENMONSTER )
+        else if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubBodyType == QUEENMONSTER )
         {
             HandleMoraleEvent( NULL, MORALE_MONSTER_QUEEN_KILLED, gWorldSectorX, gWorldSectorY, gbWorldSectorZ  );
             IncrementTownLoyaltyEverywhere( LOYALTY_BONUS_KILL_QUEEN_MONSTER );
@@ -4328,6 +4485,20 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         }
 #endif
     }
+
+	// sevenfm_AI: notify active campaign mod of soldier death
+	CampaignMod::OnSoldierDeath( pSoldierOld );
+
+	// sevenfm_AI: log profiled NPC/RPC/merc death in the in-save campaign log
+	if ( pSoldierOld != NULL && pSoldierOld->ubProfile != NO_PROFILE )
+	{
+		UINT8 ubAttackerProfile = NO_PROFILE;
+		if ( pSoldierOld->ubAttackerID != NOBODY && pSoldierOld->ubAttackerID < TOTAL_SOLDIERS && MercPtrs[pSoldierOld->ubAttackerID] != NULL )
+		{
+			ubAttackerProfile = MercPtrs[pSoldierOld->ubAttackerID]->ubProfile;
+		}
+		CampaignLog::LogNpcDied( pSoldierOld->ubProfile, pSoldierOld->bTeam, ubAttackerProfile );
+	}
 
 	// Flugente: backgrounds
 	if (pSoldierOld->HasBackgroundFlag(BACKGROUND_GLOBALOYALITYLOSSONDEATH))
@@ -4579,13 +4750,17 @@ void MakeCivHostile( SOLDIERTYPE *pSoldier)
 		bNewSide = zCivGroupName[pSoldier->ubCivilianGroup].bSide;
 	}
 
+	// sevenfm_AI: allow campaign mod to override hostile civilian side / enemy-team conversion
+	BOOLEAN fConvertToEnemyTeam = (pSoldier->ubProfile == CONRAD || pSoldier->ubProfile == GENERAL) ? TRUE : FALSE;
+	CampaignMod::ResolveHostileCivSide( pSoldier, &bNewSide, &fConvertToEnemyTeam );
+
     if ( !pSoldier->aiData.bNeutral && bNewSide == pSoldier->bSide )
     {
         // already hostile!
         return;
     }
 
-    if (pSoldier->ubProfile == CONRAD || pSoldier->ubProfile == GENERAL)
+    if ( fConvertToEnemyTeam )
     {
         // change to enemy team
         SetSoldierNonNeutral( pSoldier );
@@ -4756,6 +4931,9 @@ SOLDIERTYPE * CivilianGroupMemberChangesSides( SOLDIERTYPE * pAttacked )
             // we haven't already reduced the loyalty back when we first set the flag to BECOME hostile
             ReduceLoyaltyForRebelsBetrayed();
         }
+
+        // sevenfm_AI: notify active campaign mod when a civilian group is attacked
+        CampaignMod::OnCivilianGroupAttacked( NULL, pNewAttacked );
 
         AddStrategicEvent( EVENT_MAKE_CIV_GROUP_HOSTILE_ON_NEXT_SECTOR_ENTRANCE, GetWorldTotalMin() + 300, pNewAttacked->ubCivilianGroup );
         gTacticalStatus.fCivGroupHostile[ pNewAttacked->ubCivilianGroup ] = CIV_GROUP_WILL_EVENTUALLY_BECOME_HOSTILE;
@@ -6947,6 +7125,10 @@ void EnterCombatMode( UINT8 ubStartingTeam )
     }
 
     CommonEnterCombatModeCode( );
+
+    // travnik: combat start changes SectorOursAndPeaceful(), which the availability
+    // cache cannot see through its selection signature - drop it.
+    SquadLoadout::InvalidateQueryCache();
 
     DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"EnterCombatMode continuing...");
 
@@ -9648,6 +9830,8 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 			if (fCower || fReact)
 			{
 				pSoldier->StopSpotting();
+				// sevenfm_AI: stop binoculars watching mode on suppression/cowering
+				BinocsRecon::StopWatching(pSoldier);
 				pSoldier->StopFocusing();
 
 				// switch off radio, so the soldier will have to spend AP again to start listening
@@ -9996,7 +10180,9 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
     }
 	// JA2 Gold: fix Slay
-	else if (pTarget->bTeam == CIV_TEAM &&
+	// sevenfm_AI: skip vanilla Arulco Slay, Hick cow, and Pablo punishment triggers in total-conversion campaign mods
+	else if (CampaignMod::AllowVanillaArulcoQuestsAndTriggers() &&
+		pTarget->bTeam == CIV_TEAM &&
 		pTarget->aiData.bNeutral &&
 		pTarget->ubProfile == SLAY &&
 		pTarget->stats.bLife >= OKLIFE &&
@@ -10007,12 +10193,12 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
 	// attacking non civ group civilian
 	else if (pTarget->bTeam == CIV_TEAM && pTarget->ubCivilianGroup == 0 && pTarget->aiData.bNeutral &&	!(pTarget->flags.uiStatusFlags & SOLDIER_VEHICLE))
     {
-        if ( pTarget->ubBodyType == COW && gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_F )
+        if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && pTarget->ubBodyType == COW && gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_F )
         {
             // hicks could get mad!!!
             HickCowAttacked( pSoldier, pTarget );
         }
-        else if (pTarget->ubProfile == PABLO && pTarget->stats.bLife >= OKLIFE && CheckFact( FACT_PABLO_PUNISHED_BY_PLAYER, 0 ) && !CheckFact( 38, 0 ) )
+        else if (CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && pTarget->ubProfile == PABLO && pTarget->stats.bLife >= OKLIFE && CheckFact( FACT_PABLO_PUNISHED_BY_PLAYER, 0 ) && !CheckFact( 38, 0 ) )
         {
             TriggerNPCRecord( PABLO, 3 );
             // Nailed Pablo.    So reset the fact that he stole from the last shipment since he's supposed to be returning the goods now.
@@ -10021,6 +10207,9 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
         else
         {
+            // sevenfm_AI: allow campaign mod to react when a neutral civilian / shopkeeper is attacked
+            CampaignMod::OnCivilianGroupAttacked( pSoldier, pTarget );
+
             // regular civ attacked, turn non-neutral
             AddToShouldBecomeHostileOrSayQuoteList( pTarget->ubID );
 
@@ -10156,7 +10345,8 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
 
         // if we've attacked a miner
-        if ( IsProfileAHeadMiner( pTarget->ubProfile ) )
+        // sevenfm_AI: skip vanilla Arulco head-miner retaliation in total-conversion campaign mods
+        if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && IsProfileAHeadMiner( pTarget->ubProfile ) )
         {
             PlayerAttackedHeadMiner( pTarget->ubProfile );
         }

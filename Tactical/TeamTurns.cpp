@@ -30,6 +30,8 @@
 	#include "air raid.h"
 	#include "Feature/Reinforcements/ReinforcementLogic.h"
 	#include "Feature/Reinforcements/ReinforcementState.h"
+	#include "Feature/AIComplexity/AIComplexity.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 	#include "meanwhile.h"
 	#include "SkillCheck.h"
 	#include "AIInternals.h"
@@ -249,6 +251,12 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	// sevenfm: count turns we spent in combat
 	if (gTacticalStatus.uiFlags & INCOMBAT)
 	{
+		// sevenfm_AI: evaluate dynamic AI complexity once per completed AI combat round
+		if (!fEnteringCombatMode)
+		{
+			AIComplexity::OnTurnBasedRoundComplete();
+		}
+
 		gTacticalStatus.ubCombatTurn = min(255, gTacticalStatus.ubCombatTurn + 1);
 		//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"Combat Turn %d", gTacticalStatus.ubCombatTurn);
 
@@ -405,6 +413,9 @@ void EndTurn(UINT8 ubNextTeam)
 		AddPossiblePendingMilitiaToBattle();
 
 		FreezeInterfaceForEnemyTurn();
+
+		// sevenfm_AI: auto-start binoculars watching mode for player mercs with extra AP above carryover
+		BinocsRecon::HandleTurnEndAutoWatch(gTacticalStatus.ubCurrentTeam);
 
 		// Loop through all mercs and set to moved
 		cnt = gTacticalStatus.Team[gTacticalStatus.ubCurrentTeam].bFirstID;

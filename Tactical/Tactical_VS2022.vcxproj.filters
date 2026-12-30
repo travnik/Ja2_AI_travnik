@@ -25,9 +25,6 @@
     <Filter Include="ContainerLoot\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556604}</UniqueIdentifier>
     </Filter>
-    <Filter Include="SquadBivouac">
-      <UniqueIdentifier>{2B9C1F75-6D3A-4C21-9E88-B5A0F1C2D7E1}</UniqueIdentifier>
-    </Filter>
     <Filter Include="SaveSections">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
     </Filter>
@@ -36,6 +33,33 @@
     </Filter>
     <Filter Include="SaveSections\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778801}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog\Header Files">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778802}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog\Source Files">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778803}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667701}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod\Header Files">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667702}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod\Source Files">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667703}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2">
+      <UniqueIdentifier>{c1f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d1e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2\Header Files">
+      <UniqueIdentifier>{c2f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d1f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2\Source Files">
+      <UniqueIdentifier>{c3f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d20}</UniqueIdentifier>
     </Filter>
     <Filter Include="InteractiveActions">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348E}</UniqueIdentifier>
@@ -54,6 +78,81 @@
     </Filter>
     <Filter Include="InitialInventory\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WindowPathing">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WindowPathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WindowPathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556610}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556611}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556612}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556613}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556614}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556615}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556616}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556617}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556618}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556619}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556620}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556621}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556622}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556623}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556624}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout">
+      <UniqueIdentifier>{B2C4D6E8-2F3A-4B5C-9D0E-1A2B3C4D5E6F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout\Header Files">
+      <UniqueIdentifier>{C3D5E7F9-3A4B-5C6D-8E9F-2B3C4D5E6F70}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout\Source Files">
+      <UniqueIdentifier>{D4E6F801-4B5C-6D7E-8F90-3C4D5E6F7081}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadBivouac">
+      <UniqueIdentifier>{2B9C1F75-6D3A-4C21-9E88-B5A0F1C2D7E1}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -399,20 +498,53 @@
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
       <Filter>ContainerLoot\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\Feature\SquadBivouac\SquadBivouacManager.h">
-      <Filter>SquadBivouac</Filter>
-    </ClInclude>
     <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
       <Filter>SaveSections\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
       <Filter>SaveSections\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
-      <Filter>SaveSections\Header Files</Filter>
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLog.h">
+      <Filter>CampaignLog\Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
-      <Filter>SaveSections\Header Files</Filter>
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLogStore.h">
+      <Filter>CampaignLog\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignMod.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignModTypes.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignSlideScreen.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\ICampaignMod.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2CampaignLogic.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Config.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Lua.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Mod.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Runtime.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2SaveState.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Types.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Xml.h">
+      <Filter>Legion2\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
       <Filter>InteractiveActions\Header Files</Filter>
@@ -426,11 +558,71 @@
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsLua.h">
       <Filter>InteractiveActions\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadout.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutXml.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutPool.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutMenu.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutPanel.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutTypes.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h">
       <Filter>InitialInventory\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h">
       <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathingCore.h">
+      <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathing.h">
+      <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathingCore.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathing.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathingCore.h">
+      <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathing.h">
+      <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColorCore.h">
+      <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h">
+      <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochetCore.h">
+      <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h">
+      <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h">
+      <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h">
+      <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementHud.h">
+      <Filter>Reinforcements\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadBivouac\SquadBivouacManager.h">
+      <Filter>SquadBivouac</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -935,14 +1127,38 @@
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp">
       <Filter>ContainerLoot\Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacManager.cpp">
-      <Filter>SquadBivouac</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacXml.cpp">
-      <Filter>SquadBivouac</Filter>
-    </ClCompile>
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
       <Filter>SaveSections\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLog.cpp">
+      <Filter>CampaignLog\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLogStore.cpp">
+      <Filter>CampaignLog\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\CampaignSlideScreen.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2CampaignLogic.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Config.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Lua.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Mod.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2SaveState.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Xml.cpp">
+      <Filter>Legion2\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp">
       <Filter>InteractiveActions\Source Files</Filter>
@@ -953,11 +1169,56 @@
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp">
       <Filter>InteractiveActions\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadout.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutXml.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutPool.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutMenu.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutPanel.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutTypes.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp">
       <Filter>InitialInventory\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp">
       <Filter>InitialInventory\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\WindowPathing\WindowPathing.cpp">
+      <Filter>WindowPathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp">
+      <Filter>JumpOverPathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp">
+      <Filter>WireFencePathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp">
+      <Filter>UIPathColor\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp">
+      <Filter>BulletRicochet\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp">
+      <Filter>BinocsRecon\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementHud.cpp">
+      <Filter>Reinforcements\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacManager.cpp">
+      <Filter>SquadBivouac</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacXml.cpp">
+      <Filter>SquadBivouac</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

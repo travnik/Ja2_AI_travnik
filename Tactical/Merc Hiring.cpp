@@ -48,6 +48,7 @@
 	#include "Quests.h"
 	#include "GameSettings.h"
 	#include "Map Information.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "..\Feature\InitialInventory\InitialInventoryOptimizer.h"
 	#include "..\Feature\InitialInventory\InitialInventoryPolicy.h"
 
@@ -206,6 +207,9 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 		// OK, CHECK FOR FIRST GUY, GIVE HIM SPECIAL ITEM!
 		if ( iNewIndex == 0 )
 		{
+			// sevenfm_AI: allow campaign mod to handle first-merc item (e.g. AIM Laptop instead of Enrico's letter)
+			if ( !CampaignMod::OnFirstMercHired( MercPtrs[iNewIndex] ) )
+			{
 			// OK, give this item to our merc!
 			// make an objecttype
 			CreateItem(LETTER, 100, &gTempObject);
@@ -235,6 +239,7 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 				fReturn = TRUE;
 			}
 			Assert( fReturn );
+			}
 		}
 
 		// Set insertion for first time in chopper
@@ -548,9 +553,19 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 		pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
 		pSoldier->usStrategicInsertionData = gGameUBOptions.LOCATEGRIDNO;
 #else
-		//pSoldier->ubStrategicInsertionCode = INSERTION_CODE_NORTH;
-		pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
-		pSoldier->usStrategicInsertionData = gGameExternalOptions.iInitialMercArrivalLocation;
+		// sevenfm_AI: only use iInitialMercArrivalLocation for the default arrival sector; non-default sectors use center entry
+		if ( pSoldier->sSectorX == gGameExternalOptions.ubDefaultArrivalSectorX &&
+			 pSoldier->sSectorY == gGameExternalOptions.ubDefaultArrivalSectorY &&
+			 pSoldier->bSectorZ == 0 )
+		{
+			pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+			pSoldier->usStrategicInsertionData = gGameExternalOptions.iInitialMercArrivalLocation;
+		}
+		else
+		{
+			pSoldier->ubStrategicInsertionCode = INSERTION_CODE_CENTER;
+			pSoldier->usStrategicInsertionData = 0;
+		}
 #endif
 	}
 
@@ -703,7 +718,8 @@ void HandleMercArrivesQuotes( SOLDIERTYPE *pSoldier )
 		// Player-generated characters issue a comment about arriving in Omerta.
 		if ( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER)
 		{
-			if ( gubQuest[ QUEST_DELIVER_LETTER ] == QUESTINPROGRESS )
+			// sevenfm_AI: skip vanilla Omerta arrival quote in total-conversion campaigns
+			if ( CampaignMod::IsVanilla() && gubQuest[ QUEST_DELIVER_LETTER ] == QUESTINPROGRESS )
 			{
 				TacticalCharacterDialogue( pSoldier, QUOTE_PC_DROPPED_OMERTA );
 			}

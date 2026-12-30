@@ -4,6 +4,7 @@
 
 #include "InitialInventoryOptimizer.h"
 #include "InitialInventoryPolicy.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #include "builddefines.h"
 #include "Animation Control.h"
@@ -56,7 +57,8 @@ namespace InitialInventory
 
 		bool IsUndroppableObj(const OBJECTTYPE& obj)
 		{
-			return (obj.fFlags & OBJECT_UNDROPPABLE) != 0;
+			return ((obj.fFlags & OBJECT_UNDROPPABLE) != 0)
+				|| (CampaignMod::IsProtectedArrivalItem(obj.usItem) != FALSE);
 		}
 
 		bool IsStackableForPacking(const OBJECTTYPE& obj)
@@ -545,6 +547,12 @@ namespace InitialInventory
 			}
 		}
 
+		bool IsValidDropGridNo(INT32 sGridNo) noexcept
+		{
+			// Grid 0 is the top-left border tile (unreachable) and the zero-initialized value of gsGridNoSweetSpot / usStrategicInsertionData.
+			return (sGridNo > 0 && !TileIsOutOfBounds(sGridNo));
+		}
+
 		void DropOverflowItemsToArrivalSector(SOLDIERTYPE* pSoldier, std::vector<OBJECTTYPE>& overflowItems)
 		{
 			if (overflowItems.empty())
@@ -564,25 +572,25 @@ namespace InitialInventory
 				INT32 sDropGridNo = NOWHERE;
 				INT8 bDropLevel = 0;
 
-				if (pSoldier->ubStrategicInsertionCode != INSERTION_CODE_CHOPPER && !TileIsOutOfBounds(pSoldier->sGridNo))
+				if (pSoldier->ubStrategicInsertionCode != INSERTION_CODE_CHOPPER && IsValidDropGridNo(pSoldier->sGridNo))
 				{
 					sDropGridNo = pSoldier->sGridNo;
 					bDropLevel = pSoldier->pathing.bLevel;
 				}
-				else if (!TileIsOutOfBounds(gsGridNoSweetSpot))
+				else if (IsValidDropGridNo(gsGridNoSweetSpot))
 				{
 					sDropGridNo = gsGridNoSweetSpot;
 				}
-				else if (!TileIsOutOfBounds(gGameExternalOptions.iInitialMercArrivalLocation))
-				{
-					sDropGridNo = gGameExternalOptions.iInitialMercArrivalLocation;
-				}
-				else if (!TileIsOutOfBounds(gMapInformation.sCenterGridNo))
+				else if (IsValidDropGridNo(gMapInformation.sCenterGridNo))
 				{
 					sDropGridNo = gMapInformation.sCenterGridNo;
 				}
+				else if (IsValidDropGridNo(gGameExternalOptions.iInitialMercArrivalLocation))
+				{
+					sDropGridNo = gGameExternalOptions.iInitialMercArrivalLocation;
+				}
 
-				if (!TileIsOutOfBounds(sDropGridNo))
+				if (IsValidDropGridNo(sDropGridNo))
 				{
 					for (size_t i = 0; i < overflowItems.size(); ++i)
 					{
@@ -597,8 +605,12 @@ namespace InitialInventory
 			}
 			else
 			{
+				const bool fIsDefaultArrivalSector =
+					(pSoldier->sSectorX == gGameExternalOptions.ubDefaultArrivalSectorX &&
+					 pSoldier->sSectorY == gGameExternalOptions.ubDefaultArrivalSectorY &&
+					 pSoldier->bSectorZ == 0);
 				INT32 sDropGridNo = pSoldier->usStrategicInsertionData;
-				if (TileIsOutOfBounds(sDropGridNo))
+				if (!IsValidDropGridNo(sDropGridNo) && fIsDefaultArrivalSector)
 				{
 #ifdef JA2UB
 					sDropGridNo = gGameUBOptions.LOCATEGRIDNO;
@@ -608,25 +620,28 @@ namespace InitialInventory
 				}
 
 				// Call AddItemsToUnLoadedSector one OBJECTTYPE at a time to avoid legacy multi-item indexing bug in Tactical Save.cpp.
-				for (size_t i = 0; i < overflowItems.size(); ++i)
+				if (IsValidDropGridNo(sDropGridNo))
 				{
-					if (overflowItems[i].exists())
+					for (size_t i = 0; i < overflowItems.size(); ++i)
 					{
-						if (AddItemsToUnLoadedSector(
-								pSoldier->sSectorX,
-								pSoldier->sSectorY,
-								pSoldier->bSectorZ,
-								sDropGridNo,
-								1,
-								&overflowItems[i],
-								0,
-								WOLRD_ITEM_FIND_SWEETSPOT_FROM_GRIDNO | WORLD_ITEM_REACHABLE,
-								0,
-								VISIBLE,
-								FALSE))
+						if (overflowItems[i].exists())
 						{
-							overflowItems[i].initialize();
-							++droppedStacks;
+							if (AddItemsToUnLoadedSector(
+									pSoldier->sSectorX,
+									pSoldier->sSectorY,
+									pSoldier->bSectorZ,
+									sDropGridNo,
+									1,
+									&overflowItems[i],
+									0,
+									WOLRD_ITEM_FIND_SWEETSPOT_FROM_GRIDNO | WORLD_ITEM_REACHABLE,
+									0,
+									VISIBLE,
+									FALSE))
+							{
+								overflowItems[i].initialize();
+								++droppedStacks;
+							}
 						}
 					}
 				}
@@ -637,6 +652,7 @@ namespace InitialInventory
 				CHAR8 name8[128] = {};
 				wcstombs(name8, pSoldier->GetName(), sizeof(name8) - 1);
 				DebugStartingGear(String("InitialInventory: dropped %u overflow item stack(s) on arrival for %s", droppedStacks, name8));
+				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"%s: %u overflow item(s) placed at arrival drop point.", pSoldier->GetName(), droppedStacks);
 			}
 		}
 
@@ -647,6 +663,14 @@ namespace InitialInventory
 				if (!overflowItems[i].exists())
 				{
 					continue;
+				}
+				if (IsUndroppableObj(overflowItems[i]) && !pSoldier->inv[SECONDHANDPOS].exists())
+				{
+					overflowItems[i].MoveThisObjectTo(pSoldier->inv[SECONDHANDPOS], ALL_OBJECTS, nullptr, STACK_SIZE_LIMIT);
+					if (!overflowItems[i].exists())
+					{
+						continue;
+					}
 				}
 				for (INT8 slot = BIGPOCKSTART; slot < NUM_INV_SLOTS; ++slot)
 				{

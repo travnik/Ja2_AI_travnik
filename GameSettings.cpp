@@ -37,9 +37,13 @@
 
 #include "Map Information.h"
 
+// travnik: reload the Squad Loadout XML config whenever the INI options reload.
+#include "Feature/SquadLoadout/SquadLoadoutXml.h"
+
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/vfs_file_raii.h>
 #include <vfs/Core/File/vfs_file.h>
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #define				GAME_SETTINGS_FILE				"Ja2_Settings.INI"
 
@@ -756,6 +760,19 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fContainerLootMoneyProgressScale = iniReader.ReadFloat("Tactical container loot", "LOOT_MONEY_PROGRESS_SCALE", 0.5f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootEmptyChanceScale = iniReader.ReadFloat("Tactical container loot", "LOOT_EMPTY_CHANCE_SCALE", 1.0f, 0.0f, 10.0f);
 
+	// travnik: Auto-Restock + Camouflage (Squad Loadout) options
+	// travnik: master switch and the strategic-screen restock hotkey (format "CTRL|R").
+	gGameExternalOptions.fEnableSquadLoadout = iniReader.ReadBoolean("Squad Loadout", "ENABLE_SQUAD_LOADOUT", TRUE, false);
+	{
+		STRING512 sRestockKeyBuffer;
+		iniReader.ReadString("Squad Loadout", "RESTOCK_KEY", "CTRL|R", sRestockKeyBuffer, _countof(sRestockKeyBuffer));
+		gGameExternalOptions.iSquadLoadoutRestockKey = ParseKeyString(sRestockKeyBuffer);
+	}
+
+	// travnik: re-read the SquadLoadout.xml on every INI reload, so editing it
+	// (or a previously missing file) is picked up without restarting the game.
+	SquadLoadoutXml::EnsureLoaded(TRUE);
+
 	//################# System Limit Settings #################
 
 	// WDS - make number of mercenaries, etc. be configurable. Note: Changing one of these can render savegames unloadable.
@@ -1112,6 +1129,9 @@ void LoadGameExternalOptions()
 
 	// sevenfm: show cover indicator
 	gGameExternalOptions.ubShowCoverIndicator				= iniReader.ReadInteger("Tactical Interface Settings","SHOW_COVER_INDICATOR", 0, 0, 2);
+
+	// sevenfm_AI: tactical path footprint coloring mode (0=stance reachability, 1=arrival attack AP, 2=tile cover)
+	gGameExternalOptions.ubUIPathColor						= iniReader.ReadInteger("Tactical Interface Settings","UI_PATH_COLOR", 0, 0, 2);
 		
 	// WANNE: Hide the hit count when enemy gets hit
 	gGameExternalOptions.ubEnemyHitCount					= iniReader.ReadInteger("Tactical Interface Settings","ENEMY_HIT_COUNT", 0, 0, 4);
@@ -2229,6 +2249,9 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fAllowStrategicRadioMilitiaCall				= iniReader.ReadBoolean("Reinforcements Settings", "ALLOW_STRATEGIC_RADIO_MILITIA_CALL", true, false);
 	gGameExternalOptions.fMilitiaReinforcementsRespectRoamingRestrictions = iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RESPECT_ROAMING_RESTRICTIONS", true, false);
 	gGameExternalOptions.fMilitiaReinforcementsReturnAfterBattle		= iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RETURN_AFTER_BATTLE", false, false);
+	// sevenfm_AI: tactical HUD reinforcement indicators (0=off, 1=arrows, 2=arrows+turns, 3=full)
+	gGameExternalOptions.ubShowEnemyReinforcements						= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "SHOW_ENEMY_REINFORCEMENTS", 1, 0, 3);
+	gGameExternalOptions.ubShowMilitiaReinforcements					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "SHOW_MILITIA_REINFORCEMENTS", 1, 0, 3);
 
 	//dnl ch68 090913 Don't allow permanent items removal from sector
 	gGameExternalOptions.fNoRemoveRandomSectorItems			= iniReader.ReadBoolean("Strategic GamePlay Settings", "NO_REMOVE_RANDOM_SECTOR_ITEMS", true, false);
@@ -2387,6 +2410,36 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fDefensiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "DEFENSIVE_SECTOR_AI_RATIO", 2.0f, 0.1f, 100.0f);
 	gGameExternalOptions.fBuildingSectorAIRatio = iniReader.ReadFloat("Tactical AI", "BUILDING_SECTOR_AI_RATIO", 1.0f, 0.0f, 100.0f);
 	gGameExternalOptions.ubSeekBestPosition = (UINT8)iniReader.ReadInteger("Tactical AI", "SEEK_BEST_POSITION", 3, 0, 3);
+	gGameExternalOptions.fSneakyPathVisibilityMap = iniReader.ReadBoolean("Tactical AI", "SNEAKY_PATH_VISIBILITY_MAP", TRUE, false);
+	gGameExternalOptions.fDynamicAIComplexity = iniReader.ReadBoolean("Tactical AI", "DYNAMIC_AI_COMPLEXITY", TRUE, false);
+	gGameExternalOptions.usDynamicAITBMaxDecisionMs = (UINT16)iniReader.ReadInteger("Tactical AI", "DYNAMIC_AI_TB_MAX_DECISION_MS", 500, 50, 5000);
+	gGameExternalOptions.usDynamicAITBAvgSoldierMs = (UINT16)iniReader.ReadInteger("Tactical AI", "DYNAMIC_AI_TB_AVG_SOLDIER_MS", 500, 20, 5000);
+	gGameExternalOptions.usDynamicAIRTMaxDecisionMs = (UINT16)iniReader.ReadInteger("Tactical AI", "DYNAMIC_AI_RT_MAX_DECISION_MS", 40, 10, 500);
+	// sevenfm_AI: native AI window pathfinding toggle
+	gGameExternalOptions.fAIWindowPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_WINDOW_PATHFINDING", TRUE, false);
+	// sevenfm_AI: native AI 2-tile jump-over pathfinding toggle
+	gGameExternalOptions.fAIJumpOverPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_JUMP_OVER_PATHFINDING", TRUE, false);
+	// sevenfm_AI: native AI wirecutter pathfinding toggle
+	gGameExternalOptions.fAIWirecutterPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_WIRECUTTER_PATHFINDING", TRUE, false);
+
+	// sevenfm_AI: begin - bullet ricochet options
+	gGameExternalOptions.fBulletRicochet = iniReader.ReadBoolean("Extended Options", "BULLET_RICOCHET", TRUE, false);
+	gGameExternalOptions.usBulletRicochetChanceMod = (UINT16)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_CHANCE_MOD", 100, 0, 300);
+	gGameExternalOptions.ubBulletRicochetMaxBounces = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_MAX_BOUNCES", 2, 1, 5);
+	gGameExternalOptions.ubBulletRicochetDamageMod = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_DAMAGE_MOD", 50, 10, 100);
+	gGameExternalOptions.ubBulletRicochetMaxAngle = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_MAX_ANGLE", 30, 5, 60);
+	gGameExternalOptions.ubBulletRicochetBackChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_BACK_CHANCE", 1, 0, 25);
+	gGameExternalOptions.ubBulletRicochetHelmetChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_HELMET_CHANCE", 25, 0, 100);
+	gGameExternalOptions.ubBulletRicochetTankChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_TANK_CHANCE", 50, 0, 100);
+	gGameExternalOptions.ubBulletRicochetFragmentScale = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_FRAGMENT_SCALE", 10, 0, 100);
+	// sevenfm_AI: end
+	// sevenfm_AI: begin - bullet penetration deflection options
+	gGameExternalOptions.fBulletPenetrationDeflection = iniReader.ReadBoolean("Extended Options", "BULLET_PENETRATION_DEFLECTION", TRUE, false);
+	gGameExternalOptions.usBulletPenetrationDeflectionChanceMod = (UINT16)iniReader.ReadInteger("Extended Options", "BULLET_PENETRATION_DEFLECTION_CHANCE_MOD", 100, 0, 300);
+	gGameExternalOptions.ubBulletPenetrationDeflectionMaxAngle = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_PENETRATION_DEFLECTION_MAX_ANGLE", 15, 1, 45);
+	// sevenfm_AI: end
+	// sevenfm_AI: reapply campaign-essential external option overrides after reload
+	CampaignMod::OnApplyExternalOptions();
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file
@@ -2958,6 +3011,11 @@ void LoadModSettings(){
 	gModSettings.ubEndGameVictorySectorY = iniReader.ReadInteger("End Game", "VICTORY_SECTOR_Y", 16);
 	gModSettings.iEndGameVictoryGridNo = iniReader.ReadInteger("End Game", "VICTORY_POSITION", 5687);
 
+	// sevenfm_AI: detect active campaign mod (AUTO | VANILLA | LEGION2 | VR)
+	CHAR8 szCampaignMod[ 64 ];
+	iniReader.ReadString( "Mod Settings", "CAMPAIGN_MOD", "AUTO", szCampaignMod, _countof( szCampaignMod ) );
+	CampaignMod::DetectActiveMod( CampaignMod::ParseSelectionMode( szCampaignMod ) );
+	CampaignMod::OnApplyExternalOptions();
 }
 
 // silversurfer: load item property modifiers

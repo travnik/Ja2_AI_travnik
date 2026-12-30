@@ -53,6 +53,8 @@
 #include "Ja25_Tactical.h"
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -252,6 +254,8 @@ NPCQuoteInfo * LoadQuoteFile( UINT8 ubNPC )
 	else
 	{
 		sprintf( zFileName, "NPCData\\%03d.npc", ubNPC );
+		// sevenfm_AI: apply campaign profile variant suffix to NPC script path if variant .npc exists (e.g. NPCData\072_a.npc)
+		CampaignMod::ApplyProfileVariantToPath( ubNPC, zFileName, sizeof( zFileName ), NULL );
 	}
 #ifdef JA2UB
 	//Ja25:  No meanwhiles
@@ -460,6 +464,9 @@ BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 		}
 	}
 
+	// sevenfm_AI: allow campaign mod to prepare/load dynamic NPC quote overrides
+	CampaignMod::OnBeforeNpcQuoteCheck( ubNPC );
+
 	if ( fLoadFile )
 	{
 		gpNPCQuoteInfoArray[ubNPC] = LoadQuoteFile( ubNPC );
@@ -476,6 +483,14 @@ BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 #endif
 			// error message at this point!
 			return( FALSE );
+		}
+		// sevenfm_AI: apply any campaign mod NPC record overrides onto loaded quote array
+		{
+			UINT8 ubRecLoop;
+			for ( ubRecLoop = 0; ubRecLoop < NUM_NPC_QUOTE_RECORDS; ubRecLoop++ )
+			{
+				CampaignMod::ApplyNpcRecordOverride( ubNPC, ubRecLoop, &(gpNPCQuoteInfoArray[ubNPC][ubRecLoop]) );
+			}
 		}
 	}
 
@@ -565,6 +580,8 @@ BOOLEAN RefreshNPCScriptRecord( UINT8 ubNPC, UINT8 ubRecord )
 		{
 			memcpy( &(gpNPCQuoteInfoArray[ ubNPC ][ ubRecord ]), &(pNewArray[ ubRecord ]), sizeof( NPCQuoteInfo ) );
 			MemFree( pNewArray );
+			// sevenfm_AI: reapply any campaign mod override for refreshed NPC record
+			CampaignMod::ApplyNpcRecordOverride( ubNPC, ubRecord, &(gpNPCQuoteInfoArray[ ubNPC ][ ubRecord ]) );
 		}
 	}
 	return( TRUE );
@@ -1170,13 +1187,14 @@ UINT8 NPCConsiderReceivingItemFromMerc( UINT8 ubNPC, UINT8 ubMerc, OBJECTTYPE * 
 		}
 
 		// anv: Waldo!
+		// sevenfm_AI: resolve remappable Waldo fact slots through CampaignMod
 		if ((*pObj)[0]->data.money.uiMoneyAmount >= CalculateHelicopterRepairCost( FALSE ) )
 		{
-			SetFactTrue( FACT_GIVEN_ENOUGH_TO_REPAIR_HELI );
+			SetFactTrue( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_GIVEN_ENOUGH_TO_REPAIR_HELI ) );
 		}
 		if ((*pObj)[0]->data.money.uiMoneyAmount >= CalculateHelicopterRepairCost( TRUE ) )
 		{
-			SetFactTrue( FACT_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI );
+			SetFactTrue( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI ) );
 		}
 		break;
 	case WINE:
@@ -1644,7 +1662,8 @@ UINT8 NPCConsiderQuote( UINT8 ubNPC, UINT8 ubMerc, UINT8 ubApproach, UINT8 ubQuo
 	{
 #ifdef JA2TESTVERSION
 		//Add entry to the quest debug file
-		NpcRecordLogging( ubApproach, "Quest(%d:'%S') Must be in Progress, status is %d. %s", pNPCQuoteInfo->ubQuest, QuestDescText[ pNPCQuoteInfo->ubQuest ], gubQuest[pNPCQuoteInfo->ubQuest], (gubQuest[pNPCQuoteInfo->ubQuest] != QUESTINPROGRESS) ? "False, return" : "True" );
+		// sevenfm_AI: bounds-check QuestDescText access (ported from 1dot13)
+		NpcRecordLogging( ubApproach, "Quest(%d:'%S') Must be in Progress, status is %d. %s", pNPCQuoteInfo->ubQuest, QuestName( pNPCQuoteInfo->ubQuest ), gubQuest[pNPCQuoteInfo->ubQuest], (gubQuest[pNPCQuoteInfo->ubQuest] != QUESTINPROGRESS) ? "False, return" : "True" );
 #endif
 
 		if (pNPCQuoteInfo->ubQuest > QUEST_DONE_NUM)
@@ -2139,6 +2158,8 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 		}
 		if (pQuotePtr == NULL)
 		{
+			// sevenfm_AI: log NPC conversation when no special script record matched
+			CampaignLog::LogNpcConverse( ubNPC, ubMerc, bApproach, 0xFFFF );
 			// say random everyday quote
 			// do NOT set last quote said!
 			switch( bApproach )
@@ -2228,6 +2249,9 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 					case RAY:
 					case OLGA:
 					case TYRONE:
+						// sevenfm_AI: allow campaign mod to skip vanilla assassin hostility for Olga slot
+						if ( ubNPC == OLGA && !CampaignMod::AllowVanillaNpcDeathEffects( OLGA ) )
+							break;
 						// Start combat etc
 						DebugAI(AI_MSG_INFO, pNPC, String("CancelAIAction: NPC converse"));
 						CancelAIAction( pNPC, TRUE );
@@ -2240,6 +2264,8 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 		}
 		else
 		{
+			// sevenfm_AI: log NPC conversation with matched script record number
+			CampaignLog::LogNpcConverse( ubNPC, ubMerc, bApproach, ubRecordNum );
 #ifdef JA2BETAVERSION
 			if ( gfDisplayScreenMsgOnRecordUsage )
 			{
@@ -2788,9 +2814,13 @@ void TriggerNPCRecord( UINT8 ubTriggerNPC, UINT8 ubTriggerNPCRec )
 	if (EnsureQuoteFileLoaded( ubTriggerNPC ) == FALSE)
 	{
 		DebugQuestInfo(String("TriggerNPCRecord:error! file not loaded for %s <%d>", GetProfileNameS(ubTriggerNPC).c_str(), ubTriggerNPC));
+		// sevenfm_AI: log failed NPC trigger due to missing quote file
+		CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0004 );
 		// error!!!
 		return;
 	}
+	// sevenfm_AI: log NPC record trigger
+	CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0000 );
 	pQuotePtr = &(gpNPCQuoteInfoArray[ ubTriggerNPC ][ ubTriggerNPCRec ]);
 	if ( pQuotePtr->ubQuoteNum == IRRELEVANT )
 	{
@@ -2819,9 +2849,13 @@ void TriggerNPCRecordImmediately( UINT8 ubTriggerNPC, UINT8 ubTriggerNPCRec )
 	if (EnsureQuoteFileLoaded( ubTriggerNPC ) == FALSE)
 	{
 		DebugQuestInfo(String("TriggerNPCRecordImm:error! file not loaded for %s <%d>", GetProfileNameS(ubTriggerNPC).c_str(), ubTriggerNPC));
+		// sevenfm_AI: log failed immediate NPC trigger due to missing quote file
+		CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0005 );
 		// error!!!
 		return;
 	}
+	// sevenfm_AI: log immediate NPC record trigger
+	CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0001 );
 	pQuotePtr = &(gpNPCQuoteInfoArray[ ubTriggerNPC ][ ubTriggerNPCRec ]);
 	if ( pQuotePtr->ubQuoteNum == IRRELEVANT )
 	{

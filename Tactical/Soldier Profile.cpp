@@ -72,6 +72,8 @@
 	#include "Speck Quotes.h"
 	#include "LaptopSave.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 #ifdef JA2EDITOR
 	extern BOOLEAN gfProfileDataLoaded;
@@ -1130,7 +1132,11 @@ for( int i = 0; i < NUM_PROFILES; i++ )
 	RandomStartSalary ();
 
 	// decide which terrorists are active
-	DecideActiveTerrorists();
+	// sevenfm_AI: skip vanilla Arulco terrorist placement in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		DecideActiveTerrorists();
+	}
 
 	// initialize mercs' status
 	StartSomeMercsOnAssignment( );
@@ -1148,6 +1154,8 @@ for( int i = 0; i < NUM_PROFILES; i++ )
 	// car portrait values
 	LoadCarPortraitValues( );
 
+	// sevenfm_AI: allow active campaign mod to apply profile overrides after load
+	CampaignMod::OnProfilesLoaded();
 
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"LoadMercProfiles done");
 	return(TRUE);
@@ -1944,7 +1952,8 @@ BOOLEAN RecruitRPC( UINT8 ubCharNum )
 #ifdef JA2UB
 // no Ja25 UB
 #else
-	if (ubCharNum == IRA && first_time_recruited)
+	// sevenfm_AI: skip vanilla Arulco Ira record-0 trigger in total-conversion campaign mods
+	if (CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && ubCharNum == IRA && first_time_recruited)
 	{
 		// trigger 0th PCscript line
 		TriggerNPCRecord( IRA, 0 );
@@ -1981,6 +1990,9 @@ BOOLEAN RecruitRPC( UINT8 ubCharNum )
 	{
 		LuaRecruitRPCAdditionalHandling( ubCharNum );
 	}
+
+	// sevenfm_AI: log RPC recruitment in the in-save campaign log
+	CampaignLog::LogNpcRecruited( ubCharNum );
 
 	return( TRUE );
 }

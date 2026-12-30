@@ -13,6 +13,7 @@
 	#include "AimSort.h"
 	#include "AimArchives.h"
 	#include "AimHistory.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "AimLinks.h"
 	#include "AimPolicies.h"
 	#include "mercs.h"
@@ -1146,7 +1147,8 @@ void ExitLaptop()
 	fDeleteMailFlag=FALSE;
 	CreateDestroyDeleteNoticeMailButton();
 	}
-	if(fNewMailFlag)
+	// sevenfm_AI: only clear fNewMailFlag on exit when email signal is active so unread popups aren't lost offline
+	if(fNewMailFlag && CampaignMod::CanReceiveNewEmail())
 	{
 	fNewMailFlag=FALSE;
 	CreateDestroyNewMailButton();
@@ -2307,7 +2309,8 @@ UINT32 LaptopScreenHandle()
 
 
 
-	if( ( fLoadPendingFlag == FALSE )||( fNewMailFlag	) )
+	// sevenfm_AI: ignore offline fNewMailFlag when campaign mod blocks email signal
+	if( ( fLoadPendingFlag == FALSE )||( fNewMailFlag && CampaignMod::CanReceiveNewEmail() ) )
 	{
 	// render buttons marked dirty
 	RenderButtons( );
@@ -2712,7 +2715,18 @@ CreateLaptopButtons()
 	SetButtonCursor(gLaptopButton[5], CURSOR_LAPTOP_SCREEN);
 	SetButtonCursor(gLaptopButton[6], CURSOR_LAPTOP_SCREEN);
 
-
+	// sevenfm_AI: apply campaign mod laptop button visibility and email-signal gating
+	for ( UINT8 ubBtn = 0; ubBtn < 6; ++ubBtn )
+	{
+		if ( !CampaignMod::AllowLaptopButton( ubBtn ) )
+		{
+			DisableButton( gLaptopButton[ ubBtn ] );
+		}
+	}
+	if ( !CampaignMod::CanReceiveNewEmail() )
+	{
+		DisableButton( gLaptopButton[0] );
+	}
 
  return (TRUE);
 }
@@ -3195,7 +3209,13 @@ void WWWRegionButtonCallback(GUI_BUTTON *btn,INT32 reason )
 			else if ( IDPageEncyData == PAGEBRIEFINGROOMSPECIALMISSION )  guiCurrentWWWMode = LAPTOP_MODE_BRIEFING_ROOM_ENTER;//{ bBriefingRoomSpecialMission = TRUE; InitData (); } 
 			
 			if(guiCurrentWWWMode!=LAPTOP_MODE_NONE)
-			guiCurrentLaptopMode = guiCurrentWWWMode;
+			{
+				// sevenfm_AI: block cached WWW sub-pages when campaign mod reports internet unavailable
+				if ( !CampaignMod::CanReceiveNewEmail() && guiCurrentWWWMode > LAPTOP_MODE_WWW )
+					guiCurrentLaptopMode = LAPTOP_MODE_BROKEN_LINK;
+				else
+					guiCurrentLaptopMode = guiCurrentWWWMode;
+			}
 			else
 				guiCurrentLaptopMode=LAPTOP_MODE_WWW;
 			UpdateListToReflectNewProgramOpened( LAPTOP_PROGRAM_WEB_BROWSER );
@@ -3218,7 +3238,13 @@ void WWWRegionButtonCallback(GUI_BUTTON *btn,INT32 reason )
 			RestoreOldRegion(giOldRegion);
 
 			if(guiCurrentWWWMode!=LAPTOP_MODE_NONE)
-			guiCurrentLaptopMode = guiCurrentWWWMode;
+			{
+				// sevenfm_AI: block cached WWW sub-pages when campaign mod reports internet unavailable
+				if ( !CampaignMod::CanReceiveNewEmail() && guiCurrentWWWMode > LAPTOP_MODE_WWW )
+					guiCurrentLaptopMode = LAPTOP_MODE_BROKEN_LINK;
+				else
+					guiCurrentLaptopMode = guiCurrentWWWMode;
+			}
 			else
 				guiCurrentLaptopMode=LAPTOP_MODE_WWW;
 
@@ -4183,6 +4209,15 @@ if( (gubQuest[ QUEST_FIX_LAPTOP ] != QUESTINPROGRESS) || (gGameUBOptions.LaptopQ
 	}
 #endif
 
+	// sevenfm_AI: block web pages when campaign mod reports internet/email unavailable (e.g. underground or no signal)
+	if ( !CampaignMod::CanReceiveNewEmail() )
+	{
+		guiCurrentWWWMode = LAPTOP_MODE_BROKEN_LINK;
+		guiCurrentLaptopMode = LAPTOP_MODE_BROKEN_LINK;
+		fLoadPendingFlag = TRUE;
+		fFastLoadFlag = FALSE;
+	}
+
 	gfShowBookmarks=FALSE;
 	fReDrawScreenFlag=TRUE;
 	return;
@@ -4330,7 +4365,8 @@ BOOLEAN DisplayLoadPending( void )
 	}
 
 	// new mail, don't redraw
-	if( fNewMailFlag == TRUE )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag == TRUE && CampaignMod::CanReceiveNewEmail() )
 	{
 		return( FALSE );
 	}
@@ -4688,8 +4724,8 @@ void CheckIfNewWWWW( void )
 void HandleLapTopESCKey( void )
 {
 	// will handle esc key events, since handling depends on state of laptop
-
-	if( fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		// get rid of new mail warning box
 		fNewMailFlag=FALSE;
@@ -4744,8 +4780,8 @@ void HandleLapTopESCKey( void )
 void HandleLapTopEnterKey( void )
 {
 	// will handle esc key events, since handling depends on state of laptop
-
-	if( fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		// get rid of new mail warning box
 		fNewMailFlag=FALSE;
@@ -4764,7 +4800,8 @@ void HandleRightButtonUpEvent( void )
 {
 
 	// will handle the right button up event
-	if( fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		// get rid of new mail warning box
 	fNewMailFlag=FALSE;
@@ -6165,27 +6202,20 @@ void HandleKeyBoardShortCutsForLapTop( UINT16 usEvent, UINT32 usParam, UINT16 us
 }
 
 
+// sevenfm_AI: reuse EnterLaptop's programtitlebar.sti video object instead of reloading per screen/redraw (ported from 1dot13)
+void BlitLaptopTitleBar( void )
+{
+	HVOBJECT hHandle;
+	GetVideoObject( &hHandle, guiTITLEBARLAPTOP );
+	BltVideoObject( FRAME_BUFFER, hHandle, 0, LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y - 2, VO_BLT_SRCTRANSPARENCY, NULL );
+}
+
 BOOLEAN RenderWWWProgramTitleBar( void )
 {
-	// will render the title bar for the www program
-	UINT32 uiTITLEFORWWW;
-	HVOBJECT hHandle;
-	VOBJECT_DESC VObjectDesc;
 	INT32 iIndex = 0;
 	CHAR16 sString[256], sTemp[256];
 
-	// title bar - load
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\programtitlebar.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &uiTITLEFORWWW));
-
-	// blit title
-	GetVideoObject(&hHandle, uiTITLEFORWWW);
-	BltVideoObject( FRAME_BUFFER, hHandle, 0,LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y - 2, VO_BLT_SRCTRANSPARENCY,NULL );
-
-
-	// now delete
-	DeleteVideoObjectFromIndex( uiTITLEFORWWW );
+	BlitLaptopTitleBar();
 
 	// now slapdown text
 	SetFont( FONT14ARIAL );
@@ -6392,6 +6422,11 @@ void NewEmailIconCallback( MOUSE_REGION * pRegion, INT32 iReason )
 {
 	if(iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
+		// sevenfm_AI: block opening email via taskbar icon when offline or Mail button disabled
+		if( !CampaignMod::AllowLaptopButton( 0 ) || !CampaignMod::CanReceiveNewEmail() )
+		{
+			return;
+		}
 		if( fUnReadMailFlag )
 		{
 			fOpenMostRecentUnReadFlag = TRUE;
@@ -6406,6 +6441,11 @@ void NewFileIconCallback( MOUSE_REGION * pRegion, INT32 iReason )
 {
 	if(iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
+		// sevenfm_AI: block opening files via taskbar icon when Files button disabled by campaign mod
+		if( !CampaignMod::AllowLaptopButton( 2 ) )
+		{
+			return;
+		}
 		if( fNewFilesInFileViewer )
 		{
 			fEnteredFileViewerFromNewFileIcon = TRUE;
@@ -6485,6 +6525,21 @@ void SetSubSiteAsVisted( void )
 }
 
 
+// sevenfm_AI: helper to skip offline or disabled laptop modes during Tab/Ctrl+Tab cycling
+static BOOLEAN IsLaptopTabModeAllowed( UINT32 uiMode )
+{
+	switch( uiMode )
+	{
+		case LAPTOP_MODE_EMAIL:     return ( CampaignMod::AllowLaptopButton( 0 ) && CampaignMod::CanReceiveNewEmail() ) ? TRUE : FALSE;
+		case LAPTOP_MODE_WWW:       return CampaignMod::AllowLaptopButton( 1 );
+		case LAPTOP_MODE_FILES:     return CampaignMod::AllowLaptopButton( 2 );
+		case LAPTOP_MODE_PERSONNEL: return CampaignMod::AllowLaptopButton( 3 );
+		case LAPTOP_MODE_HISTORY:   return CampaignMod::AllowLaptopButton( 4 );
+		case LAPTOP_MODE_FINANCES:  return CampaignMod::AllowLaptopButton( 5 );
+		default:                    return TRUE;
+	}
+}
+
 void HandleShiftAltTabKeyInLaptop( void )
 {
 	// will handle the alt tab keying in laptop
@@ -6495,32 +6550,44 @@ void HandleShiftAltTabKeyInLaptop( void )
 		return;
 	}
 
-	switch( guiCurrentLaptopMode )
+	// sevenfm_AI: skip disabled or offline laptop modes when cycling
+	for( INT32 iStep = 0; iStep < 6; ++iStep )
 	{
-		case( LAPTOP_MODE_FINANCES ):
-			guiCurrentLaptopMode = LAPTOP_MODE_PERSONNEL;
-		break;
-		case( LAPTOP_MODE_PERSONNEL ):
-			guiCurrentLaptopMode = LAPTOP_MODE_HISTORY;
-		break;
-		case( LAPTOP_MODE_HISTORY ):
-			guiCurrentLaptopMode = LAPTOP_MODE_FILES;
-		break;
-		case( LAPTOP_MODE_EMAIL ):
-			guiCurrentLaptopMode = LAPTOP_MODE_FINANCES;
-		break;
-		case( LAPTOP_MODE_FILES ):
-			guiCurrentLaptopMode = LAPTOP_MODE_WWW;
-		break;
-		case( LAPTOP_MODE_NONE ):
-			guiCurrentLaptopMode = LAPTOP_MODE_FINANCES;
-		break;
-		case( LAPTOP_MODE_WWW ):
-			guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
-		break;
-		default:
-			guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
-		break;
+		switch( guiCurrentLaptopMode )
+		{
+			case( LAPTOP_MODE_FINANCES ):
+				guiCurrentLaptopMode = LAPTOP_MODE_PERSONNEL;
+			break;
+			case( LAPTOP_MODE_PERSONNEL ):
+				guiCurrentLaptopMode = LAPTOP_MODE_HISTORY;
+			break;
+			case( LAPTOP_MODE_HISTORY ):
+				guiCurrentLaptopMode = LAPTOP_MODE_FILES;
+			break;
+			case( LAPTOP_MODE_EMAIL ):
+				guiCurrentLaptopMode = LAPTOP_MODE_FINANCES;
+			break;
+			case( LAPTOP_MODE_FILES ):
+				guiCurrentLaptopMode = LAPTOP_MODE_WWW;
+			break;
+			case( LAPTOP_MODE_NONE ):
+				guiCurrentLaptopMode = LAPTOP_MODE_FINANCES;
+			break;
+			case( LAPTOP_MODE_WWW ):
+				guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
+			break;
+			default:
+				guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
+			break;
+		}
+		if( IsLaptopTabModeAllowed( guiCurrentLaptopMode ) )
+		{
+			break;
+		}
+	}
+	if( !IsLaptopTabModeAllowed( guiCurrentLaptopMode ) )
+	{
+		guiCurrentLaptopMode = LAPTOP_MODE_NONE;
 	}
 
 	fPausedReDrawScreenFlag = TRUE;
@@ -6538,30 +6605,42 @@ void HandleAltTabKeyInLaptop( void )
 		return;
 	}
 
-	switch( guiCurrentLaptopMode )
+	// sevenfm_AI: skip disabled or offline laptop modes when cycling
+	for( INT32 iStep = 0; iStep < 6; ++iStep )
 	{
-		case( LAPTOP_MODE_FINANCES ):
-			guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
-		break;
-		case( LAPTOP_MODE_PERSONNEL ):
-			guiCurrentLaptopMode = LAPTOP_MODE_FINANCES;
-		break;
+		switch( guiCurrentLaptopMode )
+		{
+			case( LAPTOP_MODE_FINANCES ):
+				guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
+			break;
+			case( LAPTOP_MODE_PERSONNEL ):
+				guiCurrentLaptopMode = LAPTOP_MODE_FINANCES;
+			break;
 
-		case( LAPTOP_MODE_HISTORY ):
-			guiCurrentLaptopMode = LAPTOP_MODE_PERSONNEL;
-		break;
-		case( LAPTOP_MODE_EMAIL ):
-			guiCurrentLaptopMode = LAPTOP_MODE_WWW;
-		break;
-		case( LAPTOP_MODE_FILES ):
-			guiCurrentLaptopMode = LAPTOP_MODE_HISTORY;
-		break;
-		case( LAPTOP_MODE_NONE ):
-			guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
-		break;
-		default:
-			guiCurrentLaptopMode = LAPTOP_MODE_FILES;
-		break;
+			case( LAPTOP_MODE_HISTORY ):
+				guiCurrentLaptopMode = LAPTOP_MODE_PERSONNEL;
+			break;
+			case( LAPTOP_MODE_EMAIL ):
+				guiCurrentLaptopMode = LAPTOP_MODE_WWW;
+			break;
+			case( LAPTOP_MODE_FILES ):
+				guiCurrentLaptopMode = LAPTOP_MODE_HISTORY;
+			break;
+			case( LAPTOP_MODE_NONE ):
+				guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
+			break;
+			default:
+				guiCurrentLaptopMode = LAPTOP_MODE_FILES;
+			break;
+		}
+		if( IsLaptopTabModeAllowed( guiCurrentLaptopMode ) )
+		{
+			break;
+		}
+	}
+	if( !IsLaptopTabModeAllowed( guiCurrentLaptopMode ) )
+	{
+		guiCurrentLaptopMode = LAPTOP_MODE_NONE;
 	}
 
 	fPausedReDrawScreenFlag = TRUE;

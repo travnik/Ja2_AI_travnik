@@ -26,9 +26,15 @@
     <ClInclude Include="ai.h" />
     <ClInclude Include="AIInternals.h" />
     <ClInclude Include="AIList.h" />
+    <ClInclude Include="AISoldierQuery.h" />
+    <ClInclude Include="AISoldierQueryCore.h" />
     <ClInclude Include="DecideActionBase.h" />
     <ClInclude Include="NPC.h" />
     <ClInclude Include="QuestDebug.h" />
+    <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.h" />
+    <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityMap.h" />
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexity.h" />
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexityCore.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AICoverTerrain.cpp" />
@@ -36,6 +42,7 @@
     <ClCompile Include="AIMain.cpp" />
     <ClCompile Include="AIOpponents.cpp" />
     <ClCompile Include="AIRolesWeapons.cpp" />
+    <ClCompile Include="AISoldierQuery.cpp" />
     <ClCompile Include="AITeamSituation.cpp" />
     <ClCompile Include="AIUtils.cpp" />
     <ClCompile Include="Attacks.cpp" />
@@ -59,9 +66,12 @@
     <ClCompile Include="Realtime.cpp" />
     <ClCompile Include="TankDecideAction.cpp" />
     <ClCompile Include="ZombieDecideAction.cpp" />
+    <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.cpp" />
+    <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityMap.cpp" />
+    <ClCompile Include="..\Feature\AIComplexity\AIComplexity.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{37027013-C908-5F49-8739-FBA7EF3FE929}</ProjectGuid>
+    <ProjectGuid>{5252C151-7EDD-5571-8B78-20A5619757D0}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>TacticalAI</RootNamespace>
     <ProjectName>TacticalAI</ProjectName>
@@ -132,8 +142,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <IntDir>$(SolutionDir)\build\VS2026\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
     <OutDir>$(SolutionDir)\lib\VS2026\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'">
     <OutDir>$(SolutionDir)\lib\VS2026\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
@@ -142,8 +150,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <OutDir>$(SolutionDir)\lib\VS2026\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)\build\VS2026\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'">
     <OutDir>$(SolutionDir)\lib\VS2026\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
