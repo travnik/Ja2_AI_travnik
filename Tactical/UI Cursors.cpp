@@ -21,6 +21,7 @@
 	#include "structure wrap.h"
 	#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
 	#include "Feature/InteractiveActions/InteractiveActions.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 	#include "physics.h"
 	#include "soldier macros.h"
 	#include "text.h"
@@ -300,6 +301,12 @@ UINT8	GetProperItemCursor( UINT8 ubSoldierID, UINT16 ubItemIndex, INT32 usMapPos
 		case INTERACTIVEACTIONCURS:
 
 			ubCursorID = InteractiveActions::GetCursor( pSoldier, sTargetGridNo, uiCursorFlags );
+			break;
+
+		// sevenfm_AI: tactical binoculars recon watching mode cursor
+		case BINOCCURS:
+
+			ubCursorID = BinocsRecon::HandleCursor( pSoldier, sTargetGridNo, uiCursorFlags );
 			break;
 
 		case INVALIDCURS:
@@ -2085,7 +2092,12 @@ UINT8 HandleNonActivatedTossCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEA
 			UINT16 glItem = GetAttachedGrenadeLauncher( &(pSoldier->inv[HANDPOS]));
 			if ((pSoldier->bWeaponMode == WM_ATTACHED_GL || pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST || pSoldier->bWeaponMode == WM_ATTACHED_GL_AUTO )&& glItem != NONE )
 			{
-				OBJECTTYPE* pAttachment = FindAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				// sevenfm_AI: test trajectory with loaded launchable grenade rather than the launcher attachment itself
+				OBJECTTYPE* pAttachment = FindLaunchableAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				if ( !pAttachment )
+				{
+					pAttachment = FindAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				}
 
 				if ( pAttachment )
 				{
@@ -2976,6 +2988,19 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 		{
 			ubCursor = APPLYITEMCURS;
 		}
+	}
+
+	// sevenfm_AI: tactical binoculars recon watching mode cursor (works via Items.xml ubCursor=28 and automatic fallback)
+	if ( ubCursor == BINOCCURS )
+	{
+		if ( !BinocsRecon::IsWatching( pSoldier ) && !BinocsRecon::CanWatch( pSoldier ) )
+		{
+			ubCursor = INVALIDCURS;
+		}
+	}
+	else if ( ubCursor == INVALIDCURS && ( BinocsRecon::IsWatching( pSoldier ) || BinocsRecon::CanWatch( pSoldier ) ) )
+	{
+		ubCursor = BINOCCURS;
 	}
 
 	// travnik: interactive actions - Flugente port (r8278)

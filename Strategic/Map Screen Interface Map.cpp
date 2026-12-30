@@ -3,6 +3,7 @@
 	#include "mapscreen.h"
 	#include "Map Screen Interface.h"
 	#include "Map Screen Interface Map.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Map Screen Interface Border.h"
 	#include "Overhead.h"
 	#include "Render Dirty.h"
@@ -1407,6 +1408,19 @@ void ShowTeamAndVehicles(INT32 fShowFlags)
 		fContemplatingRetreating = TRUE;
 	}
 
+	// sevenfm_AI: skip map arrow searches in sectors without departing player groups (ported from 1dot13)
+	const BOOLEAN fFilterDepartures = ((fShowFlags & SHOW_TEAMMATES) && iCurrentMapSectorZ == 0 && !gfDisplayPotentialRetreatPaths) ? TRUE : FALSE;
+	BOOLEAN afHasDeparture[256];
+	if ( fFilterDepartures )
+	{
+		memset( afHasDeparture, 0, sizeof(afHasDeparture) );
+		for ( const GROUP *pGroup = gpGroupList; pGroup != NULL; pGroup = pGroup->next )
+		{
+			if ( pGroup->fPlayer == TRUE && pGroup->fBetweenSectors == TRUE )
+				afHasDeparture[ SECTOR(pGroup->ubSectorX, pGroup->ubSectorY) ] = TRUE;
+		}
+	}
+
 	for(sMapX=1; sMapX <MAP_WORLD_X-1; sMapX++)
 	{
 		for(sMapY=1; sMapY <MAP_WORLD_Y-1; sMapY++)
@@ -1427,7 +1441,10 @@ void ShowTeamAndVehicles(INT32 fShowFlags)
 			if(fShowFlags & SHOW_TEAMMATES)
 			{
 				HandleShowingOfEnemyForcesInSector( sMapX, sMapY, ( INT8 )iCurrentMapSectorZ, ( UINT8 ) iIconOffset );
-				ShowPeopleInMotion( sMapX, sMapY );
+				if ( !fFilterDepartures || afHasDeparture[ SECTOR(sMapX, sMapY) ] )
+					ShowPeopleInMotion( sMapX, sMapY );
+				else
+					SetFontDestBuffer( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
 			}
 		}
 	}
@@ -1833,6 +1850,26 @@ void PlotPathForCharacter( SOLDIERTYPE *pCharacter, INT16 sX, INT16 sY, BOOLEAN 
 		return;
 	}
 
+	// sevenfm_AI: allow campaign mod to block plotting paths out of restricted origin sectors
+	if ( !CampaignMod::CanPlotPathFromSector( pCharacter->sSectorX, pCharacter->sSectorY ) )
+	{
+		return;
+	}
+
+	// sevenfm_AI: allow campaign mod to block travel to restricted sectors
+	{
+		CHAR16 zDenyMsg[256];
+		zDenyMsg[0] = 0;
+		if ( !CampaignMod::CanTravelToSector( sX, sY, (INT8)iCurrentMapSectorZ, FALSE, zDenyMsg, 256 ) )
+		{
+			if ( zDenyMsg[0] != 0 )
+			{
+				MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, zDenyMsg );
+			}
+			return;
+		}
+	}
+
 	// is the character in transit?..then leave
 	if( pCharacter->bAssignment == IN_TRANSIT )
 	{
@@ -1896,6 +1933,12 @@ void PlotATemporaryPathForCharacter( SOLDIERTYPE *pCharacter, INT16 sX, INT16 sY
 
 	// is cursor allowed here?..if not..don't build temp path
 	if( !IsTheCursorAllowedToHighLightThisSector( sX, sY ) )
+	{
+		return;
+	}
+
+	// sevenfm_AI: allow campaign mod to block plotting temporary paths out of restricted origin sectors
+	if ( !CampaignMod::CanPlotPathFromSector( pCharacter->sSectorX, pCharacter->sSectorY ) )
 	{
 		return;
 	}
@@ -2187,6 +2230,20 @@ void PlotPathForHelicopter( INT16 sX, INT16 sY )
 	if( !IsTheCursorAllowedToHighLightThisSector( sX, sY ) )
 	{
 		return;
+	}
+
+	// sevenfm_AI: allow campaign mod to block helicopter flight to restricted sectors
+	{
+		CHAR16 zDenyMsg[256];
+		zDenyMsg[0] = 0;
+		if ( !CampaignMod::CanTravelToSector( sX, sY, 0, TRUE, zDenyMsg, 256 ) )
+		{
+			if ( zDenyMsg[0] != 0 )
+			{
+				MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, zDenyMsg );
+			}
+			return;
+		}
 	}
 
 	// set up mvt group for helicopter
@@ -6313,6 +6370,27 @@ void ClearAnySectorsFlashingNumberOfEnemies()
 
 
 
+// sevenfm_AI: check whether player mercs or militia occupy this sector or any adjacent sector (3x3)
+static BOOLEAN HasFriendlyPresenceNearSector( INT16 sSectorX, INT16 sSectorY )
+{
+	for (INT16 sX = sSectorX - 1; sX <= sSectorX + 1; ++sX)
+	{
+		for (INT16 sY = sSectorY - 1; sY <= sSectorY + 1; ++sY)
+		{
+			if (sX < 1 || sX > 16 || sY < 1 || sY > 16)
+			{
+				continue;
+			}
+			if (PlayerMercsInSector((UINT8)sX, (UINT8)sY, 0) > 0 ||
+				CountAllMilitiaInSector(sX, sY) > 0)
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
 UINT32 WhatPlayerKnowsAboutEnemiesInSector( INT16 sSectorX, INT16 sSectorY )
 {
 	UINT32 uiSectorFlags = SectorInfo[ SECTOR( sSectorX, sSectorY ) ].uiFlags;
@@ -6447,6 +6525,12 @@ UINT32 WhatPlayerKnowsAboutEnemiesInSector( INT16 sSectorX, INT16 sSectorY )
 	{
 		fCount = TRUE;
 		fDirection = TRUE;		
+	}
+
+	// sevenfm_AI: when enemies are already detected near our mercs or militia, also show movement direction
+	if (fDetection && !fDirection && HasFriendlyPresenceNearSector(sSectorX, sSectorY))
+	{
+		fDirection = TRUE;
 	}
 
 	// HEADROCK HAM 5: New cases below

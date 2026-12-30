@@ -28,6 +28,7 @@
 	#include "MilitiaSquads.h"
 	#include "campaign.h"
 	#include "GameSettings.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Random.h"
 	#include "Creature Spreading.h"
 	#include "Multi Language Graphic Utils.h"
@@ -711,9 +712,19 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 			// travnik: ONLY lua-created raid groups ambush the player's sector;
 			// random enemy patrols and regular invasions do not (player-initiated ambush case above is unchanged)
 			// travnik: scout prevents the raid ambush just like regular engine ambushes
-			if( gubEnemyEncounterCode == ENEMY_ENCOUNTER_CODE && gfHighPotentialForAmbush && !fScoutPresent )
+			// sevenfm_AI: set fAmbushPrevented and notify player when a scout blocks a raid ambush
+			if( gubEnemyEncounterCode == ENEMY_ENCOUNTER_CODE && gfHighPotentialForAmbush )
 			{
-				gubEnemyEncounterCode = ENEMY_AMBUSH_CODE;
+				if( !fScoutPresent )
+				{
+					gubEnemyEncounterCode = ENEMY_AMBUSH_CODE;
+				}
+				else
+				{
+					fAmbushPrevented = TRUE;
+					if ( gSkillTraitValues.fSCThrowMessageIfAmbushPrevented )
+						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_ENEMY_AMBUSH_PREVENTED] );
+				}
 			}
 		}
 	}
@@ -885,6 +896,11 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 	if ( gGameUBOptions.AutoResolve == FALSE )
 		DisableButton( iPBButton[0] );
 #endif
+	// sevenfm_AI: honor campaign mod Auto Resolve button policy
+	if ( !CampaignMod::AllowAutoResolve() )
+	{
+		DisableButton( iPBButton[0] );
+	}
 	DoTransitionFromMapscreenToPreBattleInterface();
 
 	// sevenfm_AI: ask for militia reinforcements only after PBI resolves encounter type, and skip during ambushes

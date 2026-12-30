@@ -29,6 +29,7 @@
 	#include "squads.h"
 	#include "interface.h"
 	#include "Quests.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "animation control.h"
 	#include "drugs and alcohol.h"
 	#include "Interface Items.h"
@@ -42,6 +43,8 @@
 	// sevenfm
 	#include "Points.h"
 	#include "Game Clock.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
+	#include "Feature/BinocsRecon/BinocsReconCore.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -430,6 +433,9 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 				sprintf(fileName, "FACES\\%03d", iFaceFileID);
 		}
 	}*/
+
+	// sevenfm_AI: apply campaign profile variant suffix to portrait path if variant .sti exists (e.g. FACES\b60_new.sti)
+	CampaignMod::ApplyProfileVariantToPath( usMercProfileID, fileName, sizeof( fileName ), ".sti" );
 
 	sprintf(VObjectDesc.ImageFile, "%s%s", fileName, ".sti");
 
@@ -1524,18 +1530,10 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 		BOOLEAN isIMP = gProfilesIMP[MercPtrs[pFace->ubSoldierID]->ubProfile].ProfilId == MercPtrs[pFace->ubSoldierID]->ubProfile;
 
 		// Another face gear rendering fix - closed eyes (VR fix)
-		if ((MercPtrs[pFace->ubSoldierID]->stats.bLife < CONSCIOUSNESS || MercPtrs[pFace->ubSoldierID]->flags.fDeadPanel))
+		// sevenfm_AI: draw closed eyes under face gear, but draw guiHATCH over face gear below (ported from 1dot13)
+		if (MercPtrs[pFace->ubSoldierID]->stats.bLife < CONSCIOUSNESS || MercPtrs[pFace->ubSoldierID]->flags.fDeadPanel || MercPtrs[pFace->ubSoldierID]->flags.fMercAsleep == TRUE)
 		{
 			// Blit Closed eyes here!
-			BltVideoObjectFromIndex(uiRenderBuffer, pFace->uiVideoObject, 1, usEyesX, usEyesY, VO_BLT_SRCTRANSPARENCY, NULL);
-
-			// Blit hatch!
-			BltVideoObjectFromIndex(uiRenderBuffer, guiHATCH, 0, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL);
-		}
-
-		if (MercPtrs[pFace->ubSoldierID]->flags.fMercAsleep == TRUE)
-		{
-			// blit eyes closed
 			BltVideoObjectFromIndex(uiRenderBuffer, pFace->uiVideoObject, 1, usEyesX, usEyesY, VO_BLT_SRCTRANSPARENCY, NULL);
 		}
 
@@ -1719,6 +1717,12 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 			}
 
 			//------------------------------------end of tactical face gear-----------------------------
+		}
+
+		// sevenfm_AI: draw hatch over face gear for unconscious/dead panels (ported from 1dot13)
+		if (MercPtrs[pFace->ubSoldierID]->stats.bLife < CONSCIOUSNESS || MercPtrs[pFace->ubSoldierID]->flags.fDeadPanel)
+		{
+			BltVideoObjectFromIndex(uiRenderBuffer, guiHATCH, 0, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL);
 		}
 
 		if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) )
@@ -2160,6 +2164,13 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 				//!HAS_SKILL_TRAIT(MercPtrs[pFace->ubSoldierID], SCOUTING_NT) &&
 				//gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
 				//(DayTime() && gbCurrentRainIntensity == 0 && HasBinocsInHands(MercPtrs[pFace->ubSoldierID])))
+			{
+				DoRightIcon(uiRenderBuffer, pFace, sFaceX, sFaceY, bNumRightIcons, 21);
+				bNumRightIcons++;
+			}
+
+			// sevenfm_AI: tactical binoculars watching mode icon (avoid clutter if spotting)
+			if (BinocsReconCore::ShouldShowTacticalBinocsIcon(guiCurrentScreen == GAME_SCREEN, BinocsRecon::IsWatching(pSoldier) != FALSE, pSoldier->IsSpotting() != FALSE))
 			{
 				DoRightIcon(uiRenderBuffer, pFace, sFaceX, sFaceY, bNumRightIcons, 21);
 				bNumRightIcons++;
@@ -3066,7 +3077,8 @@ BOOLEAN SetFaceTalking( INT32 iFaceIndex, CHAR8 *zSoundFile, STR16 zTextString,
 	}
 #endif
 	// Play sample
-	if( gGameSettings.fOptions[ TOPTION_SPEECH ] )
+	// sevenfm_AI: skip PlayJA2GapSample when dialogue intentionally has no audio path (e.g. text-only custom lines)
+	if( zSoundFile != NULL && zSoundFile[0] != '\0' && gGameSettings.fOptions[ TOPTION_SPEECH ] )
 		pFace->uiSoundID = PlayJA2GapSample( zSoundFile, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN, &(pFace->GapList ) );
 	else
 		pFace->uiSoundID = SOUND_ERROR;

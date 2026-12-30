@@ -34,6 +34,7 @@
 #ifdef JA2UB
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 // HEADROCK HAM 4: Now defining X/Y coordinates for Map Bottom buttons. Some day perhaps variable coordinates?
 UINT16 MAP_BORDER_TOWN_BTN_X;
@@ -385,6 +386,19 @@ BOOLEAN CreateButtonsForMapBorder( void )
 	   {
 	   DisableButton( giMapBorderButtons[ MAP_BORDER_ITEM_BTN ]); 
 	   }  
+#else
+	// sevenfm_AI: apply campaign mod mapscreen border button visibility (e.g. Legion 2 gLuaGlobal[25..30])
+	for ( UINT8 ubBtn = 0; ubBtn <= MAP_BORDER_MILITIA_BTN; ++ubBtn )
+	{
+		if ( !CampaignMod::AllowMapBorderButton( ubBtn ) )
+		{
+			DisableButton( giMapBorderButtons[ ubBtn ] );
+		}
+	}
+	if ( gGameExternalOptions.gfAllowMilitiaGroups && !CampaignMod::AllowMapBorderButton( MAP_BORDER_MOBILE_BTN ) )
+	{
+		DisableButton( giMapBorderButtons[ MAP_BORDER_MOBILE_BTN ] );
+	}
 #endif
 
 
@@ -1101,14 +1115,16 @@ void TurnOnMobileFilterMode( void )
 			MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, pwString );
 		}
 
-		if ( !gubFact[ FACT_MOBILE_RESTRICTIONS_VIEWED ] )
+		// sevenfm_AI: resolve remappable fact slot through CampaignMod
+		UINT16 usMobileRestrictionsFact = CampaignMod::GetFactId( CampaignMod::FACT_SLOT_MOBILE_RESTRICTIONS );
+		if ( !gubFact[ usMobileRestrictionsFact ] )
 		{
 			// say you need to train mobiles first
 			pwString = zMarksMapScreenText[ 26 ];
 
 			MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, pwString );
 
-			SetFactTrue( FACT_MOBILE_RESTRICTIONS_VIEWED );
+			SetFactTrue( usMobileRestrictionsFact );
 		}
 
 		// dirty regions

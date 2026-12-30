@@ -9,10 +9,10 @@
 #endif
 
 #ifndef JA2_REV_SHORT
-	#define JA2_REV_SHORT "Build 24.12.26"
+	#define JA2_REV_SHORT "Build 30.12.26"
 #endif
 #ifndef JA2_REV_FULL
-	#define JA2_REV_FULL "Build 24.12.26"
+	#define JA2_REV_FULL "Build 30.12.26"
 #endif
  
 //
@@ -44,10 +44,10 @@
 
 	//DEBUG BUILD VERSION	
 	#ifdef JA2UB
-		CHAR16 zVersionLabel[256]		= { L"Debug: Unfinished Business - v1.13.7609 (2014 Official Release)" }; 
+		CHAR16 zVersionLabel[256]		= { L"Debug: Unfinished Business - Jagged Alliance 2 v1.13.7609+AI (Travnik edition)" }; 
 	#else
 		// sevenfm_AI: drop "(Unofficial Release)" from version label
-		CHAR16 zVersionLabel[256]		= { L"Debug: Jagged Alliance 2 v1.13.7609+AI" }; 
+		CHAR16 zVersionLabel[256]		= { L"Debug: Jagged Alliance 2 v1.13.7609+AI (Travnik edition)" }; 
 	#endif
 
 	#ifdef _DEBUG
@@ -60,10 +60,10 @@
 
 	//RELEASE BUILD VERSION	
 	#ifdef JA2UB
-		CHAR16		zVersionLabel[256]		= { L"Unfinished Business - v1.13.7609 (2014 Official Release)" };
+		CHAR16		zVersionLabel[256]		= { L"Unfinished Business - Jagged Alliance 2 v1.13.7609+AI (Travnik edition)" };
 	#else
 		// sevenfm_AI: drop "(Unofficial release)" from version label
-		CHAR16		zVersionLabel[256]		= { L"Jagged Alliance 2 v1.13.7609+AI (Travnik edition) v.1.8" };
+		CHAR16		zVersionLabel[256]		= { L"Jagged Alliance 2 v1.13.7609+AI (Travnik edition) v.1.9" };
 	#endif
 
 	#ifdef _DEBUG

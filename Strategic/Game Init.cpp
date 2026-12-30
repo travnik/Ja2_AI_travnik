@@ -61,6 +61,8 @@
 // travnik: ContainerLoot new-game lifecycle hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/SaveSections/SaveSections.h"
+// travnik: invalidate the Squad Loadout availability cache for a new game.
+#include "Feature/SquadLoadout/SquadLoadout.h"
 #include "XML.h"
 #include "mercs.h"
 #include "aim.h"
@@ -76,6 +78,8 @@
 
 
 #include "PostalService.h"
+#include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 extern CPostalService gPostalService;
 
 class OBJECTTYPE;
@@ -395,6 +399,9 @@ void InitStrategicLayer( void )
 	// re-set up leave list arrays for dismissed mercs
 	InitLeaveList( );
 
+	// sevenfm_AI: allow campaign mod to run custom strategic layer initialization (e.g. Legion 2 start sector & G5-1 lair)
+	CampaignMod::OnInitStrategicLayer();
+
 	#ifdef JA2UB
 	LuaInitStrategicLayer(0); //JA25 UB InitStrategicLayer.lua 
 	#endif
@@ -438,11 +445,20 @@ BOOLEAN InitNewGame( BOOLEAN fReset )
 {	
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"InitNewGame");
 
-	// travnik: generated container locks belong to the current campaign only.
-	ContainerLoot::Reset();
+	// sevenfm_AI: only reset per-campaign state on fReset or first new-game pass (gubScreenCount == 0);
+	// closing the initial Laptop calls InitNewGame(FALSE) with gubScreenCount == 1 after mercs are hired,
+	// which must not wipe SaveSections (CampaignMod/CampaignLog/Reinforcements) or ContainerLoot.
+	if ( fReset || gubScreenCount == 0 )
+	{
+		// travnik: generated container locks belong to the current campaign only.
+		ContainerLoot::Reset();
 
-	// travnik: section-backed features must not leak state across campaigns either.
-	SaveSections::ResetAll();
+		// travnik: section-backed features must not leak state across campaigns either.
+		SaveSections::ResetAll();
+
+		// travnik: drop the Squad Loadout availability cache for the new campaign.
+		SquadLoadout::InvalidateQueryCache();
+	}
 
 	if( fReset )
 	{
@@ -450,11 +466,11 @@ BOOLEAN InitNewGame( BOOLEAN fReset )
 		return( TRUE );
 	}
 
-	// travnik: each new campaign gets its own container-loot seed.
-	ContainerLoot::SetCampaignSeed(ContainerLoot::CreateCampaignSeed());
-
 	if( gubScreenCount == 0 )
 	{	
+		// travnik: each new campaign gets its own container-loot seed.
+		ContainerLoot::SetCampaignSeed(ContainerLoot::CreateCampaignSeed());
+
 		IniLuaGlobal();//Lua
 	}
 	
@@ -616,8 +632,13 @@ fFirstTimeInMapScreen = TRUE;
 		// sevenfm: r9389 fix
 		TrashWorldItems();
 
+		// sevenfm_AI: initialize in-save campaign log with starting VFS/build environment snapshot
+		CampaignLog::OnNewGame();
+
 #ifdef LUA_GAME_INIT_NEW_GAME
-		
+		// sevenfm_AI: run active campaign mod new-game init before GameInit.lua so Lua overrides persist
+		CampaignMod::OnNewGameInit();
+
 		LetLuaGameInit(0);
 
 		#ifdef JA2UB
@@ -1057,7 +1078,7 @@ void ReStartingGame()
 
 	//Delete the world info
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: InitGame" );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: InitGame" );
 	#endif
 	TrashWorld();
 

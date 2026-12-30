@@ -1308,7 +1308,8 @@ UINT32 uiCount, uiLowestHits=NO_SAMPLE, uiLowestHitsCount=0;
 		if((pSampleList[uiCount].uiFlags&SAMPLE_ALLOCATED) &&
 			!(pSampleList[uiCount].uiFlags&SAMPLE_LOCKED))
 		{
-			if((uiLowestHits==NO_SAMPLE) || (uiLowestHitsCount < pSampleList[uiCount].uiCacheHits))
+			// sevenfm_AI: evict least-used sample instead of most-used (ported from 1dot13)
+			if((uiLowestHits==NO_SAMPLE) || (uiLowestHitsCount > pSampleList[uiCount].uiCacheHits))
 			{
 				if(!SoundSampleIsPlaying(uiCount))
 				{
@@ -1344,7 +1345,8 @@ UINT32 uiCount;
 
 	for(uiCount=0; uiCount < SOUND_MAX_CHANNELS; uiCount++)
 	{
-		if(pSoundList[uiCount].uiSample==uiSample)
+		// sevenfm_AI: idle channels are zeroed, so require an active stream handle (ported from 1dot13)
+		if(pSoundList[uiCount].hStream != NULL && pSoundList[uiCount].uiSample == uiSample)
 			return(TRUE);
 	}
 
@@ -1540,12 +1542,9 @@ UINT32 SoundStartSample(UINT32 uiSample, UINT32 uiChannel, SOUNDPARMS *pParms)
 	// Loop
 	if((pParms!=NULL) && (pParms->uiLoop!=SOUND_PARMS_DEFAULT))
 	{
-		// If looping infinitely, lock the sample so it can't be unloaded and mark it as a looping sound
+		// sevenfm_AI: do not set SAMPLE_LOCKED for infinite loops; active channel already protects sample and stopped loops can be evicted (ported from 1dot13)
 		if(pParms->uiLoop==0)
-		{
-			pSampleList[uiSample].uiFlags|=SAMPLE_LOCKED;
 			pSoundList[uiChannel].fLooping=TRUE;
-		}
 		else
 			FSOUND_Stream_SetLoopCount(pSoundList[uiChannel].hStream, pParms->uiLoop-1);
 	}

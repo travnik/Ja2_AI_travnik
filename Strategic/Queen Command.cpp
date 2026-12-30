@@ -578,7 +578,6 @@ BOOLEAN PrepareEnemyForSectorBattle()
 	unsigned totalCountOfStationaryEnemies = 0;
 	unsigned totalCountOfMobileEnemies = 0;
 	int sNumSlots;
-	INT16 sSectorX, sSectorY;
 
 	gfPendingEnemies = FALSE;
 
@@ -587,15 +586,19 @@ BOOLEAN PrepareEnemyForSectorBattle()
 
 	// travnik: night ambush - move player mercs to the map center so the ambush placement code
 	// (which surrounds gMapInformation.sCenterGridNo) encircles them properly
-	if( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE && gMapInformation.sCenterGridNo > 0 &&
-		!TileIsOutOfBounds( gMapInformation.sCenterGridNo ) )
+	// sevenfm_AI: restrict center-teleport to enemy raid-group ambushes and guard sector, vehicle passengers, and roof level
+	if( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE &&
+		gpBattleGroup && !gpBattleGroup->fPlayer && ( gpBattleGroup->uiFlags & GROUPFLAG_RAID_GROUP ) &&
+		gMapInformation.sCenterGridNo > 0 && !TileIsOutOfBounds( gMapInformation.sCenterGridNo ) )
 	{
 		UINT8 ubMercDirection;
 		for( UINT16 i = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; i <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++i )
 		{
 			SOLDIERTYPE* pMerc = MercPtrs[ i ];
 			if( pMerc && pMerc->bActive && pMerc->bInSector && !pMerc->flags.fBetweenSectors &&
-				pMerc->stats.bLife > 0 && !( pMerc->flags.uiStatusFlags & SOLDIER_VEHICLE ) &&
+				pMerc->sSectorX == gWorldSectorX && pMerc->sSectorY == gWorldSectorY && pMerc->bSectorZ == gbWorldSectorZ &&
+				pMerc->stats.bLife > 0 && pMerc->bAssignment != VEHICLE && pMerc->pathing.bLevel == 0 &&
+				!( pMerc->flags.uiStatusFlags & SOLDIER_VEHICLE ) &&
 				pMerc->sGridNo != gMapInformation.sCenterGridNo )
 			{
 				INT32 sNewGridNo = FindRandomGridNoFromSweetSpotExcludingSweetSpot( pMerc, gMapInformation.sCenterGridNo, AMBUSH_MERC_CENTER_RADIUS, &ubMercDirection );
@@ -623,32 +626,11 @@ BOOLEAN PrepareEnemyForSectorBattle()
 			gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
 			gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
 		{
-			UINT8 ubSectors[4];
-			UINT8 ubInsertCodes[4];
-			UINT8 ubDirNumber = GetReinforcingAdjacentSectors(
+			Reinforcements::PullAdjacentMobileEnemyGroups(
 				gWorldSectorX,
 				gWorldSectorY,
-				Reinforcements::Faction::EnemyMobile,
 				Reinforcements::Context::BattleStart,
-				ubSectors,
-				ubInsertCodes,
-				gbWorldSectorZ );
-
-			for( UINT8 ubIndex = 0; ubIndex < ubDirNumber; ++ubIndex )
-			{
-				sSectorX = SECTORX( ubSectors[ ubIndex ] );
-				sSectorY = SECTORY( ubSectors[ ubIndex ] );
-
-				GROUP *pGroup;
-				while ( NumMobileEnemiesInSector( sSectorX, sSectorY ) && ( pGroup = GetEnemyGroupInSector( sSectorX, sSectorY ) ) )
-				{
-					pGroup->ubPrevX = pGroup->ubSectorX;
-					pGroup->ubPrevY = pGroup->ubSectorY;
-
-					pGroup->ubSectorX = pGroup->ubNextX = (UINT8)gWorldSectorX;
-					pGroup->ubSectorY = pGroup->ubNextY = (UINT8)gWorldSectorY;
-				}
-			}
+				FALSE );
 		}
 
 		// Always deploy any OTHER enemy groups ALREADY in this battle sector (e.g., multi-group strategic attacks
@@ -685,32 +667,11 @@ BOOLEAN PrepareEnemyForSectorBattle()
 		gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
 		gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
 	{
-		UINT8 ubSectors[4];
-		UINT8 ubInsertCodes[4];
-		UINT8 ubDirNumber = GetReinforcingAdjacentSectors(
+		Reinforcements::PullAdjacentMobileEnemyGroups(
 			gWorldSectorX,
 			gWorldSectorY,
-			Reinforcements::Faction::EnemyMobile,
 			Reinforcements::Context::BattleStart,
-			ubSectors,
-			ubInsertCodes,
-			gbWorldSectorZ );
-
-		for( UINT8 ubIndex = 0; ubIndex < ubDirNumber; ++ubIndex )
-		{
-			sSectorX = SECTORX( ubSectors[ ubIndex ] );
-			sSectorY = SECTORY( ubSectors[ ubIndex ] );
-
-			GROUP *pGroup;
-			while ( NumMobileEnemiesInSector( sSectorX, sSectorY ) && ( pGroup = GetEnemyGroupInSector( sSectorX, sSectorY ) ) )
-			{
-				pGroup->ubPrevX = pGroup->ubSectorX;
-				pGroup->ubPrevY = pGroup->ubSectorY;
-
-				pGroup->ubSectorX = pGroup->ubNextX = (UINT8)gWorldSectorX;
-				pGroup->ubSectorY = pGroup->ubNextY = (UINT8)gWorldSectorY;
-			}
-		}
+			FALSE );
 	}
 
 	// WDS Count the number of placements.  This will limit the maximum number of enemies we can place on the map

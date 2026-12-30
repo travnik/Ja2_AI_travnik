@@ -63,6 +63,8 @@
 #include "ShopKeeper Interface.h"
 #include "vehicles.h"
 #include "rotting corpses.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 #include "Interface Control.h"
 #include "strategicmap.h"
 #include "morale.h"
@@ -96,6 +98,7 @@
 #include "Music Control.h"
 #include "Ambient Control.h"
 #include "TacticalActionHandlers.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 
 // travnik: interactive actions - Flugente port (r8278)
 #include "Feature/InteractiveActions/InteractiveActions.h"
@@ -620,10 +623,15 @@ void HandleCrowShadowNewPosition( SOLDIERTYPE *pSoldier )
 
 extern INT16 DynamicAdjustAPConstants(INT16 iniReadValue, BOOLEAN reverse);
 
+// sevenfm_AI: count half of bandaged damage as healed for injury penalties (ported from 1dot13)
+INT32 SOLDIERTYPE::EffectiveLife() const
+{
+	return stats.bLife + max( 0, BANDAGED( this ) ) / 2;
+}
+
 INT16 SOLDIERTYPE::CalcActionPoints( void )
 {
 	INT16 sPoints, sMaxAPs;
-	INT8  bBandage;
 
 	// dead guys don't get any APs (they shouldn't be here asking for them!)
 	if (!this->stats.bLife)
@@ -645,13 +653,11 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 		2 * this->stats.bLifeMax   +
 		2 * EffectiveDexterity( this, FALSE ) ) + 5) / 10);
 
-	// Calculate bandage
-	bBandage = this->stats.bLifeMax - this->stats.bLife - this->bBleeding;
-
+	// sevenfm_AI: count bandaged wounds as half healed instead of increasing AP penalty (ported from 1dot13)
 	// If injured, reduce action points accordingly (by up to 2/3rds)
 	if (this->stats.bLife < this->stats.bLifeMax)
 	{
-		sPoints -= (2 * sPoints * (this->stats.bLifeMax - this->stats.bLife + (bBandage / 2))) /
+		sPoints -= (2 * sPoints * (this->stats.bLifeMax - EffectiveLife())) /
 			(3 * this->stats.bLifeMax);
 	}
 
@@ -1416,8 +1422,8 @@ BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 	{
 		INT16 visionrangebonus = GetTotalVisionRangeBonus(this, NORMAL_LIGHTLEVEL_NIGHT, NOWHERE, 0);
 
-		// ATE: Check for goggles in headpos....
-		if ( visionrangebonus >= UVGOGGLES_BONUS )
+		// sevenfm_AI: compare percentage vision bonus against percentage thresholds (NVG III/IV >= 30%, NVG I/II >= 10%)
+		if ( visionrangebonus >= 30 )
 		{
 			if( ( this->iLight=LightSpriteCreate("Light4", 0 ) )==(-1))
 			{
@@ -1429,7 +1435,7 @@ BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 				LightSprites[ this->iLight ].uiFlags |= MERC_LIGHT;
 			}
 		}
-		else if ( visionrangebonus >= NIGHTSIGHTGOGGLES_BONUS )
+		else if ( visionrangebonus >= 10 )
 		{
 			if( ( this->iLight=LightSpriteCreate("Light3", 0 ) )==(-1))
 			{
@@ -7194,6 +7200,98 @@ void SOLDIERTYPE::BeginSoldierJumpWindowAI(void)
 	}
 }
 
+// sevenfm_AI: begin - path-driven window jump triggered from HandleGotoNewGridNo
+BOOLEAN SOLDIERTYPE::BeginSoldierJumpWindowPath(INT8 bDirection, INT32 sDestGridNo, BOOLEAN fIntactWindow, BOOLEAN* pfTeleported)
+{
+	if (pfTeleported != NULL)
+	{
+		*pfTeleported = FALSE;
+	}
+
+	if (this->pathing.bLevel != 0 ||
+		(bDirection != NORTH && bDirection != EAST && bDirection != SOUTH && bDirection != WEST) ||
+		TileIsOutOfBounds(sDestGridNo))
+	{
+		return FALSE;
+	}
+
+	INT32 sWindowGridNo = WindowPathing::GetWindowStructureGridNo(sDestGridNo, bDirection);
+	if (TileIsOutOfBounds(sWindowGridNo) ||
+		!IsJumpableWindowPresentAtGridNo(sWindowGridNo, bDirection, gGameExternalOptions.fCanJumpThroughClosedWindows))
+	{
+		return FALSE;
+	}
+
+	if (fIntactWindow && gGameExternalOptions.fCanJumpThroughClosedWindows)
+	{
+		if (IsJumpableWindowPresentAtGridNo(sWindowGridNo, bDirection, TRUE) &&
+			!IsJumpableWindowPresentAtGridNo(sWindowGridNo, bDirection, FALSE))
+		{
+			STRUCTURE * pStructure = FindStructure(sWindowGridNo, STRUCTURE_WALLNWINDOW);
+			if (pStructure && !(pStructure->fFlags & STRUCTURE_OPEN))
+			{
+				WindowHit(sWindowGridNo, pStructure->usStructureID, (bDirection == SOUTH || bDirection == EAST), TRUE, PlayerCanHearNoise(this));
+				this->SoldierTakeDamage(0, 2 + 2 * Random(4), 0, 1000, TAKE_DAMAGE_ELECTRICITY, NOBODY, sWindowGridNo, 0, TRUE);
+				if (this->stats.bLife < OKLIFE || this->bCollapsed)
+				{
+					return FALSE;
+				}
+			}
+		}
+	}
+
+	if (IsAnimationValidForBodyType(this, JUMPWINDOWS) == FALSE)
+	{
+		INT32 sSavedFinalDest = this->pathing.sFinalDestination;
+		if (FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
+			DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
+		else
+			DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
+
+		this->EVENT_SetSoldierDirection((UINT16)bDirection);
+		UnMarkMovementReserved(this);
+		if (!TeleportSoldier(this, sDestGridNo, TRUE))
+		{
+			this->pathing.sFinalDestination = sSavedFinalDest;
+			return FALSE;
+		}
+		this->pathing.sFinalDestination = sSavedFinalDest;
+		if (pfTeleported != NULL)
+		{
+			*pfTeleported = TRUE;
+		}
+		return TRUE;
+	}
+
+	this->sTempNewGridNo = sDestGridNo;
+	this->flags.fDontChargeTurningAPs = TRUE;
+	EVENT_InternalSetSoldierDesiredDirection(this, (UINT8)bDirection, FALSE, this->usAnimState);
+	this->flags.fTurningUntilDone = TRUE;
+	this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+	this->usPendingAnimation = JUMPWINDOWS;
+	return TRUE;
+}
+
+// sevenfm_AI: path-driven AI 2-tile jump-over helper reusing HOPFENCE animation
+BOOLEAN SOLDIERTYPE::BeginSoldierJumpOverPath(INT8 bDirection, INT32 sDestGridNo)
+{
+	if ((bDirection != NORTH && bDirection != EAST && bDirection != SOUTH && bDirection != WEST) ||
+		TileIsOutOfBounds(sDestGridNo) ||
+		IsAnimationValidForBodyType(this, HOPFENCE) == FALSE)
+	{
+		return FALSE;
+	}
+
+	this->sTempNewGridNo = sDestGridNo;
+	this->flags.fDontChargeTurningAPs = TRUE;
+	EVENT_InternalSetSoldierDesiredDirection(this, (UINT8)bDirection, FALSE, this->usAnimState);
+	this->flags.fTurningUntilDone = TRUE;
+	this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+	this->usPendingAnimation = HOPFENCE;
+	return TRUE;
+}
+// sevenfm_AI: end
+
 //---legion by JAzz---------------------------------------
 
 void SOLDIERTYPE::BeginSoldierClimbWindow( void )
@@ -7608,10 +7706,11 @@ void SOLDIERTYPE::BeginSoldierGetup( void )
 			// get up you hoser!
 
 			// sevenfm: if someone is dragging this soldier, cancel drag
+			// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 			SOLDIERTYPE *pSoldier;
 			for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
 			{
-				pSoldier = MercPtrs[uiLoop];
+				pSoldier = MercSlots[uiLoop];
 				if (pSoldier && pSoldier->ubDragPersonID == this->ubID)
 				{
 					pSoldier->CancelDrag();
@@ -8271,10 +8370,15 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 			{
 				UINT8 ubNumSounds;
 
-				// find number of sounds
+				// sevenfm_AI: count both .ogg and .wav flame sounds and fall back to hit1 when none exist
 				for (ubNumSounds = 1; ubNumSounds <= 32; ubNumSounds++)
 				{
 					sprintf(zFilename, "BATTLESNDS\\bad%d_flame%d.ogg", pSoldier->ubBattleSoundID, ubNumSounds);
+
+					if (!FileExists(zFilename))
+					{
+						sprintf(zFilename, "BATTLESNDS\\bad%d_flame%d.wav", pSoldier->ubBattleSoundID, ubNumSounds);
+					}
 
 					if (!FileExists(zFilename))
 					{
@@ -8282,7 +8386,8 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 						break;
 					}
 				}
-				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"found %d sounds BATTLE_SOUND_FLAME ubBattleSoundID %d", ubNumSounds, pSoldier->ubBattleSoundID);
+				if (ubNumSounds > 32)
+					ubNumSounds = 32;
 
 				if (ubNumSounds > 0)
 				{
@@ -8293,6 +8398,13 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 
 					if (!FileExists(zFilename))
 						sprintf(zFilename, "BATTLESNDS\\bad%d_flame%d.wav", pSoldier->ubBattleSoundID, uiRandomSound);
+				}
+				else
+				{
+					sprintf(zFilename, "BATTLESNDS\\bad%d_hit1.ogg", pSoldier->ubBattleSoundID);
+
+					if (!FileExists(zFilename))
+						sprintf(zFilename, "BATTLESNDS\\bad%d_hit1.wav", pSoldier->ubBattleSoundID);
 				}
 			}
 			else if (ubSoundID == BATTLE_SOUND_HIT1)
@@ -10686,6 +10798,12 @@ void SOLDIERTYPE::EVENT_StopMerc( INT32 sGridNo, INT8 bDirection )
 	}
 
 	this->bEndDoorOpenCode				 = 0;
+	// sevenfm_AI: clear cut-fence continuation state if soldier is forcefully stopped
+	if ( this->flags.fContinueMoveAfterStanceChange == 3 )
+	{
+		this->flags.fContinueMoveAfterStanceChange = FALSE;
+		this->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+	}
 	this->flags.bTurningFromPronePosition	= 0;
 
 	// Cancel path data!
@@ -11421,6 +11539,8 @@ void SOLDIERTYPE::UseBatteries(void)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 						// gemini: remove battery from the head-slot item pObj, not HANDPOS
 						pObj->RemoveAttachment(pBattery);
+						// sevenfm_AI: invalidate vision cache when head-slot battery runs out
+						this->ResetVisionRangeCache();
 					}
 				}
 			}
@@ -11430,7 +11550,8 @@ void SOLDIERTYPE::UseBatteries(void)
 	if (Chance(10) || InTurnbasedCombat())
 	{
 		// binocs
-		if (this->inv[HANDPOS].exists() && this->IsSpotting())
+		// sevenfm_AI: also drain binoculars battery while watching
+		if (this->inv[HANDPOS].exists() && (this->IsSpotting() || BinocsRecon::IsWatching(this)))
 		{
 			OBJECTTYPE* pObj = &(this->inv[HANDPOS]);
 			OBJECTTYPE* pBattery = FindAttachedBatteries(pObj);
@@ -11449,6 +11570,13 @@ void SOLDIERTYPE::UseBatteries(void)
 							if (this->bTeam == OUR_TEAM)
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 							this->inv[HANDPOS].RemoveAttachment(pBattery);
+							// sevenfm_AI: invalidate vision cache when binoculars battery runs out
+							this->ResetVisionRangeCache();
+							// sevenfm_AI: stop watching if binoculars ran out of batteries
+							if (BinocsRecon::IsWatching(this) && !BinocsRecon::CanWatch(this))
+							{
+								BinocsRecon::StopWatching(this);
+							}
 						}
 					}
 				}
@@ -13230,7 +13358,8 @@ BOOLEAN		SOLDIERTYPE::SeemsLegit(UINT8 ubObserverID, BOOLEAN fShowResult, BOOLEA
 	{
 		// uncover if seen near collapsed soldier
 		if (pSoldier->bTeam == ENEMY_TEAM &&
-			CountTeamUnconsciousNearSpot(ENEMY_TEAM, this->sGridNo, 1) > 0)
+			// sevenfm_AI: early-exit query
+			AIQuery::HasTeamUnconsciousNearSpot(ENEMY_TEAM, this->sGridNo, 1))
 		{
 			if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"%s was seen near unconscious soldier!", this->GetName());
 			return FALSE;
@@ -15249,6 +15378,12 @@ void SOLDIERTYPE::SoldierPropertyUpkeep()
 		this->SwitchOffRadio();
 	}
 
+	// sevenfm_AI: stop binoculars watching mode if soldier can no longer watch
+	if (BinocsRecon::IsWatching(this) && !BinocsRecon::CanWatch(this))
+	{
+		BinocsRecon::StopWatching(this);
+	}
+
 	// sevenfm: use radio batteries
 	if(this->IsUsingRadio())
 	{
@@ -15856,10 +15991,11 @@ void	SOLDIERTYPE::SetDragOrderPerson(UINT8 ubID)
 	if (CanDragPerson(ubID))
 	{
 		// sevenfm: if someone is dragging this soldier, cancel drag
+		// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 		SOLDIERTYPE *pSoldier;
 		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
 		{
-			pSoldier = MercPtrs[uiLoop];
+			pSoldier = MercSlots[uiLoop];
 			if (pSoldier && pSoldier->ubDragPersonID == ubID)
 			{
 				pSoldier->CancelDrag();
@@ -15877,10 +16013,11 @@ void	SOLDIERTYPE::SetDragOrderCorpse(UINT32 usID)
 	if (CanDragCorpse(usID))
 	{
 		// sevenfm: if someone is dragging this corpse, cancel drag
+		// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 		SOLDIERTYPE *pSoldier;
 		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
 		{
-			pSoldier = MercPtrs[uiLoop];
+			pSoldier = MercSlots[uiLoop];
 			if (pSoldier && pSoldier->sDragCorpseID == usID)
 			{
 				pSoldier->CancelDrag();
@@ -15898,10 +16035,11 @@ void	SOLDIERTYPE::SetDragOrderStructure(INT32 sGridNo)
 	if (CanDragStructure(sGridNo))
 	{
 		// sevenfm: if someone is dragging this corpse, cancel drag
+		// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 		SOLDIERTYPE *pSoldier;
 		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
 		{
-			pSoldier = MercPtrs[uiLoop];
+			pSoldier = MercSlots[uiLoop];
 			if (pSoldier && pSoldier->sDragGridNo == sGridNo)
 			{
 				pSoldier->CancelDrag();
@@ -17134,9 +17272,13 @@ BOOLEAN SOLDIERTYPE::PlayerSoldierStartTalking( UINT8 ubTargetID, BOOLEAN fValid
 			gGameExternalOptions.fAllowTacticalMilitiaCommand == TRUE && 
 			this->bSide == pTSoldier->bSide)
 		{
-			pTMilitiaSoldier = pTSoldier;
-			PopupMilitiaControlMenu( pTSoldier );
-			return( FALSE );
+			// sevenfm_AI: allow active campaign mod to disable tactical militia command menu in scripted sectors
+			if ( CampaignMod::ShouldAllowMilitiaControlMenu( gWorldSectorX, gWorldSectorY ) )
+			{
+				pTMilitiaSoldier = pTSoldier;
+				PopupMilitiaControlMenu( pTSoldier );
+				return( FALSE );
+			}
 		}
 		else
 		{
@@ -18192,7 +18334,8 @@ BOOLEAN ResolvePendingInterrupt( SOLDIERTYPE * pSoldier, UINT8 ubInterruptType )
 				// OK, this looks a bit complicated..
 				// our HP lost minus half of the bandaged part gives us 2% longer reaction time per 1% of our health down from full health
 				// this penalty is however slightly reduced by our experience level
-				iInjuryPenalty = ( 200 * (pInterrupter->stats.bLifeMax - pInterrupter->stats.bLife + ((pInterrupter->stats.bLifeMax - pInterrupter->stats.bLife - pInterrupter->bBleeding) / 2))) / (pInterrupter->stats.bLifeMax);
+				// sevenfm_AI: count bandaged wounds as half healed (ported from 1dot13)
+				iInjuryPenalty = ( 200 * (pInterrupter->stats.bLifeMax - pInterrupter->EffectiveLife())) / (pInterrupter->stats.bLifeMax);
 				uiReactionTime = (uiReactionTime * (100 + iInjuryPenalty * (100 - (3 * EffectiveExpLevel( pInterrupter, TRUE ))) / 100) / 100);
 			}
 			// adjust by breath down

@@ -139,6 +139,10 @@
 #include "Feature/ContainerLoot/ContainerLoot.h"
 // travnik: forward-compatible sectioned savegame tail.
 #include "Feature/SaveSections/SaveSections.h"
+#include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
+// travnik: invalidate the Squad Loadout availability cache after loading.
+#include "Feature/SquadLoadout/SquadLoadout.h"
 #include "Ambient Control.h"		// added by Flugente for HandleNewSectorAmbience(...)
 
 /////////////////////////////////////////////////////
@@ -1583,62 +1587,35 @@ BOOLEAN MERCPROFILESTRUCT::Load(HWFILE hFile, bool forceLoadOldVersion, bool for
 	return TRUE;
 }
 
+// sevenfm_AI: buffer merc profile fields in save-file order for a single FileWrite call (ported from 1dot13)
+static void AppendProfileBytes( std::vector<UINT8>& buffer, const void* src, size_t bytes )
+{
+	const UINT8* first = static_cast<const UINT8*>(src);
+	buffer.insert( buffer.end(), first, first + bytes );
+}
+
 BOOLEAN MERCPROFILESTRUCT::Save(HWFILE hFile)
 {
-	//for now the MERCPROFILESTRUCT remains unchanged
-	//it does not have any data types that need their own saving function
-	//if that ever changes this will make updating saves easier
-	UINT32 uiNumBytesWritten;
+	std::vector<UINT8> buffer;
+	const int count = static_cast<int>(inv.size());
+	buffer.reserve( SIZEOF_MERCPROFILESTRUCT_POD + sizeof(int) + inv.size() * 3 * sizeof(int) +
+		sizeof(STRUCT_Records) + sizeof(UINT16) + sizeof(ubSnitchExposedCooldown) );
+
 	this->uiProfileChecksum = this->GetChecksum();
-	if ( !FileWrite( hFile, this, SIZEOF_MERCPROFILESTRUCT_POD, &uiNumBytesWritten ) )
+	AppendProfileBytes( buffer, this, SIZEOF_MERCPROFILESTRUCT_POD );
+	AppendProfileBytes( buffer, &count, sizeof(count) );
+	for ( int x = 0; x < count; ++x )
 	{
-		return(FALSE);
-	}
-	int size = inv.size();
-	if ( !FileWrite( hFile, &size, sizeof(int), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
-	}
-	for (int x = 0; x < size; ++x) {
-		int item = inv[x];
-		int status = bInvStatus[x];
-		int number = bInvNumber[x];
-		if ( !FileWrite( hFile, &item, sizeof(int), &uiNumBytesWritten ) )
-		{
-			return(FALSE);
-		}
-		if ( !FileWrite( hFile, &status, sizeof(int), &uiNumBytesWritten ) )
-		{
-			return(FALSE);
-		}
-		if ( !FileWrite( hFile, &number, sizeof(int), &uiNumBytesWritten ) )
-		{
-			return(FALSE);
-		}
-	}
-	// SANDRO - save records
-	if ( !FileWrite( hFile, &this->records, sizeof(STRUCT_Records), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
+		const int slot[3] = { inv[x], bInvStatus[x], bInvNumber[x] };
+		AppendProfileBytes( buffer, slot, sizeof(slot) );
 	}
 
-	// Flugente: background
-	if ( !FileWrite( hFile, &this->usBackground, sizeof(UINT16), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
-	}
+	AppendProfileBytes( buffer, &this->records, sizeof(STRUCT_Records) );
+	AppendProfileBytes( buffer, &this->usBackground, sizeof(UINT16) );
+	AppendProfileBytes( buffer, &this->ubSnitchExposedCooldown, sizeof(ubSnitchExposedCooldown) );
 
-	//if ( !FileWrite( hFile, &this->ubExposedInSector, sizeof(ubExposedInSector), &uiNumBytesWritten ) )
-	//{
-	//	return(FALSE);
-	//}
-
-	if ( !FileWrite( hFile, &this->ubSnitchExposedCooldown, sizeof(ubSnitchExposedCooldown), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
-	}
-	
-	return TRUE;
+	UINT32 uiNumBytesWritten = 0;
+	return FileWrite( hFile, &buffer[0], static_cast<UINT32>(buffer.size()), &uiNumBytesWritten );
 }
 
 BOOLEAN SOLDIERTYPE::Save(HWFILE hFile)
@@ -3944,7 +3921,7 @@ if( !SaveNewEmailDataToSaveGameFile( hFile ) )
 #endif	
 
 	// travnik: begin - forward-compatible section tail appended after the legacy prefix.
-	// travnik: version stays 151; the old exe ignores this tail (never checks EOF).
+	// travnik: version 151 is unchanged; the old exe ignores this tail (never checks EOF).
 	if( !SaveSections::WriteAll( hFile ) )
 	{
 		ScreenMsg( FONT_MCOLOR_WHITE, MSG_ERROR, L"ERROR writing save sections");
@@ -4107,6 +4084,10 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	// on stale squad pointers / stale bivouac data while a savegame is loading
 	gTacticalStatus.uiFlags |= LOADING_SAVED_GAME;
 
+	// travnik: the selection signature cannot see inventory changes from a loaded
+	// save, so drop the Squad Loadout availability cache.
+	SquadLoadout::InvalidateQueryCache();
+
 	TrashAllSoldiers( );
 
 	//Empty the dialogue Queue cause someone could still have a quote in waiting
@@ -4171,7 +4152,7 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	//a world loaded, that we trash it beforehand -- else the player could theoretically enter that sector
 	//where it would be in a pre-load state.	
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: LoadSavedGame" );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: LoadSavedGame" );
 	#endif
 	TrashWorld();
 
@@ -4183,8 +4164,9 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	//Deletes all the Temp files in the Maps\Temp directory
 	InitTacticalSave( TRUE );
 
-	// ATE; Added to empry dialogue q
+	// sevenfm_AI: discarding the old world and its dialogue also discards events that resume AI (ported from 1dot13)
 	EmptyDialogueQueue( );
+	UnPauseAI( );
 
 	//Create the name of the file
 	CreateSavedGameFileNameFromNumber( ubSavedGameID, zSaveGameName );
@@ -5621,6 +5603,12 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	//
 	FileClose( hFile );
 
+	// sevenfm_AI: allow active campaign mod to run post-load fixups/patches
+	CampaignMod::OnPostLoadSaveGame();
+
+	// sevenfm_AI: record/diff environment snapshot on load (and auto-dump in Debug)
+	CampaignLog::OnPostLoadSaveGame();
+
 	//CHRISL: To correct a problem with the MERC email, at this point we want to see if the email has been sent and force it if necessary
 	if(gGameExternalOptions.fAllMercsAvailable == TRUE && GetWorldDay() >= 3 )
 	{
@@ -6460,7 +6448,16 @@ BOOLEAN SaveFilesToSavedGame( STR pSrcFileName, HWFILE hFile )
 	//Get the file size of the source data file
 	uiFileSize = FileGetSize( hSrcFile );
 	if( uiFileSize == 0 )
-		return( FALSE );
+	{
+		// sevenfm_AI: treat 0-byte temp files (e.g. empty TEMP\files.dat) the same as absent files instead of failing the save
+		FileClose( hSrcFile );
+		FileWrite( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesWritten );
+		if( uiNumBytesWritten != sizeof( UINT32 ) )
+		{
+			return(FALSE);
+		}
+		return( TRUE );
+	}
 
 	// Write the the size of the file to the saved game file
 	FileWrite( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesWritten );
@@ -6538,30 +6535,26 @@ BOOLEAN LoadFilesFromSavedGame( STR pSrcFileName, HWFILE hFile )
 	guiNumberOfMapTempFiles++;		//Increment counter:	To determine where the temp files are crashing
 	#endif
 
+	// sevenfm_AI: read stored file size before creating pSrcFileName so empty (0-byte) entries do not leave 0-byte temp files on disk
+	// Read the size of the data 
+	FileRead( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesRead );
+	if( uiNumBytesRead != sizeof( UINT32 ) )
+	{
+		return(FALSE);
+	}
+
+	//if there is nothing in the file, return;
+	if( uiFileSize == 0 )
+	{
+		return( TRUE );
+	}
+
 	//open the destination file to write to
 	hSrcFile = FileOpen( pSrcFileName, FILE_ACCESS_WRITE | FILE_CREATE_ALWAYS, FALSE );
 	if( !hSrcFile )
 	{
 		//error, we cant open the saved game file
 		return( FALSE );
-	}
-
-
-	// Read the size of the data 
-	FileRead( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesRead );
-	if( uiNumBytesRead != sizeof( UINT32 ) )
-	{
-		FileClose( hSrcFile );
-
-		return(FALSE);
-	}
-
-
-	//if there is nothing in the file, return;
-	if( uiFileSize == 0 )
-	{
-		FileClose( hSrcFile );
-		return( TRUE );
 	}
 
 	//Allocate a buffer to read the data into

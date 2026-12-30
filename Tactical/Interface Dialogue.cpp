@@ -95,6 +95,8 @@
 	#include "Speck Quotes.h"
 	#include "mercs.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -1400,6 +1402,8 @@ BOOLEAN	TalkingMenuGiveItem( UINT8 ubNPC, OBJECTTYPE *pObject, INT8 bInvPos )
 BOOLEAN	NPCTriggerNPC( UINT8 ubTargetNPC, UINT8 ubTargetRecord, UINT8 ubTargetApproach, BOOLEAN fShowDialogueMenu )
 {
 	DebugQuestInfo(String("NPCTriggerNPC: %s <%d>, record %d, %s %d, display %d", GetProfileNameS(ubTargetNPC).c_str(), ubTargetNPC, ubTargetRecord, ApproachStr8[ubTargetApproach], ubTargetApproach, fShowDialogueMenu));
+	// sevenfm_AI: log dialogue-queued NPC trigger
+	CampaignLog::LogNpcTrigger( ubTargetNPC, ubTargetRecord, ubTargetApproach, 0x0002 );
 
 	//CHECKF( SpecialCharacterDialogueEvent( DIALOGUE_SPECIAL_EVENT_TRIGGER_NPC, ubTargetNPC, ubTargetRecord, fShowDialogueMenu, gTalkPanel.iFaceIndex, DIALOGUE_NPC_UI ) != FALSE );
 	CHECKF( SpecialCharacterDialogueEventWithExtraParam( DIALOGUE_SPECIAL_EVENT_TRIGGER_NPC, ubTargetNPC, ubTargetRecord, fShowDialogueMenu, ubTargetApproach, gTalkPanel.iFaceIndex, DIALOGUE_NPC_UI ) != FALSE );
@@ -1421,6 +1425,11 @@ BOOLEAN	NPCGotoGridNo( UINT8 ubTargetNPC, INT32 usGridNo, UINT8 ubRecordNum )
 BOOLEAN	NPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum )
 {
 	DebugQuestInfo(String("NPCDoAction: %s <%d>, action code %d, quote num %d", GetProfileNameS(ubTargetNPC).c_str(), ubTargetNPC, usActionCode, ubQuoteNum));
+	// sevenfm_AI: log NPC action (skip cosmetic turn-to-face spam)
+	if ( usActionCode != NPC_ACTION_TURN_TO_FACE_NEAREST_MERC )
+	{
+		CampaignLog::LogNpcAction( ubTargetNPC, usActionCode, ubQuoteNum );
+	}
 
 	CHECKF( SpecialCharacterDialogueEvent( DIALOGUE_SPECIAL_EVENT_DO_ACTION, ubTargetNPC, usActionCode, ubQuoteNum, gTalkPanel.iFaceIndex, DIALOGUE_NPC_UI ) != FALSE );
 
@@ -1477,6 +1486,11 @@ BOOLEAN SourceSoldierPointerIsValidAndReachableForGive( SOLDIERTYPE * pGiver )
 void HandleNPCItemGiven( UINT8 ubNPC, OBJECTTYPE *pObject, INT8 bInvPos )
 {
 	DebugQuestInfo(String("HandleNPCItemGiven: %s <%d> item %d inv %d", GetProfileNameS(ubNPC).c_str(), ubNPC, pObject->usItem, bInvPos));
+	// sevenfm_AI: log item handed to NPC
+	if ( pObject != NULL )
+	{
+		CampaignLog::LogNpcItemGiven( ubNPC, pObject->usItem, bInvPos );
+	}
 
 	// Give it to the NPC soldier
 //	AutoPlaceObject( gpDestSoldier, pObject, FALSE );
@@ -1836,6 +1850,12 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 
 	pSoldier2 = NULL;
 	//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Handling %s, action %d at %ld", gMercProfiles[ ubTargetNPC ].zNickname, usActionCode, GetJA2Clock() );
+
+	// sevenfm_AI: allow active campaign mod to handle custom or overlapping NPC action codes
+	if ( CampaignMod::HandleNpcAction( ubTargetNPC, usActionCode, ubQuoteNum ) )
+	{
+		return;
+	}
 
 	// Switch on action code!
 	if (usActionCode > NPC_ACTION_TURN_TO_FACE_NEAREST_MERC && usActionCode < NPC_ACTION_LAST_TURN_TO_FACE_PROFILE)
@@ -4649,6 +4669,11 @@ void StartDialogueMessageBox( UINT8 ubProfileID, UINT16 usMessageBoxType )
 	CHAR16		zTemp[256], zTemp2[256];
 
 	gusDialogueMessageBoxType = usMessageBoxType;
+	// sevenfm_AI: allow active campaign mod to handle custom dialogue confirmation boxes
+	if ( CampaignMod::HandleStartDialogueMessageBox( ubProfileID, usMessageBoxType, DialogueMessageBoxCallBack ) )
+	{
+		return;
+	}
 	switch( gusDialogueMessageBoxType )
 	{
 		case NPC_ACTION_ASK_ABOUT_ESCORTING_EPC:
@@ -4721,7 +4746,8 @@ void StartDialogueMessageBox( UINT8 ubProfileID, UINT16 usMessageBoxType )
 		// anv: Waldo The Mechanic
 		case NPC_ACTION_WALDO_REPAIR_REQUESTOR:
 			swprintf( zTemp, TacticalStr[ STR_HELI_RR_REPAIR_PROMPT ], gMercProfiles[ubProfileID].zNickname );
-			if( CheckFact(FACT_HELI_DAMAGED_CAN_START_REPAIR, 0) == TRUE )
+			// sevenfm_AI: resolve remappable Waldo fact slot through CampaignMod
+			if( CheckFact( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_HELI_DAMAGED_CAN_START_REPAIR ), 0 ) == TRUE )
 			{	
 				swprintf( zTemp, pHelicopterRepairRefuelStrings[ STR_HELI_RR_REPAIR_PROMPT ], gMercProfiles[ WALDO ].zNickname, CalculateHelicopterRepairCost( FALSE ), gHelicopterSettings.ubHelicopterBasicRepairTime);
 			}
@@ -4741,6 +4767,12 @@ void DialogueMessageBoxCallBack( UINT8 ubExitValue )
 {
 	UINT8						ubProfile;
 	SOLDIERTYPE			*pSoldier;
+
+	// sevenfm_AI: allow active campaign mod to handle custom dialogue confirmation callbacks
+	if ( CampaignMod::HandleDialogueMessageBoxCallback( gusDialogueMessageBoxType, ubExitValue ) )
+	{
+		return;
+	}
 
 	ubProfile = gpDestSoldier->ubProfile;
 
